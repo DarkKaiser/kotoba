@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "schemaVersion": 1,
+  "builtAt": "2026-12-31T02:50:13.753Z",
+  "wordCount": 3596,
+  "exampleCount": 3596,
+  "hanjaCount": 2443,
+  "jlptCounts": {
+    "N1": 660,
+    "N2": 750,
+    "N3": 800,
+    "N4": 668,
+    "N5": 718
+  },
+  "sizeBytes": 1523712,
+  "sha256": "1d35af164c7eefd1ba8e1b92bfa8496bf6ad04acd87420ddd32d99f0d420ed76"
+}
