@@ -58,6 +58,44 @@ const state = {
 
 const MASTER_ID_RE = /\b((?:N[1-5]|NONE)_\d+)\b/g;
 
+function extractMasterIdsFromMessage(msg) {
+  const s = String(msg || '');
+  const found = [];
+  const seen = new Set();
+  const addId = raw => {
+    const id = String(raw || '').trim();
+    if (!id || id.startsWith('EX_') || !/^[A-Za-z0-9_-]+$/.test(id)) return;
+    if (!seen.has(id)) {
+      seen.add(id);
+      found.push(id);
+    }
+  };
+
+  // 1) 표준 형식: (MASTER_ID) — 예문 오류, 후리가나 누락 등
+  const parenMatches = s.matchAll(/\(([A-Za-z0-9_-]+)\)/g);
+  for (const m of parenMatches) addId(m[1]);
+
+  // 2) 중복 경고: (ID1 & ID2)
+  const dupMatches = s.matchAll(/\(([A-Za-z0-9_-]+)\s*&\s*([A-Za-z0-9_-]+)\)/g);
+  for (const m of dupMatches) {
+    addId(m[1]);
+    addId(m[2]);
+  }
+
+  // 3) 검증 실패 콜론 접두사: "CUSTOM_001: 표기 누락"
+  const prefixMatch = /^([A-Za-z0-9_-]+):\s/.exec(s);
+  if (prefixMatch) addId(prefixMatch[1]);
+
+  // 4) 기본 JLPT ID 패턴 (빌드 실패 로그 등 자유 텍스트 대비)
+  MASTER_ID_RE.lastIndex = 0;
+  let stdMatch;
+  while ((stdMatch = MASTER_ID_RE.exec(s)) !== null) {
+    addId(stdMatch[1]);
+  }
+
+  return found;
+}
+
 async function api(url, options = {}) {
   const res = await fetch(url, {
     headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
@@ -149,7 +187,7 @@ function extractUnmarkedKanji(text) {
   return list;
 }
 
-function renderRubyHtml(text, { showUnmarkedWarn = false } = {}) {
+function renderRubyHtml(text, { showUnmarkedWarn = false, interactiveUnmarked = false } = {}) {
   if (!text) return '<span class="muted">후리가나 예문을 입력하면 여기에 미리보기가 표시됩니다.</span>';
   const err = getRubyValidationError(text);
   if (err) return `<span class="badge badge-warn">${escapeHtml(err)}</span>`;
@@ -158,7 +196,43 @@ function renderRubyHtml(text, { showUnmarkedWarn = false } = {}) {
   if (!showUnmarkedWarn) return rendered;
   const unmarked = extractUnmarkedKanji(text);
   if (unmarked.length === 0) return rendered;
-  return `${rendered}<div><span class="ruby-missing-warn">⚠ 후리가나 미적용 한자: ${escapeHtml(unmarked.join(', '))}</span></div>`;
+  if (!interactiveUnmarked) {
+    return `${rendered}<div><span class="ruby-missing-warn">⚠ 후리가나 미적용 한자: ${escapeHtml(unmarked.join(', '))}</span></div>`;
+  }
+  const chips = unmarked.map(ch =>
+    `<button type="button" class="ruby-missing-chip" data-wrap-kanji="${escapeHtml(ch)}" title="클릭하여 본문의 '${escapeHtml(ch)}'를 {${escapeHtml(ch)}|}로 감싸기">${escapeHtml(ch)}</button>`
+  ).join('');
+  return `${rendered}<div><span class="ruby-missing-warn">⚠ 후리가나 미적용 한자 (클릭 시 감싸기): ${chips}</span></div>`;
+}
+
+function wrapFirstUnmarkedKanji(inputEl, kanjiChar) {
+  if (!inputEl || !kanjiChar) return;
+  const text = inputEl.value;
+  let inRuby = false;
+  let targetIdx = -1;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '{') inRuby = true;
+    else if (ch === '}') inRuby = false;
+    else if (!inRuby && ch === kanjiChar) {
+      targetIdx = i;
+      break;
+    }
+  }
+  if (targetIdx === -1) return;
+  const wrapped = `{${kanjiChar}|}`;
+  inputEl.value = text.slice(0, targetIdx) + wrapped + text.slice(targetIdx + kanjiChar.length);
+  const caret = targetIdx + kanjiChar.length + 2;
+  inputEl.focus();
+  inputEl.setSelectionRange(caret, caret);
+  inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function bindUnmarkedKanjiChips(containerEl, inputEl) {
+  if (!containerEl || !inputEl) return;
+  containerEl.querySelectorAll('[data-wrap-kanji]').forEach(btn => {
+    btn.addEventListener('click', () => wrapFirstUnmarkedKanji(inputEl, btn.dataset.wrapKanji));
+  });
 }
 
 function updateReadingWarning() {
@@ -218,11 +292,21 @@ function formatAuditMessage(msg) {
 }
 
 function linkifyMasterIds(text) {
-  const escaped = escapeHtml(text);
-  return escaped.replace(
-    MASTER_ID_RE,
-    '<button type="button" class="id-link-btn" data-open-word="$1">$1</button>'
-  );
+  const ids = extractMasterIdsFromMessage(text);
+  let escaped = escapeHtml(text);
+  if (ids.length === 0) return escaped;
+  const sortedIds = ids.slice().sort((a, b) => b.length - a.length);
+  const tokens = [];
+  for (const id of sortedIds) {
+    const escapedId = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(?<![A-Za-z0-9_-])${escapedId}(?![A-Za-z0-9_-])`, 'g');
+    escaped = escaped.replace(re, match => {
+      const idx = tokens.length;
+      tokens.push(`<button type="button" class="id-link-btn" data-open-word="${escapeHtml(match)}">${escapeHtml(match)}</button>`);
+      return `\u0000LINK_${idx}\u0000`;
+    });
+  }
+  return escaped.replace(/\u0000LINK_(\d+)\u0000/g, (_, idx) => tokens[Number(idx)] || '');
 }
 
 function updateFilterActiveIndicators() {
@@ -232,6 +316,7 @@ function updateFilterActiveIndicators() {
     ['wordPosFilter', document.getElementById('wordPosFilter').value !== ''],
     ['wordActiveFilter', document.getElementById('wordActiveFilter').value !== '1'],
     ['wordSortSelect', document.getElementById('wordSortSelect').value !== 'id'],
+    ['wordIncludeExamplesCheck', document.getElementById('wordIncludeExamplesCheck').checked],
     ['wordNoExampleCheck', document.getElementById('wordNoExampleCheck').checked],
     ['wordUnmarkedRubyCheck', document.getElementById('wordUnmarkedRubyCheck').checked],
     ['wordChangedOnlyCheck', document.getElementById('wordChangedOnlyCheck').checked],
@@ -494,6 +579,7 @@ function syncUrlState() {
   const wp = document.getElementById('wordPosFilter').value;
   const wa = document.getElementById('wordActiveFilter').value;
   const ws = document.getElementById('wordSortSelect').value;
+  const wi = document.getElementById('wordIncludeExamplesCheck').checked;
   const wn = document.getElementById('wordNoExampleCheck').checked;
   const wu = document.getElementById('wordUnmarkedRubyCheck').checked;
   const wc = document.getElementById('wordChangedOnlyCheck').checked;
@@ -503,6 +589,7 @@ function syncUrlState() {
   if (wa && wa !== '1') params.set('active', wa);
   if (ws && ws !== 'id') params.set('sort', ws);
   if (state.wordSortDir && state.wordSortDir !== (ws === 'updated' ? 'desc' : 'asc')) params.set('dir', state.wordSortDir);
+  if (wi) params.set('includeExamples', '1');
   if (wn) params.set('noExample', '1');
   if (wu) params.set('unmarkedRuby', '1');
   if (wc) params.set('changed', '1');
@@ -543,6 +630,7 @@ function restoreUrlState() {
   state.wordSortDir = (restoredDir === 'asc' || restoredDir === 'desc')
     ? restoredDir
     : (restoredSort === 'updated' ? 'desc' : 'asc');
+  document.getElementById('wordIncludeExamplesCheck').checked = params.get('includeExamples') === '1';
   document.getElementById('wordNoExampleCheck').checked = params.get('noExample') === '1';
   document.getElementById('wordUnmarkedRubyCheck').checked = params.get('unmarkedRuby') === '1';
   document.getElementById('wordChangedOnlyCheck').checked = params.get('changed') === '1';
@@ -584,6 +672,7 @@ function navigateToWordsWithFilter({
   jlpt = '',
   pos = '',
   active = '1',
+  includeExamples = false,
   noExample = false,
   unmarkedRuby = false,
   changedSinceBuild = false,
@@ -594,6 +683,7 @@ function navigateToWordsWithFilter({
   document.getElementById('wordJlptFilter').value = jlpt;
   document.getElementById('wordPosFilter').value = pos;
   document.getElementById('wordActiveFilter').value = active;
+  document.getElementById('wordIncludeExamplesCheck').checked = Boolean(includeExamples);
   document.getElementById('wordNoExampleCheck').checked = Boolean(noExample);
   document.getElementById('wordUnmarkedRubyCheck').checked = Boolean(unmarkedRuby);
   document.getElementById('wordChangedOnlyCheck').checked = Boolean(changedSinceBuild);
@@ -655,17 +745,29 @@ function hasUnsavedExampleDraft() {
   return Boolean(newExJa || newExKo);
 }
 
+function isWordFormDirty() {
+  if (document.getElementById('wordDrawer').classList.contains('hidden')) return false;
+  return state.wordFormSnapshot !== null && captureWordFormSnapshot() !== state.wordFormSnapshot;
+}
+
 function isWordDrawerDirty() {
   if (document.getElementById('wordDrawer').classList.contains('hidden')) return false;
-  if (state.wordFormSnapshot !== null && captureWordFormSnapshot() !== state.wordFormSnapshot) {
-    return true;
-  }
-  if (hasUnsavedExampleDraft()) return true;
-  return false;
+  return isWordFormDirty() || hasUnsavedExampleDraft();
 }
 
 function updateDirtyBadge() {
-  document.getElementById('drawerDirtyBadge').classList.toggle('hidden', !isWordDrawerDirty());
+  const badge = document.getElementById('drawerDirtyBadge');
+  const formDirty = isWordFormDirty();
+  const exDirty = hasUnsavedExampleDraft();
+  if (!formDirty && !exDirty) {
+    badge.classList.add('hidden');
+    badge.textContent = '미저장';
+    return;
+  }
+  if (formDirty && exDirty) badge.textContent = '단어·예문 미저장';
+  else if (formDirty) badge.textContent = '단어 미저장';
+  else badge.textContent = '예문 미저장';
+  badge.classList.remove('hidden');
 }
 
 function confirmDiscardIfDirty() {
@@ -880,6 +982,18 @@ function syncBuildButtonsState() {
   const keepBtn = document.getElementById('btnBuildKeepVersion');
   const bumpBtn = document.getElementById('btnBuildBumpVersion');
   const hint = document.getElementById('buildBlockedHint');
+  const staleBanner = document.getElementById('buildLogStaleBanner');
+  const logEl = document.getElementById('buildOutputLog');
+  const currentVersion = Number(state.lastMeta?.masterMeta?.version || 1);
+  if (!state.isBuilding) {
+    keepBtn.textContent = `v${currentVersion} 유지 재빌드 (테스트용)`;
+    bumpBtn.textContent = `v${currentVersion} → v${currentVersion + 1} 빌드 (앱 업데이트용)`;
+  }
+  const hasUnbuilt = Boolean(state.lastMeta?.hasUnbuiltChanges);
+  if (staleBanner && logEl) {
+    const showStale = hasUnbuilt && !logEl.classList.contains('hidden') && logEl.dataset.buildOk === '1';
+    staleBanner.classList.toggle('hidden', !showStale);
+  }
   const errCount = state.lastMeta?.auditSummary?.errorCount || 0;
   const blocked = errCount > 0;
   keepBtn.disabled = state.isBuilding || blocked;
@@ -906,6 +1020,7 @@ function buildWordFilterQueryParams({ includeIds = false } = {}) {
   const jlpt = document.getElementById('wordJlptFilter').value;
   const pos = document.getElementById('wordPosFilter').value;
   const active = document.getElementById('wordActiveFilter').value;
+  const includeExamples = document.getElementById('wordIncludeExamplesCheck').checked;
   const noExample = document.getElementById('wordNoExampleCheck').checked;
   const unmarkedRuby = document.getElementById('wordUnmarkedRubyCheck').checked;
   const changed = document.getElementById('wordChangedOnlyCheck').checked;
@@ -913,6 +1028,7 @@ function buildWordFilterQueryParams({ includeIds = false } = {}) {
   if (jlpt) params.set('jlpt', jlpt);
   if (pos) params.set('pos', pos);
   params.set('active', active);
+  if (includeExamples) params.set('includeExamples', '1');
   if (noExample) params.set('noExample', '1');
   if (unmarkedRuby) params.set('unmarkedRuby', '1');
   if (changed) params.set('changedSinceBuild', '1');
@@ -1174,6 +1290,7 @@ function resetWordFilters() {
   document.getElementById('wordActiveFilter').value = '1';
   document.getElementById('wordSortSelect').value = 'id';
   state.wordSortDir = 'asc';
+  document.getElementById('wordIncludeExamplesCheck').checked = false;
   document.getElementById('wordNoExampleCheck').checked = false;
   document.getElementById('wordUnmarkedRubyCheck').checked = false;
   document.getElementById('wordChangedOnlyCheck').checked = false;
@@ -1340,7 +1457,7 @@ async function checkDuplicateWord() {
 
 async function openWordDrawer(
   masterId = null,
-  { skipDirtyCheck = false, presetJlpt = null, navIds = null, navSource = null, keepNavContext = false } = {}
+  { skipDirtyCheck = false, presetJlpt = null, navIds = null, navSource = null, keepNavContext = false, focusExamples = false } = {}
 ) {
   if (!skipDirtyCheck && !confirmDiscardIfDirty()) return;
 
@@ -1454,6 +1571,11 @@ async function openWordDrawer(
     updateSelectedRowHighlight({ scroll: true });
     updateDrawerNav();
     scheduleDuplicateCheck();
+    if (focusExamples) {
+      requestAnimationFrame(() => {
+        document.getElementById('examplesSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
   } catch (err) {
     if (reqSeq !== state.seq.drawer) return;
     showToast(`단어 조회 실패: ${err.message}`, true);
@@ -1531,12 +1653,14 @@ function renderHanjaPreview(items) {
 }
 
 function updateCreateExampleValidation() {
-  const ja = document.getElementById('fCreateExJa').value.trim();
+  const jaInput = document.getElementById('fCreateExJa');
+  const ja = jaInput.value.trim();
   const ko = document.getElementById('fCreateExKo').value.trim();
   const preview = document.getElementById('createExRubyPreview');
   const errText = document.getElementById('createExErrorText');
 
-  preview.innerHTML = renderRubyHtml(ja, { showUnmarkedWarn: true });
+  preview.innerHTML = renderRubyHtml(ja, { showUnmarkedWarn: true, interactiveUnmarked: true });
+  bindUnmarkedKanjiChips(preview, jaInput);
 
   if (!ja && !ko) {
     errText.textContent = '';
@@ -1560,32 +1684,38 @@ function updateCreateExampleValidation() {
 }
 
 function updateNewExampleValidation() {
-  const ja = document.getElementById('fNewExJa').value.trim();
+  const jaInput = document.getElementById('fNewExJa');
+  const ja = jaInput.value.trim();
   const ko = document.getElementById('fNewExKo').value.trim();
   const preview = document.getElementById('newExRubyPreview');
   const errText = document.getElementById('newExErrorText');
   const btn = document.getElementById('btnAddExample');
 
-  preview.innerHTML = renderRubyHtml(ja, { showUnmarkedWarn: true });
+  preview.innerHTML = renderRubyHtml(ja, { showUnmarkedWarn: true, interactiveUnmarked: true });
+  bindUnmarkedKanjiChips(preview, jaInput);
 
   if (!ja && !ko) {
     errText.textContent = '';
     btn.disabled = true;
+    btn.title = '예문과 번역을 모두 입력하면 활성화됩니다 (Ctrl+S)';
     return;
   }
   const rubyErr = getRubyValidationError(ja);
   if (rubyErr) {
     errText.textContent = rubyErr;
     btn.disabled = true;
+    btn.title = rubyErr;
     return;
   }
   if (!ko) {
     errText.textContent = '한국어 번역을 입력하세요.';
     btn.disabled = true;
+    btn.title = '한국어 번역을 입력하면 활성화됩니다';
     return;
   }
   errText.textContent = '';
   btn.disabled = false;
+  btn.title = '예문 추가 (Ctrl+S)';
 }
 
 async function moveExampleOrder(examples, idx, delta, triggerBtn = null) {
@@ -1686,7 +1816,8 @@ function renderExamples(examples) {
       const syncValidation = () => {
         const ja = jaInput.value.trim();
         const ko = koInput.value.trim();
-        preview.innerHTML = renderRubyHtml(ja, { showUnmarkedWarn: true });
+        preview.innerHTML = renderRubyHtml(ja, { showUnmarkedWarn: true, interactiveUnmarked: true });
+        bindUnmarkedKanjiChips(preview, jaInput);
         const rubyErr = getRubyValidationError(ja);
         if (rubyErr) {
           errEl.textContent = rubyErr;
@@ -1995,16 +2126,24 @@ async function loadHanjaUsage(character) {
     const currentChar = document.getElementById('hChar').value.trim();
     if (currentChar !== character) return;
     state.hanjaUsageCount = res.count || 0;
-    const sampleText = res.samples?.length
-      ? res.samples.map(s => `${escapeHtml(s.expression)}(${escapeHtml(s.reading)})`).join(', ')
+    const sampleLinks = res.samples?.length
+      ? res.samples.map(s => `<button type="button" class="id-link-btn" data-open-hanja-word="${escapeHtml(s.master_id)}" title="${escapeHtml(s.meaning || '')}">${escapeHtml(s.expression)}(${escapeHtml(s.reading)})</button>`).join('')
       : '';
     box.innerHTML = `
       <div class="hanja-usage-row">
         <span>이 한자가 포함된 활성 단어: <strong>${res.count.toLocaleString()}개</strong></span>
         ${res.count > 0 ? `<button type="button" class="btn btn-secondary btn-sm" id="btnHanjaViewWords">단어 목록에서 보기</button>` : ''}
       </div>
-      ${sampleText ? `<div class="hanja-usage-samples">예: ${sampleText}${res.count > res.samples.length ? ' 외' : ''}</div>` : ''}
+      ${sampleLinks ? `<div class="hanja-usage-samples"><span>예:</span>${sampleLinks}${res.count > res.samples.length ? '<span>외</span>' : ''}</div>` : ''}
     `;
+    box.querySelectorAll('[data-open-hanja-word]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (isHanjaModalDirty() && !confirm('저장하지 않은 한자 수정 내용이 있습니다. 변경 내용을 버리고 해당 단어로 이동할까요?')) return;
+        const targetId = btn.dataset.openHanjaWord;
+        closeHanjaModal({ force: true });
+        openWordDrawer(targetId, { navIds: res.samples.map(s => s.master_id) });
+      });
+    });
     document.getElementById('btnHanjaViewWords')?.addEventListener('click', () => {
       if (isHanjaModalDirty() && !confirm('저장하지 않은 한자 수정 내용이 있습니다. 변경 내용을 버리고 단어 목록으로 이동할까요?')) return;
       if (!document.getElementById('wordDrawer').classList.contains('hidden')) {
@@ -2121,6 +2260,12 @@ function closeHanjaModal({ force = false } = {}) {
 // --- Audit Tab ---
 async function loadAudit() {
   const box = document.getElementById('auditContent');
+  const refreshBtn = document.getElementById('btnRefreshAudit');
+  const lastCheckedEl = document.getElementById('auditLastChecked');
+  if (refreshBtn) {
+    refreshBtn.disabled = true;
+    refreshBtn.textContent = '검수 중...';
+  }
   const mainEl = document.querySelector('.main-content');
   const prevMainScroll = mainEl ? mainEl.scrollTop : 0;
   const prevListScrolls = Array.from(box.querySelectorAll('.audit-issue-list')).map(el => el.scrollTop);
@@ -2157,12 +2302,10 @@ async function loadAudit() {
       const ids = [];
       const seen = new Set();
       for (const msg of (messages || [])) {
-        MASTER_ID_RE.lastIndex = 0;
-        let m;
-        while ((m = MASTER_ID_RE.exec(msg)) !== null) {
-          if (!seen.has(m[1])) {
-            seen.add(m[1]);
-            ids.push(m[1]);
+        for (const id of extractMasterIdsFromMessage(msg)) {
+          if (!seen.has(id)) {
+            seen.add(id);
+            ids.push(id);
           }
         }
       }
@@ -2334,12 +2477,16 @@ async function loadAudit() {
       btn.addEventListener('click', () => openHanjaModal({ character: btn.dataset.quickHanja, isNew: true }, { navChars: missingList, navSource: 'custom' }));
     });
     box.querySelectorAll('[data-audit-section="errors"] [data-open-word]').forEach(btn => {
-      btn.addEventListener('click', () => openWordDrawer(btn.dataset.openWord, { navIds: errorWordIds }));
+      const itemText = btn.closest('.audit-issue-item')?.textContent || '';
+      const isExampleErr = /ruby|후리가나|translation|번역|EX_/i.test(itemText);
+      btn.addEventListener('click', () => openWordDrawer(btn.dataset.openWord, { navIds: errorWordIds, focusExamples: isExampleErr }));
     });
     box.querySelectorAll('[data-warn-group]').forEach(groupEl => {
-      const groupIds = warnGroupIds[groupEl.dataset.warnGroup] || [];
+      const groupKey = groupEl.dataset.warnGroup;
+      const groupIds = warnGroupIds[groupKey] || [];
+      const focusExamples = groupKey === 'unmarkedRuby';
       groupEl.querySelectorAll('[data-open-word]').forEach(btn => {
-        btn.addEventListener('click', () => openWordDrawer(btn.dataset.openWord, { navIds: groupIds }));
+        btn.addEventListener('click', () => openWordDrawer(btn.dataset.openWord, { navIds: groupIds, focusExamples }));
       });
     });
     box.querySelectorAll('[data-filter-jlpt]').forEach(row => {
@@ -2381,14 +2528,23 @@ async function loadAudit() {
         if (typeof prevListScrolls[idx] === 'number') el.scrollTop = prevListScrolls[idx];
       });
     }
+    if (lastCheckedEl) {
+      lastCheckedEl.textContent = `마지막 검수: ${new Date().toLocaleTimeString('ko-KR')}`;
+      lastCheckedEl.classList.remove('hidden');
+    }
   } catch (err) {
     box.innerHTML = `<div class="card">검수 실행 실패: ${escapeHtml(err.message)}</div>`;
     showToast(`품질 검수 실패: ${err.message}`, true);
+  } finally {
+    if (refreshBtn) {
+      refreshBtn.disabled = false;
+      refreshBtn.textContent = '검수 새로고침';
+    }
   }
 }
 
 // --- JSON Import Preview & Execute ---
-function renderImportReport(res, modeLabel) {
+function renderImportReport(res, modeLabel, sourceItemsSnapshot = null) {
   const box = document.getElementById('importPreviewBox');
   const isHanja = res.target === 'hanja' || state.importTarget === 'hanja';
   const skipWords = res.skippedWords || [];
@@ -2505,8 +2661,9 @@ function renderImportReport(res, modeLabel) {
 
   document.getElementById('btnCopySkippedWordsJson')?.addEventListener('click', async () => {
     try {
+      const sourceItems = Array.isArray(sourceItemsSnapshot) ? sourceItemsSnapshot : state.pendingImportData;
       const skippedPayload = skipWords
-        .map(s => state.pendingImportData?.[s.index])
+        .map(s => sourceItems?.[s.index])
         .filter(Boolean);
       await navigator.clipboard.writeText(JSON.stringify(skippedPayload.length ? skippedPayload : skipWords, null, 2));
       showToast(`스킵된 항목 ${skipWords.length}건을 JSON으로 복사했습니다.`);
@@ -2645,7 +2802,7 @@ document.getElementById('wordSearchInput').addEventListener('input', () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => { state.wordsPage = 1; loadWords(); }, 200);
 });
-['wordJlptFilter', 'wordPosFilter', 'wordActiveFilter', 'wordNoExampleCheck', 'wordUnmarkedRubyCheck', 'wordChangedOnlyCheck'].forEach(id => {
+['wordJlptFilter', 'wordPosFilter', 'wordActiveFilter', 'wordIncludeExamplesCheck', 'wordNoExampleCheck', 'wordUnmarkedRubyCheck', 'wordChangedOnlyCheck'].forEach(id => {
   document.getElementById(id).addEventListener('change', () => { state.wordsPage = 1; loadWords(); });
 });
 document.getElementById('wordSortSelect').addEventListener('change', e => {
@@ -2975,11 +3132,11 @@ document.getElementById('wordForm').addEventListener('submit', async e => {
       document.getElementById('btnDeleteWord').textContent = state.editingWordActive === 1 ? '비활성화' : '완전 삭제';
       state.wordFormSnapshot = captureWordFormSnapshot();
       updateDirtyBadge();
-      showToast('단어를 수정했습니다.');
-      await loadWords();
-      await loadMeta();
-      if (state.activeTab === 'audit') await loadAudit();
       if (shouldMoveNext) {
+        showToast('단어를 수정했습니다.');
+        await loadWords();
+        await loadMeta();
+        if (state.activeTab === 'audit') await loadAudit();
         if (hasUnsavedExampleDraft()) {
           const discardEx = confirm('단어 본문은 저장되었습니다.\n작성/수정 중인 예문은 아직 저장되지 않았습니다. 버리고 다음 단어로 이동할까요?');
           if (discardEx) {
@@ -2988,6 +3145,15 @@ document.getElementById('wordForm').addEventListener('submit', async e => {
         } else {
           await moveDrawerWord(1, { skipDirtyCheck: true });
         }
+      } else {
+        if (hasUnsavedExampleDraft()) {
+          showToast('단어 본문은 저장했습니다. 작성/수정 중인 예문은 아래에서 별도 저장하세요.');
+        } else {
+          showToast('단어를 수정했습니다.');
+        }
+        await loadWords();
+        await loadMeta();
+        if (state.activeTab === 'audit') await loadAudit();
       }
     } else {
       const created = await api('/api/words', { method: 'POST', body: JSON.stringify(payload) });
@@ -3016,10 +3182,13 @@ document.getElementById('btnDeleteWord').addEventListener('click', async e => {
   if (!state.editingWordId) return;
   const targetId = state.editingWordId;
   const isOriginallyActive = state.editingWordActive === 1;
+  const dirtyNote = isWordDrawerDirty()
+    ? '\n\n⚠ 저장하지 않은 단어/예문 수정 내용이 있습니다. 계속하면 변경 내용은 버려집니다.'
+    : '';
   if (isOriginallyActive) {
-    if (!confirm(`단어 '${targetId}'를 비활성화(소프트 삭제)할까요?`)) return;
+    if (!confirm(`단어 '${targetId}'를 비활성화(소프트 삭제)할까요?${dirtyNote}`)) return;
   } else {
-    const typed = prompt(`비활성 단어 '${targetId}'를 DB에서 영구 삭제합니다.\n계속하려면 Master ID(${targetId})를 입력하세요:`);
+    const typed = prompt(`비활성 단어 '${targetId}'를 DB에서 영구 삭제합니다.${dirtyNote}\n계속하려면 Master ID(${targetId})를 입력하세요:`);
     if (typed !== targetId) {
       if (typed !== null) showToast('Master ID가 일치하지 않아 삭제를 취소했습니다.', true);
       return;
@@ -3190,12 +3359,42 @@ document.getElementById('btnDeleteHanja').addEventListener('click', async e => {
     ? `⚠ 경고: 이 한자는 현재 활성 단어 ${state.hanjaUsageCount.toLocaleString()}개에서 사용 중입니다.\n삭제 시 해당 단어들이 '미등록 한자'로 표시됩니다.\n\n한자 '${state.editingHanjaChar}'를 정말 삭제할까요?`
     : `한자 '${state.editingHanjaChar}'를 삭제할까요?`;
   if (!confirm(impactMsg)) return;
+  const delChar = state.editingHanjaChar;
+  const undoSnapshot = {
+    character: delChar,
+    jlpt_level: document.getElementById('hJlpt').value,
+    korean_meaning: document.getElementById('hKorean').value.trim(),
+    on_reading: document.getElementById('hOn').value.trim(),
+    kun_reading: document.getElementById('hKun').value.trim(),
+    stroke_count: Number(document.getElementById('hStroke').value || 0),
+  };
   const delBtn = e.currentTarget;
   delBtn.disabled = true;
   delBtn.textContent = '삭제 중...';
   try {
-    await api(`/api/hanja/${encodeURIComponent(state.editingHanjaChar)}`, { method: 'DELETE' });
-    showToast('한자를 삭제했습니다.');
+    await api(`/api/hanja/${encodeURIComponent(delChar)}`, { method: 'DELETE' });
+    showToast(`한자 '${delChar}'를 삭제했습니다.`, false, {
+      actionLabel: '되돌리기',
+      onAction: async () => {
+        try {
+          await api('/api/hanja', {
+            method: 'POST',
+            body: JSON.stringify(undoSnapshot),
+          });
+          showToast(`한자 '${delChar}'를 복원했습니다.`);
+          await loadMeta();
+          if (state.activeTab === 'hanja') await loadHanja();
+          if (state.activeTab === 'audit') await loadAudit();
+          if (!document.getElementById('wordDrawer').classList.contains('hidden')) {
+            const expr = document.getElementById('fExpression').value;
+            const res = await api(`/api/hanja/lookup?text=${encodeURIComponent(expr)}`);
+            renderHanjaPreview(res.items);
+          }
+        } catch (undoErr) {
+          showToast(`되돌리기 실패: ${undoErr.message}`, true);
+        }
+      },
+    });
     closeHanjaModal({ force: true });
     if (state.activeTab === 'hanja') await loadHanja();
     await loadMeta();
@@ -3268,10 +3467,14 @@ async function triggerBuild(bumpVersion) {
       diffBanner = `신규 시드 DB 생성: 단어 ${nextMeta.wordCount.toLocaleString()} · 예문 ${nextMeta.exampleCount.toLocaleString()} · 한자 ${nextMeta.hanjaCount.toLocaleString()}`;
     }
     logEl.textContent = `[빌드 완료] v${nextMeta.version} | ${diffBanner}\n\n${JSON.stringify(nextMeta, null, 2)}`;
+    logEl.dataset.buildOk = '1';
     logEl.classList.remove('hidden');
+    document.getElementById('buildLogStaleBanner')?.classList.add('hidden');
     showToast(`Android 시드 DB 빌드 완료 (v${nextMeta.version})`);
     await loadMeta();
   } catch (err) {
+    logEl.dataset.buildOk = '0';
+    document.getElementById('buildLogStaleBanner')?.classList.add('hidden');
     logEl.innerHTML = `[빌드 실패]\n${linkifyMasterIds(formatAuditMessage(err.message))}`;
     logEl.querySelectorAll('[data-open-word]').forEach(btn => {
       btn.addEventListener('click', () => openWordDrawer(btn.dataset.openWord));
@@ -3291,6 +3494,7 @@ document.getElementById('btnBuildBumpVersion').addEventListener('click', () => t
 function getBackupTagInfo(filename) {
   if (filename.endsWith('_manual.db')) return { label: '수동 백업', cls: 'tag-manual' };
   if (filename.endsWith('_before_restore.db')) return { label: '복원 직전', cls: 'tag-restore' };
+  if (filename.endsWith('_import_hanja.db')) return { label: '한자 가져오기 전', cls: 'tag-import' };
   if (filename.endsWith('_import.db')) return { label: '가져오기 전', cls: 'tag-import' };
   return { label: '백업', cls: '' };
 }
@@ -3485,9 +3689,10 @@ document.getElementById('btnConfirmImportJson').addEventListener('click', async 
   confirmBtn.disabled = true;
   try {
     const endpoint = isHanja ? '/api/import/hanja/json' : '/api/import/json';
+    const importedSnapshot = state.pendingImportData;
     const res = await api(endpoint, {
       method: 'POST',
-      body: JSON.stringify({ items: state.pendingImportData, dryRun: false }),
+      body: JSON.stringify({ items: importedSnapshot, dryRun: false }),
     });
     state.pendingImportData = null;
     state.pendingImportReport = null;
@@ -3500,7 +3705,7 @@ document.getElementById('btnConfirmImportJson').addEventListener('click', async 
     const modeLabel = res.backupFile
       ? `가져오기 완료 (백업 저장됨: ${res.backupFile})`
       : '가져오기 완료';
-    renderImportReport(res, modeLabel);
+    renderImportReport(res, modeLabel, importedSnapshot);
     showToast(`[${targetLabel}] 가져오기 완료: 신규 ${res.inserted}건, 변경 ${res.updated}건 (변경 없음 ${res.unchanged || 0}건)`);
     await loadMeta();
     if (isHanja) await loadHanja();
@@ -3551,11 +3756,25 @@ document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
     if (hanjaModalOpen) {
       e.preventDefault();
+      if (e.shiftKey) {
+        const nextBtn = document.getElementById('btnSaveAndNextHanja');
+        if (nextBtn && !nextBtn.classList.contains('hidden') && !nextBtn.disabled) {
+          nextBtn.click();
+          return;
+        }
+      }
       document.getElementById('hanjaForm').requestSubmit();
       return;
     }
     if (drawerOpen) {
       e.preventDefault();
+      if (e.shiftKey) {
+        const nextBtn = document.getElementById('btnSaveAndNextWord');
+        if (nextBtn && !nextBtn.classList.contains('hidden') && !nextBtn.disabled) {
+          nextBtn.click();
+          return;
+        }
+      }
       const exEditForm = e.target.closest?.('.example-edit-form');
       if (exEditForm) {
         exEditForm.requestSubmit();
@@ -3563,6 +3782,18 @@ document.addEventListener('keydown', e => {
       }
       const newExForm = e.target.closest?.('#newExampleForm');
       if (newExForm) {
+        const jaEl = document.getElementById('fNewExJa');
+        const koEl = document.getElementById('fNewExKo');
+        if (!jaEl.value.trim()) {
+          showToast('후리가나 예문을 입력하세요.', true);
+          jaEl.focus();
+          return;
+        }
+        if (!koEl.value.trim()) {
+          showToast('예문 한국어 번역을 입력하세요.', true);
+          koEl.focus();
+          return;
+        }
         newExForm.requestSubmit();
         return;
       }

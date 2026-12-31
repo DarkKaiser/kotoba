@@ -116,7 +116,7 @@ export function validateMasterDb(dbPath) {
         warnings.push(`Unmarked kanji in example (${ex.master_id}): ${unmarked.join(', ')}`);
       }
     }
-    if (!ex.translation?.trim()) errors.push(`${ex.example_id}: blank translation`);
+    if (!ex.translation?.trim()) errors.push(`${ex.example_id} (${ex.master_id}): blank translation`);
   }
 
   const noExampleWords = words.filter(w => !wordsWithExample.has(w.master_id));
@@ -134,7 +134,18 @@ export function validateMasterDb(dbPath) {
   };
 
   const jlptCounts = db.prepare(`
-    SELECT jlpt_level, COUNT(*) as cnt FROM words WHERE is_active = 1 GROUP BY jlpt_level ORDER BY jlpt_level
+    SELECT jlpt_level, COUNT(*) as cnt
+    FROM words
+    WHERE is_active = 1
+    GROUP BY jlpt_level
+    ORDER BY CASE jlpt_level
+      WHEN 'N5' THEN 1
+      WHEN 'N4' THEN 2
+      WHEN 'N3' THEN 3
+      WHEN 'N2' THEN 4
+      WHEN 'N1' THEN 5
+      ELSE 6
+    END
   `).all();
 
   const versionRow = db.prepare("SELECT value FROM master_meta WHERE key = 'version'").get();

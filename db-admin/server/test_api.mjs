@@ -706,7 +706,44 @@ try {
   assert.ok(afterRestoreMeta.json.lastUpdatedAt > beforeRestoreMeta.json.lastUpdatedAt);
   assert.equal(afterRestoreMeta.json.hasUnbuiltChanges, true);
 
-  console.log('ALL 40 db-admin API tests passed!');
+  // 41. Audit jlptCounts order is N5 -> N4 -> N3 -> N2 -> N1 (-> NONE)
+  const jlptOrder = audit.json.jlptCounts.map(j => j.jlpt_level);
+  const rankMap = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5, NONE: 6 };
+  for (let i = 1; i < jlptOrder.length; i++) {
+    assert.ok((rankMap[jlptOrder[i - 1]] || 99) <= (rankMap[jlptOrder[i]] || 99), `Unexpected JLPT order: ${jlptOrder.join(',')}`);
+  }
+
+  // 42. Word search with includeExamples=1 matches example translation and pitch_hint
+  const exSearchWord = await req('/api/words', {
+    method: 'POST',
+    body: JSON.stringify({
+      expression: '検索語',
+      reading: 'けんさくご',
+      meaning: '검색 테스트용',
+      jlpt_level: 'N3',
+      pos_codes: 'NOUN',
+      pitch_hint: '고유힌트키워드XYZ',
+      examples: [{ sentence_ruby: '{検索|けんさく}テスト{固有例文|こゆうれいぶん}。', translation: '고유번역키워드ABC입니다.' }],
+    }),
+  });
+  assert.equal(exSearchWord.status, 201);
+  const exSearchId = exSearchWord.json.master_id;
+
+  const withoutEx = await req('/api/words?q=' + encodeURIComponent('고유번역키워드ABC'));
+  assert.equal(withoutEx.status, 200);
+  assert.equal(withoutEx.json.total, 0);
+
+  const withEx = await req('/api/words?includeExamples=1&q=' + encodeURIComponent('고유번역키워드ABC'));
+  assert.equal(withEx.status, 200);
+  assert.ok(withEx.json.items.some(w => w.master_id === exSearchId));
+
+  const withHint = await req('/api/words?includeExamples=1&q=' + encodeURIComponent('고유힌트키워드XYZ'));
+  assert.equal(withHint.status, 200);
+  assert.ok(withHint.json.items.some(w => w.master_id === exSearchId));
+
+  await req(`/api/words/${exSearchId}?hard=1`, { method: 'DELETE' });
+
+  console.log('ALL 42 db-admin API tests passed!');
 } finally {
   await close();
   fs.rmSync(tmpDir, { recursive: true, force: true });

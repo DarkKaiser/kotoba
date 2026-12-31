@@ -253,6 +253,7 @@ function buildWordFilter(url, baseDir, db, { defaultActive = '1' } = {}) {
   const noExample = url.searchParams.get('noExample') === '1';
   const unmarkedRuby = url.searchParams.get('unmarkedRuby') === '1';
   const changedSinceBuild = url.searchParams.get('changedSinceBuild') === '1';
+  const includeExamples = url.searchParams.get('includeExamples') === '1';
   const idsParam = (url.searchParams.get('ids') || '').trim();
 
   const where = [];
@@ -270,9 +271,25 @@ function buildWordFilter(url, baseDir, db, { defaultActive = '1' } = {}) {
     params.push(`%,${pos},%`);
   }
   if (q) {
-    where.push('(w.master_id LIKE ? OR w.expression LIKE ? OR w.reading LIKE ? OR w.meaning LIKE ?)');
     const like = `%${q}%`;
-    params.push(like, like, like, like);
+    if (includeExamples) {
+      where.push(`(
+        w.master_id LIKE ?
+        OR w.expression LIKE ?
+        OR w.reading LIKE ?
+        OR w.meaning LIKE ?
+        OR COALESCE(w.pitch_hint, '') LIKE ?
+        OR EXISTS (
+          SELECT 1 FROM word_examples e
+          WHERE e.master_id = w.master_id
+            AND (e.sentence_ruby LIKE ? OR e.translation LIKE ?)
+        )
+      )`);
+      params.push(like, like, like, like, like, like, like);
+    } else {
+      where.push('(w.master_id LIKE ? OR w.expression LIKE ? OR w.reading LIKE ? OR w.meaning LIKE ?)');
+      params.push(like, like, like, like);
+    }
   }
   if (noExample) {
     where.push('NOT EXISTS (SELECT 1 FROM word_examples e WHERE e.master_id = w.master_id)');
@@ -1275,7 +1292,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
       }
 
       if (pathname === '/api/export/json' && method === 'GET') {
-        const hasFilter = ['q', 'jlpt', 'pos', 'active', 'noExample', 'unmarkedRuby', 'changedSinceBuild', 'ids'].some(k => url.searchParams.has(k));
+        const hasFilter = ['q', 'jlpt', 'pos', 'active', 'noExample', 'unmarkedRuby', 'changedSinceBuild', 'includeExamples', 'ids'].some(k => url.searchParams.has(k));
         const { whereSql, params } = hasFilter
           ? buildWordFilter(url, baseDir, db, { defaultActive: 'all' })
           : { whereSql: '', params: [] };
@@ -1297,7 +1314,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
       }
 
       if (pathname === '/api/export/csv' && method === 'GET') {
-        const hasFilter = ['q', 'jlpt', 'pos', 'active', 'noExample', 'unmarkedRuby', 'changedSinceBuild', 'ids'].some(k => url.searchParams.has(k));
+        const hasFilter = ['q', 'jlpt', 'pos', 'active', 'noExample', 'unmarkedRuby', 'changedSinceBuild', 'includeExamples', 'ids'].some(k => url.searchParams.has(k));
         const { whereSql, params } = hasFilter
           ? buildWordFilter(url, baseDir, db, { defaultActive: 'all' })
           : { whereSql: '', params: [] };
