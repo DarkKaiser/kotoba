@@ -89,6 +89,11 @@ function generateNextExampleId(db, masterId) {
   return `EX_${masterId}_${maxNum + 1}`;
 }
 
+function touchLastModified(db, now = Date.now()) {
+  db.prepare("INSERT OR REPLACE INTO master_meta (key, value) VALUES ('last_modified_at', ?)").run(String(now));
+  return now;
+}
+
 export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
   const baseDir = rootDir || path.resolve(import.meta.dirname, '../..');
   const resolvedDbPath = dbPath || path.join(baseDir, 'data/master_source.db');
@@ -134,17 +139,47 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           `).get().c,
           hanja: db.prepare('SELECT COUNT(*) as c FROM hanja').get().c,
         };
-        const lastUpdatedAt = db.prepare('SELECT COALESCE(MAX(updated_at), 0) as m FROM words').get().m;
+        const lastWordUpdatedAt = db.prepare('SELECT COALESCE(MAX(updated_at), 0) as m FROM words').get().m;
+        const lastMetaModifiedAt = Number(metaMap.last_modified_at || 0);
+        const lastUpdatedAt = Math.max(lastWordUpdatedAt, Number.isFinite(lastMetaModifiedAt) ? lastMetaModifiedAt : 0);
         const androidMetaPath = path.join(baseDir, 'app/src/main/assets/master_meta.json');
         const androidAssetsMeta = fs.existsSync(androidMetaPath)
           ? JSON.parse(fs.readFileSync(androidMetaPath, 'utf8'))
           : null;
         const builtAtMs = androidAssetsMeta?.builtAt ? Date.parse(androidAssetsMeta.builtAt) : 0;
+        const validBuiltAtMs = Number.isFinite(builtAtMs) ? builtAtMs : 0;
         const hasUnbuiltChanges = !androidAssetsMeta
-          || (Number.isFinite(builtAtMs) && lastUpdatedAt > builtAtMs)
+          || lastUpdatedAt > validBuiltAtMs
           || counts.activeWords !== androidAssetsMeta.wordCount
           || counts.activeExamples !== androidAssetsMeta.exampleCount
           || counts.hanja !== androidAssetsMeta.hanjaCount;
+
+        const recentChangesTotal = validBuiltAtMs > 0
+          ? db.prepare('SELECT COUNT(*) as c FROM words WHERE updated_at > ?').get(validBuiltAtMs).c
+          : 0;
+        const recentChangesItems = validBuiltAtMs > 0
+          ? db.prepare(`
+              SELECT master_id, expression, reading, meaning, jlpt_level, is_active, updated_at
+              FROM words
+              WHERE updated_at > ?
+              ORDER BY updated_at DESC
+              LIMIT 20
+            `).all(validBuiltAtMs)
+          : [];
+
+        let auditSummary = null;
+        try {
+          const auditReport = validateMasterDb(resolvedDbPath);
+          auditSummary = {
+            ok: auditReport.ok,
+            errorCount: auditReport.errors.length,
+            warningCount: auditReport.warnings.length,
+            missingKanjiCount: auditReport.missingKanjiCount,
+          };
+        } catch {
+          auditSummary = null;
+        }
+
         return sendJson(res, 200, {
           masterMeta: metaMap,
           posCodes,
@@ -152,6 +187,11 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           lastUpdatedAt,
           hasUnbuiltChanges,
           androidAssetsMeta,
+          recentChanges: {
+            totalCount: recentChangesTotal,
+            items: recentChangesItems,
+          },
+          auditSummary,
         });
       }
 
@@ -253,6 +293,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           examples.forEach((ex, idx) => {
             insEx.run(`EX_${masterId}_${idx + 1}`, masterId, ex.sentence_ruby.trim(), ex.translation.trim(), idx);
           });
+          touchLastModified(db, now);
           db.exec('COMMIT');
         } catch (err) {
           db.exec('ROLLBACK');
@@ -318,6 +359,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
               updStmt.run(jlptLevel, now, id);
               updated++;
             }
+            if (updated > 0) touchLastModified(db, now);
             db.exec('COMMIT');
           } catch (err) {
             db.exec('ROLLBACK');
@@ -340,6 +382,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
               updStmt.run(nextActive, now, id);
               updated++;
             }
+            if (updated > 0) touchLastModified(db, now);
             db.exec('COMMIT');
           } catch (err) {
             db.exec('ROLLBACK');
@@ -377,11 +420,13 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           }
           if (!VALID_JLPT.has(jlpt)) return sendError(res, 400, `유효하지 않은 JLPT 급수: ${jlpt}`);
 
+          const now = Date.now();
           db.prepare(`
             UPDATE words
             SET expression = ?, reading = ?, meaning = ?, jlpt_level = ?, pos_codes = ?, pitch_hint = ?, is_active = ?, updated_at = ?
             WHERE master_id = ?
-          `).run(expression, reading, meaning, jlpt, posCodes, pitchHint, isActive, Date.now(), masterId);
+          `).run(expression, reading, meaning, jlpt, posCodes, pitchHint, isActive, now, masterId);
+          touchLastModified(db, now);
 
           const updated = db.prepare('SELECT * FROM words WHERE master_id = ?').get(masterId);
           const examples = db.prepare('SELECT * FROM word_examples WHERE master_id = ? ORDER BY sort_order, example_id').all(masterId);
@@ -393,9 +438,12 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           const hard = url.searchParams.get('hard') === '1';
           if (hard) {
             db.prepare('DELETE FROM words WHERE master_id = ?').run(masterId);
+            touchLastModified(db);
             return sendJson(res, 200, { deleted: true, hard: true, master_id: masterId });
           } else {
-            db.prepare('UPDATE words SET is_active = 0, updated_at = ? WHERE master_id = ?').run(Date.now(), masterId);
+            const now = Date.now();
+            db.prepare('UPDATE words SET is_active = 0, updated_at = ? WHERE master_id = ?').run(now, masterId);
+            touchLastModified(db, now);
             return sendJson(res, 200, { deleted: true, hard: false, master_id: masterId });
           }
         }
@@ -416,11 +464,13 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const exampleId = generateNextExampleId(db, masterId);
         const maxOrder = db.prepare('SELECT COALESCE(MAX(sort_order), -1) as m FROM word_examples WHERE master_id = ?').get(masterId).m;
         const sortOrder = body.sort_order ?? (maxOrder + 1);
+        const now = Date.now();
         db.prepare(`
           INSERT INTO word_examples (example_id, master_id, sentence_ruby, translation, sort_order)
           VALUES (?, ?, ?, ?, ?)
         `).run(exampleId, masterId, sentenceRuby, translation, Number(sortOrder));
-        db.prepare('UPDATE words SET updated_at = ? WHERE master_id = ?').run(Date.now(), masterId);
+        db.prepare('UPDATE words SET updated_at = ? WHERE master_id = ?').run(now, masterId);
+        touchLastModified(db, now);
 
         const created = db.prepare('SELECT * FROM word_examples WHERE example_id = ?').get(exampleId);
         return sendJson(res, 201, created);
@@ -441,14 +491,18 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           if (rubyErr) return sendError(res, 400, `후리가나 문법 오류: ${rubyErr}`);
           if (!translation) return sendError(res, 400, '예문 한국어 번역은 비어 있을 수 없습니다.');
 
+          const now = Date.now();
           db.prepare('UPDATE word_examples SET sentence_ruby = ?, translation = ?, sort_order = ? WHERE example_id = ?')
             .run(sentenceRuby, translation, sortOrder, exampleId);
-          db.prepare('UPDATE words SET updated_at = ? WHERE master_id = ?').run(Date.now(), existing.master_id);
+          db.prepare('UPDATE words SET updated_at = ? WHERE master_id = ?').run(now, existing.master_id);
+          touchLastModified(db, now);
           return sendJson(res, 200, db.prepare('SELECT * FROM word_examples WHERE example_id = ?').get(exampleId));
         }
         if (method === 'DELETE') {
+          const now = Date.now();
           db.prepare('DELETE FROM word_examples WHERE example_id = ?').run(exampleId);
-          db.prepare('UPDATE words SET updated_at = ? WHERE master_id = ?').run(Date.now(), existing.master_id);
+          db.prepare('UPDATE words SET updated_at = ? WHERE master_id = ?').run(now, existing.master_id);
+          touchLastModified(db, now);
           return sendJson(res, 200, { deleted: true, example_id: exampleId });
         }
       }
@@ -513,7 +567,32 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           Number(body.stroke_count || 0),
           jlpt
         );
+        touchLastModified(db);
         return sendJson(res, 201, db.prepare('SELECT * FROM hanja WHERE character = ?').get(character));
+      }
+
+      const hanjaUsageMatch = pathname.match(/^\/api\/hanja\/([^/]+)\/usage$/);
+      if (hanjaUsageMatch && method === 'GET') {
+        const character = hanjaUsageMatch[1];
+        const like = `%${character}%`;
+        const count = db.prepare('SELECT COUNT(*) as c FROM words WHERE is_active = 1 AND expression LIKE ?').get(like).c;
+        const samples = db.prepare(`
+          SELECT master_id, expression, reading, meaning, jlpt_level
+          FROM words
+          WHERE is_active = 1 AND expression LIKE ?
+          ORDER BY
+            CASE jlpt_level
+              WHEN 'N5' THEN 1
+              WHEN 'N4' THEN 2
+              WHEN 'N3' THEN 3
+              WHEN 'N2' THEN 4
+              WHEN 'N1' THEN 5
+              ELSE 6
+            END ASC,
+            master_id ASC
+          LIMIT 5
+        `).all(like);
+        return sendJson(res, 200, { character, count, samples });
       }
 
       const hanjaMatch = pathname.match(/^\/api\/hanja\/([^/]+)$/);
@@ -535,10 +614,12 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             VALID_JLPT.has(jlpt) ? jlpt : 'NONE',
             character
           );
+          touchLastModified(db);
           return sendJson(res, 200, db.prepare('SELECT * FROM hanja WHERE character = ?').get(character));
         }
         if (method === 'DELETE') {
           db.prepare('DELETE FROM hanja WHERE character = ?').run(character);
+          touchLastModified(db);
           return sendJson(res, 200, { deleted: true, character });
         }
       }
@@ -730,6 +811,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
               });
             }
           }
+          if (plan.length > 0) touchLastModified(db, now);
           db.exec('COMMIT');
         } catch (err) {
           db.exec('ROLLBACK');

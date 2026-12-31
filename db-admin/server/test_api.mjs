@@ -40,6 +40,9 @@ try {
   assert.equal(typeof meta.json.counts.activeExamples, 'number');
   assert.equal(typeof meta.json.lastUpdatedAt, 'number');
   assert.equal(typeof meta.json.hasUnbuiltChanges, 'boolean');
+  assert.ok(meta.json.recentChanges && typeof meta.json.recentChanges.totalCount === 'number');
+  assert.ok(Array.isArray(meta.json.recentChanges.items));
+  assert.ok(meta.json.auditSummary && typeof meta.json.auditSummary.errorCount === 'number');
 
   // 3. Words search & filter
   const list = await req('/api/words?jlpt=N5&q=会う');
@@ -180,7 +183,27 @@ try {
   assert.equal(hanjaList.status, 200);
   assert.equal(hanjaList.json.items[0].jlpt_level, 'N5');
 
-  console.log('ALL 14 db-admin API tests passed!');
+  // 15. Hanja usage reverse lookup
+  const usage = await req('/api/hanja/' + encodeURIComponent('日') + '/usage');
+  assert.equal(usage.status, 200);
+  assert.equal(usage.json.character, '日');
+  assert.ok(usage.json.count > 0);
+  assert.ok(Array.isArray(usage.json.samples) && usage.json.samples.length > 0);
+
+  // 16. Hanja update touches last_modified_at & hasUnbuiltChanges
+  const beforeMeta = await req('/api/meta');
+  const firstHanja = hanjaList.json.items[0];
+  await new Promise(r => setTimeout(r, 15));
+  const updHanja = await req('/api/hanja/' + encodeURIComponent(firstHanja.character), {
+    method: 'PUT',
+    body: JSON.stringify({ korean_meaning: firstHanja.korean_meaning }),
+  });
+  assert.equal(updHanja.status, 200);
+  const afterMeta = await req('/api/meta');
+  assert.ok(afterMeta.json.lastUpdatedAt > beforeMeta.json.lastUpdatedAt);
+  assert.equal(afterMeta.json.hasUnbuiltChanges, true);
+
+  console.log('ALL 16 db-admin API tests passed!');
 } finally {
   await close();
   fs.rmSync(tmpDir, { recursive: true, force: true });

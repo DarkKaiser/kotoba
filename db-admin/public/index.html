@@ -50,7 +50,7 @@
         </header>
 
         <div class="filter-bar">
-          <input type="text" id="wordSearchInput" placeholder="단어, 히라가나, 한국어 뜻, ID 검색..." />
+          <input type="text" id="wordSearchInput" placeholder="단어, 히라가나, 한국어 뜻, ID 검색... (/ 키로 포커스)" />
           <select id="wordJlptFilter">
             <option value="">전체 급수</option>
             <option value="N5">N5</option>
@@ -87,21 +87,27 @@
         </div>
 
         <div class="bulk-bar hidden" id="wordBulkBar">
-          <strong id="bulkSelectedCount">0개 선택됨</strong>
-          <div class="bulk-actions">
-            <select id="bulkJlptSelect" title="변경할 급수 선택">
-              <option value="N5">N5</option>
-              <option value="N4">N4</option>
-              <option value="N3">N3</option>
-              <option value="N2">N2</option>
-              <option value="N1">N1</option>
-              <option value="NONE">미분류</option>
-            </select>
-            <button type="button" class="btn btn-secondary btn-sm" id="btnBulkSetJlpt">급수 일괄 변경</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btnBulkActivate">일괄 활성화</button>
-            <button type="button" class="btn btn-danger btn-sm" id="btnBulkDeactivate">일괄 비활성화</button>
-            <button type="button" class="btn btn-icon btn-sm" id="btnBulkClear" title="선택 해제">✕</button>
+          <div class="bulk-bar-main">
+            <div class="bulk-summary-wrap">
+              <strong id="bulkSelectedCount">0개 선택됨</strong>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnToggleBulkList">선택 목록 보기</button>
+            </div>
+            <div class="bulk-actions">
+              <select id="bulkJlptSelect" title="변경할 급수 선택">
+                <option value="N5">N5</option>
+                <option value="N4">N4</option>
+                <option value="N3">N3</option>
+                <option value="N2">N2</option>
+                <option value="N1">N1</option>
+                <option value="NONE">미분류</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnBulkSetJlpt">급수 일괄 변경</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnBulkActivate">일괄 활성화</button>
+              <button type="button" class="btn btn-danger btn-sm" id="btnBulkDeactivate">일괄 비활성화</button>
+              <button type="button" class="btn btn-icon btn-sm" id="btnBulkClear" title="선택 해제">✕</button>
+            </div>
           </div>
+          <div class="bulk-chip-list hidden" id="bulkSelectedList"></div>
         </div>
 
         <div class="table-meta">
@@ -114,10 +120,10 @@
             <thead>
               <tr>
                 <th style="width:38px"><input type="checkbox" id="wordSelectAll" title="현재 페이지 전체 선택" /></th>
-                <th style="width:92px">ID</th>
+                <th style="width:96px" class="sortable-th" data-sort="id" title="ID순 정렬">ID <span class="sort-ind"></span></th>
                 <th style="width:68px">급수</th>
-                <th style="width:140px">표기</th>
-                <th style="width:150px">읽기 (가나)</th>
+                <th style="width:140px" class="sortable-th" data-sort="expression" title="표기순 정렬">표기 <span class="sort-ind"></span></th>
+                <th style="width:150px" class="sortable-th" data-sort="reading" title="가나순 정렬">읽기 (가나) <span class="sort-ind"></span></th>
                 <th>한국어 뜻</th>
                 <th style="width:130px">품사</th>
                 <th style="width:64px" class="col-num">예문</th>
@@ -145,7 +151,7 @@
         </header>
 
         <div class="filter-bar">
-          <input type="text" id="hanjaSearchInput" placeholder="한자, 음독, 훈독, 뜻 검색..." />
+          <input type="text" id="hanjaSearchInput" placeholder="한자, 음독, 훈독, 뜻 검색... (/ 키로 포커스)" />
           <select id="hanjaJlptFilter">
             <option value="">전체 급수</option>
             <option value="N5">N5</option>
@@ -197,6 +203,7 @@
             <h3>Android 시드 DB 추출</h3>
             <p class="muted">활성 단어와 예문, 한자 사전을 검증 후 <code>master_vocab.db</code>와 <code>master_meta.json</code>으로 추출합니다.</p>
             <div id="deployMetaBox" class="meta-box"></div>
+            <div id="deployPreviewBox" class="deploy-preview-box hidden"></div>
             <div class="button-row">
               <button class="btn btn-secondary" id="btnBuildKeepVersion">현재 버전 유지하고 빌드</button>
               <button class="btn btn-primary" id="btnBuildBumpVersion">버전 +1 올리고 빌드 (앱 업데이트용)</button>
@@ -270,7 +277,10 @@
           </div>
           <div class="field">
             <label>읽기 (히라가나/가타카나) *</label>
-            <input type="text" id="fReading" required placeholder="예: きょう" />
+            <div class="input-with-btn">
+              <input type="text" id="fReading" required placeholder="예: きょう" />
+              <button type="button" class="btn btn-secondary btn-sm btn-tts" id="btnSpeakReading" title="일본어 발음 듣기">🔊 듣기</button>
+            </div>
           </div>
         </div>
 
@@ -304,7 +314,8 @@
         </div>
 
         <div class="drawer-actions">
-          <button type="submit" class="btn btn-primary" id="btnSaveWord">단어 저장</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveWord">단어 저장 (Ctrl+S)</button>
+          <button type="button" class="btn btn-secondary hidden" id="btnNewWordInDrawer" title="닫지 않고 새 단어 등록">+ 새 단어</button>
           <button type="button" class="btn btn-danger hidden" id="btnDeleteWord">비활성화</button>
         </div>
       </form>
@@ -318,7 +329,13 @@
 
         <form class="new-example-card" id="newExampleForm">
           <div class="field">
-            <label>새 예문 (후리가나 마크업)</label>
+            <div class="label-with-tools">
+              <label for="fNewExJa">새 예문 (후리가나 마크업)</label>
+              <div class="ruby-toolbar">
+                <button type="button" class="btn btn-secondary btn-sm" id="btnInsertWordRuby" title="현재 단어의 {표기|읽기}를 커서 위치에 삽입">{표기|읽기} 삽입</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnWrapSelectedRuby" title="선택한 텍스트를 {선택|} 형태로 감싸기">{선택|} 감싸기</button>
+              </div>
+            </div>
             <input type="text" id="fNewExJa" placeholder="예: {今日|きょう}はいい{天気|てんき}ですね。" />
           </div>
           <div class="ruby-preview-box">
@@ -342,8 +359,11 @@
   <div class="modal-backdrop hidden" id="hanjaModalBackdrop">
     <div class="modal">
       <div class="drawer-header">
-        <h3 id="hanjaModalTitle">한자 등록/수정</h3>
-        <button class="btn-icon" id="btnCloseHanjaModal">✕</button>
+        <div class="drawer-title-wrap">
+          <h3 id="hanjaModalTitle">한자 등록/수정</h3>
+          <span class="badge badge-warn hidden" id="hanjaDirtyBadge">미저장</span>
+        </div>
+        <button type="button" class="btn-icon" id="btnCloseHanjaModal" title="닫기 (Esc)">✕</button>
       </div>
       <form id="hanjaForm" class="modal-body">
         <div class="form-row-2">
@@ -381,8 +401,9 @@
           <label>획수</label>
           <input type="number" id="hStroke" min="0" max="64" placeholder="예: 4" />
         </div>
+        <div id="hanjaUsageBox" class="hanja-usage-box hidden"></div>
         <div class="drawer-actions">
-          <button type="submit" class="btn btn-primary">저장</button>
+          <button type="submit" class="btn btn-primary">저장 (Ctrl+S)</button>
           <button type="button" class="btn btn-danger hidden" id="btnDeleteHanja">삭제</button>
         </div>
       </form>
