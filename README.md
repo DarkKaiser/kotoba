@@ -38,7 +38,7 @@ JLPT N5~N1 표준 핵심 어휘 **3,596단어**, 상용·비상용 한자 풀이
 - 데이터 무결성 검수 대시보드, CSV/JSON 입출력, 원클릭 Android 시드 DB(`app/src/main/assets/master_vocab.db`) 추출
 
 ```powershell
-# 로컬 웹 DB 관리 도구 실행 (http://127.0.0.1:4173)
+# 로컬 웹 DB 관리 도구 실행 (기본 http://127.0.0.1:4173 · 환경변수: HOST, PORT)
 npm --prefix db-admin start
 
 # 마스터 DB 전수 무결성 검증
@@ -62,7 +62,9 @@ npm --prefix db-admin test
   # 이미 클론한 경우 서브모듈 초기화
   git submodule update --init --recursive
   ```
-- **Release 서명 설정 (선택)**: `secrets/android/local.secrets.properties`(Private 서브모듈 `kotoba-secrets`) 또는 루트 `local.properties`, 환경변수에 `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`를 설정하면 `assembleRelease` 및 `bundleRelease` 시 자동 서명됩니다.
+- **초기 설정**: Android Studio로 프로젝트를 열거나 루트에 `local.properties`(`sdk.dir=<Android SDK 경로>`) 또는 `ANDROID_HOME` 환경변수를 설정합니다.
+- **Release 서명 설정 (선택)**: `local.properties` → `secrets/android/local.secrets.properties`(Private 서브모듈 `kotoba-secrets`) → 환경변수 순으로 `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`를 읽어 `assembleRelease` 및 `bundleRelease` 시 자동 서명됩니다.
+- **산출물 경로/파일명**: `kotoba-v<versionName>-b<versionCode>-<debug|release>.apk/.aab` (`app/build/outputs/apk/debug/`, `app/build/outputs/bundle/release/`)
 
 ```powershell
 # 단위 테스트
