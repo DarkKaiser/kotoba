@@ -24,7 +24,10 @@
         <button class="nav-item active" data-tab="words">단어 관리</button>
         <button class="nav-item" data-tab="hanja">한자 사전</button>
         <button class="nav-item" data-tab="audit">품질 검수 · 통계</button>
-        <button class="nav-item" data-tab="deploy">Android DB 빌드 · 입출력</button>
+        <button class="nav-item" data-tab="deploy">
+          <span>Android DB 빌드 · 입출력</span>
+          <span class="nav-badge hidden" id="navDeployBadge">미빌드</span>
+        </button>
       </nav>
 
       <div class="sidebar-stats" id="sidebarStats">
@@ -75,6 +78,30 @@
             <input type="checkbox" id="wordNoExampleCheck" />
             예문 누락만
           </label>
+          <select id="wordPageSize" title="페이지당 표시 개수">
+            <option value="50">50개씩</option>
+            <option value="100">100개씩</option>
+            <option value="200">200개씩</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnResetWordFilters">초기화</button>
+        </div>
+
+        <div class="bulk-bar hidden" id="wordBulkBar">
+          <strong id="bulkSelectedCount">0개 선택됨</strong>
+          <div class="bulk-actions">
+            <select id="bulkJlptSelect" title="변경할 급수 선택">
+              <option value="N5">N5</option>
+              <option value="N4">N4</option>
+              <option value="N3">N3</option>
+              <option value="N2">N2</option>
+              <option value="N1">N1</option>
+              <option value="NONE">미분류</option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnBulkSetJlpt">급수 일괄 변경</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnBulkActivate">일괄 활성화</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btnBulkDeactivate">일괄 비활성화</button>
+            <button type="button" class="btn btn-icon btn-sm" id="btnBulkClear" title="선택 해제">✕</button>
+          </div>
         </div>
 
         <div class="table-meta">
@@ -86,18 +113,24 @@
           <table class="data-table">
             <thead>
               <tr>
+                <th style="width:38px"><input type="checkbox" id="wordSelectAll" title="현재 페이지 전체 선택" /></th>
                 <th style="width:92px">ID</th>
-                <th style="width:70px">급수</th>
-                <th style="width:150px">표기</th>
-                <th style="width:160px">읽기 (가나)</th>
+                <th style="width:68px">급수</th>
+                <th style="width:140px">표기</th>
+                <th style="width:150px">읽기 (가나)</th>
                 <th>한국어 뜻</th>
-                <th style="width:120px">품사</th>
-                <th style="width:70px">예문</th>
-                <th style="width:70px">상태</th>
+                <th style="width:130px">품사</th>
+                <th style="width:64px" class="col-num">예문</th>
+                <th style="width:72px">상태</th>
               </tr>
             </thead>
             <tbody id="wordsTableBody"></tbody>
           </table>
+        </div>
+
+        <div class="table-meta table-meta-bottom">
+          <span id="wordCountLabelBottom"></span>
+          <div class="pagination" id="wordPaginationBottom"></div>
         </div>
       </section>
 
@@ -122,6 +155,7 @@
             <option value="N1">N1</option>
             <option value="NONE">기타</option>
           </select>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnResetHanjaFilters">초기화</button>
         </div>
 
         <div class="table-meta">
@@ -130,6 +164,11 @@
         </div>
 
         <div class="hanja-grid" id="hanjaGrid"></div>
+
+        <div class="table-meta table-meta-bottom">
+          <span id="hanjaCountLabelBottom"></span>
+          <div class="pagination" id="hanjaPaginationBottom"></div>
+        </div>
       </section>
 
       <!-- 3. 품질 검수 탭 -->
@@ -173,9 +212,13 @@
               <a class="btn btn-secondary" href="/api/export/csv" download>CSV 다운로드 (Excel용)</a>
             </div>
             <hr class="divider" />
-            <label class="field-label">JSON 파일 일괄 가져오기 (Upsert)</label>
+            <label class="field-label">JSON 파일 일괄 가져오기 (Upsert · 사전 검증 후 적용)</label>
             <input type="file" id="importJsonFile" accept=".json,application/json" />
-            <button class="btn btn-primary" id="btnImportJson" style="margin-top:10px">선택한 JSON 가져오기</button>
+            <div class="button-row" style="margin-top:10px">
+              <button type="button" class="btn btn-secondary" id="btnPreviewImportJson">사전 미리보기</button>
+              <button type="button" class="btn btn-primary hidden" id="btnConfirmImportJson">가져오기 실행</button>
+            </div>
+            <div id="importPreviewBox" class="import-report hidden"></div>
           </div>
         </div>
       </section>
@@ -186,10 +229,21 @@
   <div class="drawer-backdrop hidden" id="wordDrawerBackdrop"></div>
   <aside class="drawer hidden" id="wordDrawer">
     <div class="drawer-header">
-      <h3 id="drawerTitle">단어 편집</h3>
-      <button class="btn-icon" id="btnCloseDrawer" title="닫기">✕</button>
+      <div class="drawer-title-wrap">
+        <h3 id="drawerTitle">단어 편집</h3>
+        <span class="badge badge-warn hidden" id="drawerDirtyBadge">미저장</span>
+      </div>
+      <div class="drawer-header-controls">
+        <div class="drawer-nav hidden" id="drawerNavGroup">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnPrevWord" title="이전 단어 (Alt+←)">← 이전</button>
+          <span id="drawerNavPos" class="drawer-nav-pos"></span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnNextWord" title="다음 단어 (Alt+→)">다음 →</button>
+        </div>
+        <button type="button" class="btn-icon" id="btnCloseDrawer" title="닫기 (Esc)">✕</button>
+      </div>
     </div>
     <div class="drawer-body">
+      <div id="duplicateWarningBanner" class="dup-warning hidden"></div>
       <form id="wordForm">
         <div class="form-row-2">
           <div class="field">
@@ -262,7 +316,7 @@
         </div>
         <div id="examplesList"></div>
 
-        <div class="new-example-card">
+        <form class="new-example-card" id="newExampleForm">
           <div class="field">
             <label>새 예문 (후리가나 마크업)</label>
             <input type="text" id="fNewExJa" placeholder="예: {今日|きょう}はいい{天気|てんき}ですね。" />
@@ -275,8 +329,11 @@
             <label>한국어 번역</label>
             <input type="text" id="fNewExKo" placeholder="예: 오늘은 날씨가 좋네요." />
           </div>
-          <button type="button" class="btn btn-secondary" id="btnAddExample">+ 예문 추가</button>
-        </div>
+          <div class="inline-form-footer">
+            <button type="submit" class="btn btn-secondary" id="btnAddExample">+ 예문 추가</button>
+            <span class="form-error-hint" id="newExErrorText"></span>
+          </div>
+        </form>
       </div>
     </div>
   </aside>
@@ -319,6 +376,10 @@
             <label>훈독</label>
             <input type="text" id="hKun" placeholder="예: いま" />
           </div>
+        </div>
+        <div class="field">
+          <label>획수</label>
+          <input type="number" id="hStroke" min="0" max="64" placeholder="예: 4" />
         </div>
         <div class="drawer-actions">
           <button type="submit" class="btn btn-primary">저장</button>

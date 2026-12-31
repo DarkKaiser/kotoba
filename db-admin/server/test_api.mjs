@@ -37,6 +37,9 @@ try {
   assert.equal(meta.status, 200);
   assert.equal(meta.json.counts.activeWords, 3596);
   assert.equal(meta.json.counts.hanja, 2443);
+  assert.equal(typeof meta.json.counts.activeExamples, 'number');
+  assert.equal(typeof meta.json.lastUpdatedAt, 'number');
+  assert.equal(typeof meta.json.hasUnbuiltChanges, 'boolean');
 
   // 3. Words search & filter
   const list = await req('/api/words?jlpt=N5&q=会う');
@@ -108,7 +111,76 @@ try {
   assert.equal(csv.status, 200);
   assert.ok(csv.text.includes('master_id,expression,reading'));
 
-  console.log('ALL 10 db-admin API tests passed!');
+  // 11. Duplicate check API
+  const dup = await req('/api/words/check-duplicate?expression=' + encodeURIComponent('会う') + '&reading=' + encodeURIComponent('あう'));
+  assert.equal(dup.status, 200);
+  assert.ok(dup.json.duplicates.length >= 1);
+
+  // 12. Bulk update API
+  const bulkWord = await req('/api/words', {
+    method: 'POST',
+    body: JSON.stringify({
+      expression: '一括テスト',
+      reading: 'いっかつてすと',
+      meaning: '일괄 테스트',
+      jlpt_level: 'N3',
+      pos_codes: 'NOUN',
+    }),
+  });
+  assert.equal(bulkWord.status, 201);
+  const bulkId = bulkWord.json.master_id;
+
+  const bulkRes = await req('/api/words/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ masterIds: [bulkId, 'NON_EXISTENT_9999'], action: 'set_jlpt', jlptLevel: 'N1' }),
+  });
+  assert.equal(bulkRes.status, 200);
+  assert.equal(bulkRes.json.updated, 1);
+  assert.equal(bulkRes.json.failed.length, 1);
+
+  const bulkDeact = await req('/api/words/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ masterIds: [bulkId], action: 'deactivate' }),
+  });
+  assert.equal(bulkDeact.status, 200);
+  assert.equal(bulkDeact.json.updated, 1);
+
+  await req(`/api/words/${bulkId}?hard=1`, { method: 'DELETE' });
+
+  // 13. Import JSON dryRun & skipped report
+  const dryRes = await req('/api/import/json', {
+    method: 'POST',
+    body: JSON.stringify({
+      dryRun: true,
+      items: [
+        { expression: '', reading: 'ぬけ', meaning: '누락 테스트' },
+        {
+          master_id: 'IMPORT_TEST_0001',
+          expression: '検証語',
+          reading: 'けんしょうご',
+          meaning: '검증 단어',
+          jlpt_level: 'N2',
+          examples: [{ sentence_ruby: '{壊れた', translation: '오류 예문' }],
+        },
+      ],
+    }),
+  });
+  assert.equal(dryRes.status, 200);
+  assert.equal(dryRes.json.dryRun, true);
+  assert.equal(dryRes.json.inserted, 1);
+  assert.equal(dryRes.json.skippedWords.length, 1);
+  assert.equal(dryRes.json.skippedExamples.length, 1);
+
+  // dryRun did not persist
+  const notCreated = await req('/api/words/IMPORT_TEST_0001');
+  assert.equal(notCreated.status, 404);
+
+  // 14. Hanja sort order (N5 before NONE)
+  const hanjaList = await req('/api/hanja?pageSize=10');
+  assert.equal(hanjaList.status, 200);
+  assert.equal(hanjaList.json.items[0].jlpt_level, 'N5');
+
+  console.log('ALL 14 db-admin API tests passed!');
 } finally {
   await close();
   fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -126,13 +126,33 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           activeWords: db.prepare('SELECT COUNT(*) as c FROM words WHERE is_active = 1').get().c,
           inactiveWords: db.prepare('SELECT COUNT(*) as c FROM words WHERE is_active = 0').get().c,
           examples: db.prepare('SELECT COUNT(*) as c FROM word_examples').get().c,
+          activeExamples: db.prepare(`
+            SELECT COUNT(*) as c
+            FROM word_examples e
+            INNER JOIN words w ON w.master_id = e.master_id
+            WHERE w.is_active = 1
+          `).get().c,
           hanja: db.prepare('SELECT COUNT(*) as c FROM hanja').get().c,
         };
+        const lastUpdatedAt = db.prepare('SELECT COALESCE(MAX(updated_at), 0) as m FROM words').get().m;
         const androidMetaPath = path.join(baseDir, 'app/src/main/assets/master_meta.json');
         const androidAssetsMeta = fs.existsSync(androidMetaPath)
           ? JSON.parse(fs.readFileSync(androidMetaPath, 'utf8'))
           : null;
-        return sendJson(res, 200, { masterMeta: metaMap, posCodes, counts, androidAssetsMeta });
+        const builtAtMs = androidAssetsMeta?.builtAt ? Date.parse(androidAssetsMeta.builtAt) : 0;
+        const hasUnbuiltChanges = !androidAssetsMeta
+          || (Number.isFinite(builtAtMs) && lastUpdatedAt > builtAtMs)
+          || counts.activeWords !== androidAssetsMeta.wordCount
+          || counts.activeExamples !== androidAssetsMeta.exampleCount
+          || counts.hanja !== androidAssetsMeta.hanjaCount;
+        return sendJson(res, 200, {
+          masterMeta: metaMap,
+          posCodes,
+          counts,
+          lastUpdatedAt,
+          hasUnbuiltChanges,
+          androidAssetsMeta,
+        });
       }
 
       if (pathname === '/api/words' && method === 'GET') {
@@ -242,6 +262,93 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const created = db.prepare('SELECT * FROM words WHERE master_id = ?').get(masterId);
         const exList = db.prepare('SELECT * FROM word_examples WHERE master_id = ? ORDER BY sort_order, example_id').all(masterId);
         return sendJson(res, 201, { ...created, examples: exList, hanja: lookupHanjaForText(created.expression) });
+      }
+
+      if (pathname === '/api/words/check-duplicate' && method === 'GET') {
+        const expression = (url.searchParams.get('expression') || '').trim();
+        const reading = (url.searchParams.get('reading') || '').trim();
+        const excludeId = (url.searchParams.get('excludeId') || '').trim();
+        if (!expression || !reading) {
+          return sendJson(res, 200, { duplicates: [] });
+        }
+        const rows = excludeId
+          ? db.prepare(`
+              SELECT master_id, expression, reading, meaning, jlpt_level, is_active
+              FROM words
+              WHERE expression = ? AND reading = ? AND master_id != ?
+              ORDER BY is_active DESC, master_id ASC
+            `).all(expression, reading, excludeId)
+          : db.prepare(`
+              SELECT master_id, expression, reading, meaning, jlpt_level, is_active
+              FROM words
+              WHERE expression = ? AND reading = ?
+              ORDER BY is_active DESC, master_id ASC
+            `).all(expression, reading);
+        return sendJson(res, 200, { duplicates: rows });
+      }
+
+      if (pathname === '/api/words/bulk' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const masterIds = Array.isArray(body.masterIds)
+          ? Array.from(new Set(body.masterIds.map(id => String(id || '').trim()).filter(Boolean)))
+          : [];
+        const action = String(body.action || '').trim();
+        if (masterIds.length === 0) {
+          return sendError(res, 400, '일괄 처리할 단어를 1개 이상 선택하세요.');
+        }
+
+        const now = Date.now();
+        const failed = [];
+        let updated = 0;
+
+        if (action === 'set_jlpt') {
+          const jlptLevel = String(body.jlptLevel || '').trim().toUpperCase();
+          if (!VALID_JLPT.has(jlptLevel)) {
+            return sendError(res, 400, `유효하지 않은 JLPT 급수입니다: ${jlptLevel}`);
+          }
+          const existsStmt = db.prepare('SELECT master_id FROM words WHERE master_id = ?');
+          const updStmt = db.prepare('UPDATE words SET jlpt_level = ?, updated_at = ? WHERE master_id = ?');
+          db.exec('BEGIN TRANSACTION');
+          try {
+            for (const id of masterIds) {
+              if (!existsStmt.get(id)) {
+                failed.push({ masterId: id, reason: '단어를 찾을 수 없음' });
+                continue;
+              }
+              updStmt.run(jlptLevel, now, id);
+              updated++;
+            }
+            db.exec('COMMIT');
+          } catch (err) {
+            db.exec('ROLLBACK');
+            throw err;
+          }
+          return sendJson(res, 200, { ok: true, action, jlptLevel, updated, failed });
+        }
+
+        if (action === 'activate' || action === 'deactivate') {
+          const nextActive = action === 'activate' ? 1 : 0;
+          const existsStmt = db.prepare('SELECT master_id FROM words WHERE master_id = ?');
+          const updStmt = db.prepare('UPDATE words SET is_active = ?, updated_at = ? WHERE master_id = ?');
+          db.exec('BEGIN TRANSACTION');
+          try {
+            for (const id of masterIds) {
+              if (!existsStmt.get(id)) {
+                failed.push({ masterId: id, reason: '단어를 찾을 수 없음' });
+                continue;
+              }
+              updStmt.run(nextActive, now, id);
+              updated++;
+            }
+            db.exec('COMMIT');
+          } catch (err) {
+            db.exec('ROLLBACK');
+            throw err;
+          }
+          return sendJson(res, 200, { ok: true, action, updated, failed });
+        }
+
+        return sendError(res, 400, `지원하지 않는 일괄 작업입니다: ${action}`);
       }
 
       const wordMatch = pathname.match(/^\/api\/words\/([^/]+)$/);
@@ -371,7 +478,18 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
         const total = db.prepare(`SELECT COUNT(*) as c FROM hanja ${whereSql}`).get(...params).c;
         const items = db.prepare(`
-          SELECT * FROM hanja ${whereSql} ORDER BY jlpt_level DESC, character ASC LIMIT ? OFFSET ?
+          SELECT * FROM hanja ${whereSql}
+          ORDER BY
+            CASE jlpt_level
+              WHEN 'N5' THEN 1
+              WHEN 'N4' THEN 2
+              WHEN 'N3' THEN 3
+              WHEN 'N2' THEN 4
+              WHEN 'N1' THEN 5
+              ELSE 6
+            END ASC,
+            character ASC
+          LIMIT ? OFFSET ?
         `).all(...params, pageSize, (page - 1) * pageSize);
 
         return sendJson(res, 200, { items, total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) });
@@ -476,6 +594,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
       if (pathname === '/api/import/json' && method === 'POST') {
         const body = await readJsonBody(req);
         const items = Array.isArray(body) ? body : body.items;
+        const dryRun = !Array.isArray(body) && Boolean(body.dryRun);
         if (!Array.isArray(items) || items.length === 0) {
           return sendError(res, 400, '가져올 단어 배열이 비어 있습니다.');
         }
@@ -483,10 +602,108 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const now = Date.now();
         let inserted = 0;
         let updated = 0;
+        let replacedExampleWordCount = 0;
+        const skippedWords = [];
+        const skippedExamples = [];
+        const findStmt = db.prepare('SELECT master_id FROM words WHERE master_id = ?');
+        const simulatedNewIds = new Set();
+
+        const plan = [];
+        for (let idx = 0; idx < items.length; idx++) {
+          const raw = items[idx] || {};
+          const rawId = String(raw.master_id || '').trim();
+          const expr = String(raw.expression || '').trim();
+          const read = String(raw.reading || '').trim();
+          const mean = String(raw.meaning || '').trim();
+
+          const missing = [];
+          if (!expr) missing.push('expression');
+          if (!read) missing.push('reading');
+          if (!mean) missing.push('meaning');
+          if (missing.length > 0) {
+            skippedWords.push({
+              index: idx,
+              master_id: rawId || '(자동 채번)',
+              expression: expr || '-',
+              reason: `필수값 누락: ${missing.join(', ')}`,
+            });
+            continue;
+          }
+
+          const jlpt = VALID_JLPT.has(String(raw.jlpt_level || '').toUpperCase())
+            ? String(raw.jlpt_level).toUpperCase()
+            : 'NONE';
+          const pos = String(raw.pos_codes || 'OTHER').trim().toUpperCase() || 'OTHER';
+          const pitch = String(raw.pitch_hint || '').trim();
+          const active = raw.is_active === 0 ? 0 : 1;
+          const masterId = rawId || (dryRun ? `__AUTO_${jlpt}_${idx}` : generateNextMasterId(db, jlpt));
+
+          const exists = Boolean(rawId && (findStmt.get(rawId) || simulatedNewIds.has(rawId)));
+          if (exists) {
+            updated++;
+          } else {
+            inserted++;
+            if (rawId) simulatedNewIds.add(rawId);
+          }
+
+          let validExamples = null;
+          if (Array.isArray(raw.examples)) {
+            if (exists) replacedExampleWordCount++;
+            validExamples = [];
+            raw.examples.forEach((ex, exIdx) => {
+              const sentenceRuby = String(ex?.sentence_ruby || '').trim();
+              const translation = String(ex?.translation || '').trim();
+              if (!sentenceRuby) {
+                skippedExamples.push({ word_index: idx, master_id: rawId || '(자동 채번)', example_index: exIdx, reason: '예문(sentence_ruby) 누락' });
+                return;
+              }
+              const rubyErr = validateRubySyntax(sentenceRuby);
+              if (rubyErr) {
+                skippedExamples.push({ word_index: idx, master_id: rawId || '(자동 채번)', example_index: exIdx, reason: `후리가나 오류: ${rubyErr}` });
+                return;
+              }
+              if (!translation) {
+                skippedExamples.push({ word_index: idx, master_id: rawId || '(자동 채번)', example_index: exIdx, reason: '번역(translation) 누락' });
+                return;
+              }
+              validExamples.push({
+                example_id: ex?.example_id ? String(ex.example_id).trim() : null,
+                sentence_ruby: sentenceRuby,
+                translation,
+                sort_order: exIdx,
+              });
+            });
+          }
+
+          plan.push({
+            masterId,
+            rawId,
+            expr,
+            read,
+            mean,
+            jlpt,
+            pos,
+            pitch,
+            active,
+            validExamples,
+          });
+        }
+
+        if (dryRun) {
+          return sendJson(res, 200, {
+            ok: true,
+            dryRun: true,
+            total: items.length,
+            inserted,
+            updated,
+            replacedExampleWordCount,
+            skippedWords,
+            skippedExamples,
+          });
+        }
 
         db.exec('BEGIN TRANSACTION');
         try {
-          const findStmt = db.prepare('SELECT master_id FROM words WHERE master_id = ?');
           const insWord = db.prepare(`
             INSERT INTO words (master_id, expression, reading, meaning, jlpt_level, pos_codes, pitch_hint, is_active, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -498,31 +715,18 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           const delEx = db.prepare('DELETE FROM word_examples WHERE master_id = ?');
           const insEx = db.prepare('INSERT INTO word_examples (example_id, master_id, sentence_ruby, translation, sort_order) VALUES (?, ?, ?, ?, ?)');
 
-          for (const raw of items) {
-            const expr = (raw.expression || '').trim();
-            const read = (raw.reading || '').trim();
-            const mean = (raw.meaning || '').trim();
-            if (!expr || !read || !mean) continue;
-            const jlpt = VALID_JLPT.has((raw.jlpt_level || '').toUpperCase()) ? raw.jlpt_level.toUpperCase() : 'NONE';
-            const pos = (raw.pos_codes || 'OTHER').trim().toUpperCase();
-            const pitch = (raw.pitch_hint || '').trim();
-            const active = raw.is_active === 0 ? 0 : 1;
-            const masterId = (raw.master_id || '').trim() || generateNextMasterId(db, jlpt);
-
-            if (findStmt.get(masterId)) {
-              updWord.run(expr, read, mean, jlpt, pos, pitch, active, now, masterId);
-              updated++;
+          for (const row of plan) {
+            const actualId = row.rawId || generateNextMasterId(db, row.jlpt);
+            if (findStmt.get(actualId)) {
+              updWord.run(row.expr, row.read, row.mean, row.jlpt, row.pos, row.pitch, row.active, now, actualId);
             } else {
-              insWord.run(masterId, expr, read, mean, jlpt, pos, pitch, active, now, now);
-              inserted++;
+              insWord.run(actualId, row.expr, row.read, row.mean, row.jlpt, row.pos, row.pitch, row.active, now, now);
             }
 
-            if (Array.isArray(raw.examples)) {
-              delEx.run(masterId);
-              raw.examples.forEach((ex, i) => {
-                if (ex.sentence_ruby && ex.translation && !validateRubySyntax(ex.sentence_ruby)) {
-                  insEx.run(ex.example_id || `EX_${masterId}_${i + 1}`, masterId, ex.sentence_ruby.trim(), ex.translation.trim(), i);
-                }
+            if (row.validExamples !== null) {
+              delEx.run(actualId);
+              row.validExamples.forEach((ex, i) => {
+                insEx.run(ex.example_id || `EX_${actualId}_${i + 1}`, actualId, ex.sentence_ruby, ex.translation, i);
               });
             }
           }
@@ -531,7 +735,16 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           db.exec('ROLLBACK');
           throw err;
         }
-        return sendJson(res, 200, { ok: true, inserted, updated });
+        return sendJson(res, 200, {
+          ok: true,
+          dryRun: false,
+          total: items.length,
+          inserted,
+          updated,
+          replacedExampleWordCount,
+          skippedWords,
+          skippedExamples,
+        });
       }
 
       if (pathname === '/api/build-android-assets' && method === 'POST') {
