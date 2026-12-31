@@ -1,0 +1,15 @@
+{
+  "name": "kotoba-db-admin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Kotoba 마스터 일본어 단어 DB 로컬 웹 관리 도구 및 Android 자산 빌드 파이프라인",
+  "scripts": {
+    "start": "node server/index.mjs",
+    "dev": "node server/index.mjs",
+    "validate": "node scripts/validate_master_db.mjs",
+    "export-android": "node scripts/export_android_assets.mjs",
+    "export-android:bump": "node scripts/export_android_assets.mjs --bump-version",
+    "test": "node server/test_api.mjs"
+  }
+}

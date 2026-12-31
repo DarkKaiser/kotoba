@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kotoba Master DB Admin</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">言葉</div>
+        <div>
+          <h1>Kotoba Admin</h1>
+          <p class="subtitle">마스터 단어 DB 관리</p>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-tab="words">단어 관리</button>
+        <button class="nav-item" data-tab="hanja">한자 사전</button>
+        <button class="nav-item" data-tab="audit">품질 검수 · 통계</button>
+        <button class="nav-item" data-tab="deploy">Android DB 빌드 · 입출력</button>
+      </nav>
+
+      <div class="sidebar-stats" id="sidebarStats">
+        <div class="stat-row"><span>활성 단어</span><strong id="statWords">-</strong></div>
+        <div class="stat-row"><span>예문</span><strong id="statExamples">-</strong></div>
+        <div class="stat-row"><span>한자 사전</span><strong id="statHanja">-</strong></div>
+        <div class="stat-row"><span>DB 버전</span><strong id="statVersion">-</strong></div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <!-- 1. 단어 관리 탭 -->
+      <section class="tab-panel active" id="tab-words">
+        <header class="panel-header">
+          <div>
+            <h2>단어 관리</h2>
+            <p class="muted">JLPT N5~N1 마스터 단어, 품사, 한자 분해, 후리가나 예문을 편집합니다.</p>
+          </div>
+          <button class="btn btn-primary" id="btnNewWord">+ 새 단어 등록</button>
+        </header>
+
+        <div class="filter-bar">
+          <input type="text" id="wordSearchInput" placeholder="단어, 히라가나, 한국어 뜻, ID 검색..." />
+          <select id="wordJlptFilter">
+            <option value="">전체 급수</option>
+            <option value="N5">N5</option>
+            <option value="N4">N4</option>
+            <option value="N3">N3</option>
+            <option value="N2">N2</option>
+            <option value="N1">N1</option>
+            <option value="NONE">미분류</option>
+          </select>
+          <select id="wordPosFilter">
+            <option value="">전체 품사</option>
+          </select>
+          <select id="wordActiveFilter">
+            <option value="1">활성 단어만</option>
+            <option value="all">전체 (비활성 포함)</option>
+            <option value="0">비활성만</option>
+          </select>
+          <select id="wordSortSelect">
+            <option value="id">ID순</option>
+            <option value="expression">표기순</option>
+            <option value="reading">가나순</option>
+            <option value="updated">최근 수정순</option>
+          </select>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="wordNoExampleCheck" />
+            예문 누락만
+          </label>
+        </div>
+
+        <div class="table-meta">
+          <span id="wordCountLabel">총 0개</span>
+          <div class="pagination" id="wordPagination"></div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:92px">ID</th>
+                <th style="width:70px">급수</th>
+                <th style="width:150px">표기</th>
+                <th style="width:160px">읽기 (가나)</th>
+                <th>한국어 뜻</th>
+                <th style="width:120px">품사</th>
+                <th style="width:70px">예문</th>
+                <th style="width:70px">상태</th>
+              </tr>
+            </thead>
+            <tbody id="wordsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 2. 한자 사전 탭 -->
+      <section class="tab-panel" id="tab-hanja">
+        <header class="panel-header">
+          <div>
+            <h2>한자 사전</h2>
+            <p class="muted">단어 상세 화면의 글자별 한자 풀이에 사용되는 상용·비상용 한자 사전입니다.</p>
+          </div>
+          <button class="btn btn-primary" id="btnNewHanja">+ 새 한자 등록</button>
+        </header>
+
+        <div class="filter-bar">
+          <input type="text" id="hanjaSearchInput" placeholder="한자, 음독, 훈독, 뜻 검색..." />
+          <select id="hanjaJlptFilter">
+            <option value="">전체 급수</option>
+            <option value="N5">N5</option>
+            <option value="N4">N4</option>
+            <option value="N3">N3</option>
+            <option value="N2">N2</option>
+            <option value="N1">N1</option>
+            <option value="NONE">기타</option>
+          </select>
+        </div>
+
+        <div class="table-meta">
+          <span id="hanjaCountLabel">총 0자</span>
+          <div class="pagination" id="hanjaPagination"></div>
+        </div>
+
+        <div class="hanja-grid" id="hanjaGrid"></div>
+      </section>
+
+      <!-- 3. 품질 검수 탭 -->
+      <section class="tab-panel" id="tab-audit">
+        <header class="panel-header">
+          <div>
+            <h2>품질 검수 · 통계</h2>
+            <p class="muted">중복, 품사·예문 누락, 후리가나 문법 오류, 미등록 한자를 실시간 점검합니다.</p>
+          </div>
+          <button class="btn btn-secondary" id="btnRefreshAudit">검수 새로고침</button>
+        </header>
+        <div id="auditContent" class="audit-layout"></div>
+      </section>
+
+      <!-- 4. 앱 배포 & 입출력 탭 -->
+      <section class="tab-panel" id="tab-deploy">
+        <header class="panel-header">
+          <div>
+            <h2>Android 시드 DB 빌드 · 데이터 입출력</h2>
+            <p class="muted">편집한 마스터 DB를 검증·최적화해 Android 앱(<code>app/src/main/assets/</code>)에 즉시 반영합니다.</p>
+          </div>
+        </header>
+
+        <div class="deploy-grid">
+          <div class="card">
+            <h3>Android 시드 DB 추출</h3>
+            <p class="muted">활성 단어와 예문, 한자 사전을 검증 후 <code>master_vocab.db</code>와 <code>master_meta.json</code>으로 추출합니다.</p>
+            <div id="deployMetaBox" class="meta-box"></div>
+            <div class="button-row">
+              <button class="btn btn-secondary" id="btnBuildKeepVersion">현재 버전 유지하고 빌드</button>
+              <button class="btn btn-primary" id="btnBuildBumpVersion">버전 +1 올리고 빌드 (앱 업데이트용)</button>
+            </div>
+            <pre id="buildOutputLog" class="code-log hidden"></pre>
+          </div>
+
+          <div class="card">
+            <h3>데이터 내보내기 / 가져오기</h3>
+            <p class="muted">전체 마스터 단어 데이터를 JSON 또는 CSV로 백업하거나, JSON 파일로 대량 Upsert할 수 있습니다.</p>
+            <div class="button-row">
+              <a class="btn btn-secondary" href="/api/export/json" download>JSON 다운로드</a>
+              <a class="btn btn-secondary" href="/api/export/csv" download>CSV 다운로드 (Excel용)</a>
+            </div>
+            <hr class="divider" />
+            <label class="field-label">JSON 파일 일괄 가져오기 (Upsert)</label>
+            <input type="file" id="importJsonFile" accept=".json,application/json" />
+            <button class="btn btn-primary" id="btnImportJson" style="margin-top:10px">선택한 JSON 가져오기</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 단어 편집 드로어 -->
+  <div class="drawer-backdrop hidden" id="wordDrawerBackdrop"></div>
+  <aside class="drawer hidden" id="wordDrawer">
+    <div class="drawer-header">
+      <h3 id="drawerTitle">단어 편집</h3>
+      <button class="btn-icon" id="btnCloseDrawer" title="닫기">✕</button>
+    </div>
+    <div class="drawer-body">
+      <form id="wordForm">
+        <div class="form-row-2">
+          <div class="field">
+            <label>Master ID <span class="hint">(신규 시 비우면 자동 채번)</span></label>
+            <input type="text" id="fMasterId" placeholder="예: N5_0719" />
+          </div>
+          <div class="field">
+            <label>JLPT 급수</label>
+            <select id="fJlpt">
+              <option value="N5">N5</option>
+              <option value="N4">N4</option>
+              <option value="N3">N3</option>
+              <option value="N2">N2</option>
+              <option value="N1">N1</option>
+              <option value="NONE">미분류</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field">
+            <label>표기 (한자/단어) *</label>
+            <input type="text" id="fExpression" required placeholder="예: 今日" />
+          </div>
+          <div class="field">
+            <label>읽기 (히라가나/가타카나) *</label>
+            <input type="text" id="fReading" required placeholder="예: きょう" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>한국어 뜻 *</label>
+          <input type="text" id="fMeaning" required placeholder="예: 오늘, 금일" />
+        </div>
+
+        <div class="field">
+          <label>품사 (복수 선택 가능)</label>
+          <div class="pos-chips" id="fPosChips"></div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field">
+            <label>뉘앙스 / 발음 힌트 (선택)</label>
+            <input type="text" id="fPitchHint" placeholder="선택 입력" />
+          </div>
+          <div class="field">
+            <label>활성 상태</label>
+            <select id="fIsActive">
+              <option value="1">활성 (앱 노출)</option>
+              <option value="0">비활성 (소프트 삭제)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="hanja-preview-box">
+          <div class="box-title">포함 한자 자동 풀이 미리보기</div>
+          <div id="drawerHanjaPreview" class="hanja-mini-list"></div>
+        </div>
+
+        <div class="drawer-actions">
+          <button type="submit" class="btn btn-primary" id="btnSaveWord">단어 저장</button>
+          <button type="button" class="btn btn-danger hidden" id="btnDeleteWord">비활성화</button>
+        </div>
+      </form>
+
+      <div class="examples-section" id="examplesSection">
+        <div class="section-head">
+          <h4>후리가나 예문</h4>
+          <span class="hint">문법: <code>{漢字|かんじ}</code></span>
+        </div>
+        <div id="examplesList"></div>
+
+        <div class="new-example-card">
+          <div class="field">
+            <label>새 예문 (후리가나 마크업)</label>
+            <input type="text" id="fNewExJa" placeholder="예: {今日|きょう}はいい{天気|てんき}ですね。" />
+          </div>
+          <div class="ruby-preview-box">
+            <span class="preview-tag">미리보기</span>
+            <div id="newExRubyPreview" class="ruby-render"></div>
+          </div>
+          <div class="field">
+            <label>한국어 번역</label>
+            <input type="text" id="fNewExKo" placeholder="예: 오늘은 날씨가 좋네요." />
+          </div>
+          <button type="button" class="btn btn-secondary" id="btnAddExample">+ 예문 추가</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 한자 편집 모달 -->
+  <div class="modal-backdrop hidden" id="hanjaModalBackdrop">
+    <div class="modal">
+      <div class="drawer-header">
+        <h3 id="hanjaModalTitle">한자 등록/수정</h3>
+        <button class="btn-icon" id="btnCloseHanjaModal">✕</button>
+      </div>
+      <form id="hanjaForm" class="modal-body">
+        <div class="form-row-2">
+          <div class="field">
+            <label>한자 (1글자) *</label>
+            <input type="text" id="hChar" maxlength="2" required />
+          </div>
+          <div class="field">
+            <label>JLPT 급수</label>
+            <select id="hJlpt">
+              <option value="N5">N5</option>
+              <option value="N4">N4</option>
+              <option value="N3">N3</option>
+              <option value="N2">N2</option>
+              <option value="N1">N1</option>
+              <option value="NONE">기타</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>한국어 뜻/훈음</label>
+          <input type="text" id="hKorean" placeholder="예: 오늘, 이제 금" />
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label>음독</label>
+            <input type="text" id="hOn" placeholder="예: コン·キン" />
+          </div>
+          <div class="field">
+            <label>훈독</label>
+            <input type="text" id="hKun" placeholder="예: いま" />
+          </div>
+        </div>
+        <div class="drawer-actions">
+          <button type="submit" class="btn btn-primary">저장</button>
+          <button type="button" class="btn btn-danger hidden" id="btnDeleteHanja">삭제</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
