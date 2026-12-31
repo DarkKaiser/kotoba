@@ -14,17 +14,18 @@
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-mark">言葉</div>
-        <div>
+        <div class="brand-text">
           <h1>Kotoba Admin</h1>
           <p class="subtitle">마스터 단어 DB 관리</p>
         </div>
+        <button type="button" class="btn-sidebar-toggle" id="btnToggleSidebar" title="사이드바 접기/펼치기" aria-label="사이드바 접기/펼치기">◀</button>
       </div>
 
       <nav class="nav">
-        <button class="nav-item active" data-tab="words">단어 관리</button>
-        <button class="nav-item" data-tab="hanja">한자 사전</button>
-        <button class="nav-item" data-tab="audit">품질 검수 · 통계</button>
-        <button class="nav-item" data-tab="deploy">
+        <button class="nav-item active" data-tab="words" data-short="단어" title="단어 관리">단어 관리</button>
+        <button class="nav-item" data-tab="hanja" data-short="한자" title="한자 사전">한자 사전</button>
+        <button class="nav-item" data-tab="audit" data-short="검수" title="품질 검수 · 통계">품질 검수 · 통계</button>
+        <button class="nav-item" data-tab="deploy" data-short="빌드" title="Android DB 빌드 · 입출력">
           <span>Android DB 빌드 · 입출력</span>
           <span class="nav-badge hidden" id="navDeployBadge">미빌드</span>
         </button>
@@ -36,6 +37,17 @@
         <div class="stat-row"><span>한자 사전</span><strong id="statHanja">-</strong></div>
         <div class="stat-row"><span>DB 버전</span><strong id="statVersion">-</strong></div>
       </div>
+
+      <details class="sidebar-shortcuts" id="sidebarShortcuts">
+        <summary>키보드 단축키 (?)</summary>
+        <ul class="shortcut-list">
+          <li><kbd>/</kbd> 검색창 포커스</li>
+          <li><kbd>Ctrl+S</kbd> 현재 폼 저장</li>
+          <li><kbd>Esc</kbd> 드로어/모달 닫기</li>
+          <li><kbd>Alt+←/→</kbd> 이전/다음 단어</li>
+          <li><kbd>?</kbd> 단축키 안내 토글</li>
+        </ul>
+      </details>
     </aside>
 
     <main class="main-content">
@@ -70,13 +82,19 @@
           </select>
           <select id="wordSortSelect">
             <option value="id">ID순</option>
+            <option value="jlpt">급수순</option>
             <option value="expression">표기순</option>
             <option value="reading">가나순</option>
+            <option value="example_count">예문수순</option>
             <option value="updated">최근 수정순</option>
           </select>
           <label class="checkbox-inline">
             <input type="checkbox" id="wordNoExampleCheck" />
             예문 누락만
+          </label>
+          <label class="checkbox-inline" title="마지막 Android DB 빌드 이후 수정된 단어만 표시">
+            <input type="checkbox" id="wordChangedOnlyCheck" />
+            미빌드 변경분만
           </label>
           <select id="wordPageSize" title="페이지당 표시 개수">
             <option value="50">50개씩</option>
@@ -102,16 +120,26 @@
                 <option value="NONE">미분류</option>
               </select>
               <button type="button" class="btn btn-secondary btn-sm" id="btnBulkSetJlpt">급수 일괄 변경</button>
+              <select id="bulkPosSelect" title="변경할 품사 선택"></select>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnBulkSetPos">품사 일괄 변경</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnBulkExportJson" title="선택한 단어만 JSON으로 내보내기">선택 JSON</button>
               <button type="button" class="btn btn-secondary btn-sm" id="btnBulkActivate">일괄 활성화</button>
               <button type="button" class="btn btn-danger btn-sm" id="btnBulkDeactivate">일괄 비활성화</button>
               <button type="button" class="btn btn-icon btn-sm" id="btnBulkClear" title="선택 해제">✕</button>
             </div>
           </div>
           <div class="bulk-chip-list hidden" id="bulkSelectedList"></div>
+          <div class="bulk-failed-box hidden" id="bulkFailedBox"></div>
         </div>
 
         <div class="table-meta">
-          <span id="wordCountLabel">총 0개</span>
+          <div class="table-meta-left">
+            <span id="wordCountLabel">총 0개</span>
+            <div class="export-group">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnExportFilteredJson" title="현재 필터 조건의 단어만 JSON으로 다운로드">필터 JSON</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnExportFilteredCsv" title="현재 필터 조건의 단어만 CSV로 다운로드">필터 CSV</button>
+            </div>
+          </div>
           <div class="pagination" id="wordPagination"></div>
         </div>
 
@@ -120,13 +148,13 @@
             <thead>
               <tr>
                 <th style="width:38px"><input type="checkbox" id="wordSelectAll" title="현재 페이지 전체 선택" /></th>
-                <th style="width:96px" class="sortable-th" data-sort="id" title="ID순 정렬">ID <span class="sort-ind"></span></th>
-                <th style="width:68px">급수</th>
-                <th style="width:140px" class="sortable-th" data-sort="expression" title="표기순 정렬">표기 <span class="sort-ind"></span></th>
-                <th style="width:150px" class="sortable-th" data-sort="reading" title="가나순 정렬">읽기 (가나) <span class="sort-ind"></span></th>
+                <th style="width:96px" class="sortable-th" data-sort="id" title="ID순 정렬 (클릭 시 오름/내림차순 토글)">ID <span class="sort-ind"></span></th>
+                <th style="width:72px" class="sortable-th" data-sort="jlpt" title="급수순 정렬 (클릭 시 오름/내림차순 토글)">급수 <span class="sort-ind"></span></th>
+                <th style="width:140px" class="sortable-th" data-sort="expression" title="표기순 정렬 (클릭 시 오름/내림차순 토글)">표기 <span class="sort-ind"></span></th>
+                <th style="width:150px" class="sortable-th" data-sort="reading" title="가나순 정렬 (클릭 시 오름/내림차순 토글)">읽기 (가나) <span class="sort-ind"></span></th>
                 <th>한국어 뜻</th>
                 <th style="width:130px">품사</th>
-                <th style="width:64px" class="col-num">예문</th>
+                <th style="width:74px" class="col-num sortable-th" data-sort="example_count" title="예문수순 정렬 (클릭 시 오름/내림차순 토글)">예문 <span class="sort-ind"></span></th>
                 <th style="width:72px">상태</th>
               </tr>
             </thead>
@@ -208,6 +236,7 @@
               <button class="btn btn-secondary" id="btnBuildKeepVersion">현재 버전 유지하고 빌드</button>
               <button class="btn btn-primary" id="btnBuildBumpVersion">버전 +1 올리고 빌드 (앱 업데이트용)</button>
             </div>
+            <div id="buildBlockedHint" class="build-blocked-hint hidden"></div>
             <pre id="buildOutputLog" class="code-log hidden"></pre>
           </div>
 
@@ -255,7 +284,10 @@
         <div class="form-row-2">
           <div class="field">
             <label>Master ID <span class="hint">(신규 시 비우면 자동 채번)</span></label>
-            <input type="text" id="fMasterId" placeholder="예: N5_0719" />
+            <div class="input-with-btn">
+              <input type="text" id="fMasterId" placeholder="예: N5_0719" />
+              <button type="button" class="btn btn-secondary btn-sm btn-copy-id hidden" id="btnCopyMasterId" title="Master ID 복사">복사</button>
+            </div>
           </div>
           <div class="field">
             <label>JLPT 급수</label>
@@ -313,8 +345,32 @@
           <div id="drawerHanjaPreview" class="hanja-mini-list"></div>
         </div>
 
+        <div class="new-example-card hidden" id="newWordExampleBlock" style="margin-top:0;margin-bottom:14px">
+          <div class="box-title">대표 예문 (선택 · 단어와 함께 등록)</div>
+          <div class="field" style="margin-bottom:8px">
+            <div class="label-with-tools">
+              <label for="fCreateExJa">후리가나 예문 ({漢字|かんじ})</label>
+              <div class="ruby-toolbar">
+                <button type="button" class="btn btn-secondary btn-sm" id="btnCreateInsertWordRuby" title="현재 단어의 {표기|읽기}를 커서 위치에 삽입">{표기|읽기} 삽입</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnCreateWrapSelectedRuby" title="선택한 텍스트를 {선택|} 형태로 감싸기">{선택|} 감싸기</button>
+              </div>
+            </div>
+            <input type="text" id="fCreateExJa" placeholder="예: {今日|きょう}はいい{天気|てんき}ですね。" />
+          </div>
+          <div class="ruby-preview-box" style="margin-bottom:8px">
+            <span class="preview-tag">미리보기</span>
+            <div id="createExRubyPreview" class="ruby-render"></div>
+          </div>
+          <div class="field" style="margin-bottom:4px">
+            <label for="fCreateExKo">한국어 번역</label>
+            <input type="text" id="fCreateExKo" placeholder="예: 오늘은 날씨가 좋네요." />
+          </div>
+          <span class="form-error-hint" id="createExErrorText"></span>
+        </div>
+
         <div class="drawer-actions">
           <button type="submit" class="btn btn-primary" id="btnSaveWord">단어 저장 (Ctrl+S)</button>
+          <button type="button" class="btn btn-secondary hidden" id="btnSaveAndNewWord" title="저장 후 닫지 않고 빈 폼으로 계속 등록">저장 후 새 단어 계속</button>
           <button type="button" class="btn btn-secondary hidden" id="btnNewWordInDrawer" title="닫지 않고 새 단어 등록">+ 새 단어</button>
           <button type="button" class="btn btn-danger hidden" id="btnDeleteWord">비활성화</button>
         </div>
@@ -347,7 +403,7 @@
             <input type="text" id="fNewExKo" placeholder="예: 오늘은 날씨가 좋네요." />
           </div>
           <div class="inline-form-footer">
-            <button type="submit" class="btn btn-secondary" id="btnAddExample">+ 예문 추가</button>
+            <button type="submit" class="btn btn-secondary" id="btnAddExample" title="예문 추가 (Ctrl+S)">+ 예문 추가 (Ctrl+S)</button>
             <span class="form-error-hint" id="newExErrorText"></span>
           </div>
         </form>
@@ -366,6 +422,7 @@
         <button type="button" class="btn-icon" id="btnCloseHanjaModal" title="닫기 (Esc)">✕</button>
       </div>
       <form id="hanjaForm" class="modal-body">
+        <div id="hanjaDupWarningBanner" class="dup-warning hidden"></div>
         <div class="form-row-2">
           <div class="field">
             <label>한자 (1글자) *</label>

@@ -5,9 +5,11 @@ const state = {
   wordsPage: 1,
   wordsPageSize: 50,
   wordsTotalPages: 1,
+  wordSortDir: 'asc',
   wordItems: [],
   selectedWordIds: new Set(),
   showBulkList: false,
+  bulkFailedItems: [],
   hanjaPage: 1,
   editingWordId: null,
   editingWordActive: null,
@@ -17,8 +19,18 @@ const state = {
   hanjaFormSnapshot: null,
   hanjaUsageCount: 0,
   pendingImportData: null,
+  pendingImportReport: null,
+  showAllMissingKanji: false,
   isBuilding: false,
+  isSubmittingBulk: false,
   lastMeta: null,
+  seq: {
+    words: 0,
+    hanja: 0,
+    drawer: 0,
+    dup: 0,
+    hanjaDup: 0,
+  },
 };
 
 const MASTER_ID_RE = /\b((?:N[1-5]|NONE)_\d+)\b/g;
@@ -33,12 +45,30 @@ async function api(url, options = {}) {
   return data;
 }
 
-function showToast(msg, isError = false) {
+function showToast(msg, isError = false, options = {}) {
+  const { actionLabel = '', onAction = null, duration = actionLabel ? 5500 : 3200 } = options;
   const el = document.getElementById('toast');
-  el.textContent = msg;
+  el.innerHTML = '';
+  const textSpan = document.createElement('span');
+  textSpan.textContent = msg;
+  el.appendChild(textSpan);
+
+  if (actionLabel && typeof onAction === 'function') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = actionLabel;
+    btn.addEventListener('click', () => {
+      clearTimeout(showToast._t);
+      el.classList.add('hidden');
+      onAction();
+    });
+    el.appendChild(btn);
+  }
+
   el.className = `toast ${isError ? 'error' : ''}`;
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => el.classList.add('hidden'), 3200);
+  showToast._t = setTimeout(() => el.classList.add('hidden'), duration);
 }
 
 function escapeHtml(str) {
@@ -195,12 +225,15 @@ function syncUrlState() {
   const wa = document.getElementById('wordActiveFilter').value;
   const ws = document.getElementById('wordSortSelect').value;
   const wn = document.getElementById('wordNoExampleCheck').checked;
+  const wc = document.getElementById('wordChangedOnlyCheck').checked;
   if (wq) params.set('q', wq);
   if (wj) params.set('jlpt', wj);
   if (wp) params.set('pos', wp);
   if (wa && wa !== '1') params.set('active', wa);
   if (ws && ws !== 'id') params.set('sort', ws);
+  if (state.wordSortDir && state.wordSortDir !== (ws === 'updated' ? 'desc' : 'asc')) params.set('dir', state.wordSortDir);
   if (wn) params.set('noExample', '1');
+  if (wc) params.set('changed', '1');
   if (state.wordsPage > 1) params.set('page', String(state.wordsPage));
   if (state.wordsPageSize !== 50) params.set('pageSize', String(state.wordsPageSize));
 
@@ -226,8 +259,14 @@ function restoreUrlState() {
   document.getElementById('wordJlptFilter').value = params.get('jlpt') || '';
   document.getElementById('wordPosFilter').value = params.get('pos') || '';
   document.getElementById('wordActiveFilter').value = params.get('active') || '1';
-  document.getElementById('wordSortSelect').value = params.get('sort') || 'id';
+  const restoredSort = params.get('sort') || 'id';
+  document.getElementById('wordSortSelect').value = restoredSort;
+  const restoredDir = params.get('dir');
+  state.wordSortDir = (restoredDir === 'asc' || restoredDir === 'desc')
+    ? restoredDir
+    : (restoredSort === 'updated' ? 'desc' : 'asc');
   document.getElementById('wordNoExampleCheck').checked = params.get('noExample') === '1';
+  document.getElementById('wordChangedOnlyCheck').checked = params.get('changed') === '1';
 
   const page = Number(params.get('page') || 1);
   state.wordsPage = Number.isFinite(page) && page >= 1 ? Math.floor(page) : 1;
@@ -265,6 +304,8 @@ function captureWordFormSnapshot() {
     pos_codes: getSelectedPosCodes(),
     pitch_hint: document.getElementById('fPitchHint').value.trim(),
     is_active: document.getElementById('fIsActive').value,
+    create_ex_ja: state.editingWordId ? '' : document.getElementById('fCreateExJa').value.trim(),
+    create_ex_ko: state.editingWordId ? '' : document.getElementById('fCreateExKo').value.trim(),
   });
 }
 
@@ -337,6 +378,16 @@ async function loadMeta() {
       if (prevVal) posFilter.value = prevVal;
     }
 
+    const bulkPosSelect = document.getElementById('bulkPosSelect');
+    if (bulkPosSelect && bulkPosSelect.options.length === 0) {
+      for (const p of data.posCodes) {
+        const opt = document.createElement('option');
+        opt.value = p.code;
+        opt.textContent = `${p.name_ko}`;
+        bulkPosSelect.appendChild(opt);
+      }
+    }
+
     const chipBox = document.getElementById('fPosChips');
     if (!chipBox.children.length) {
       for (const p of data.posCodes) {
@@ -393,6 +444,9 @@ async function loadMeta() {
       const recentHtml = recent.totalCount > 0 ? `
         <details class="recent-changes-details">
           <summary>마지막 빌드 이후 변경된 단어 (${recent.totalCount.toLocaleString()}건${recent.totalCount > 20 ? ' 중 최근 20건' : ''})</summary>
+          <div style="margin-top:6px">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnViewAllRecentChanges">전체 변경 단어 목록에서 보기</button>
+          </div>
           <div class="recent-changes-list">
             ${recent.items.map(item => `
               <div class="recent-change-item">
@@ -409,22 +463,77 @@ async function loadMeta() {
       previewBox.innerHTML = `${auditHtml}${recentHtml}`;
       previewBox.classList.remove('hidden');
       document.getElementById('btnDeployGoAudit')?.addEventListener('click', () => switchTab('audit'));
+      document.getElementById('btnViewAllRecentChanges')?.addEventListener('click', () => {
+        document.getElementById('wordSearchInput').value = '';
+        document.getElementById('wordJlptFilter').value = '';
+        document.getElementById('wordPosFilter').value = '';
+        document.getElementById('wordActiveFilter').value = 'all';
+        document.getElementById('wordNoExampleCheck').checked = false;
+        document.getElementById('wordChangedOnlyCheck').checked = true;
+        document.getElementById('wordSortSelect').value = 'updated';
+        state.wordSortDir = 'desc';
+        state.wordsPage = 1;
+        switchTab('words');
+      });
       previewBox.querySelectorAll('[data-open-word]').forEach(btn => {
         btn.addEventListener('click', () => openWordDrawer(btn.dataset.openWord));
       });
     } else {
       previewBox.classList.add('hidden');
     }
+
+    syncBuildButtonsState();
   } catch (err) {
     showToast(`메타 정보 조회 실패: ${err.message}`, true);
   }
 }
 
+function syncBuildButtonsState() {
+  const keepBtn = document.getElementById('btnBuildKeepVersion');
+  const bumpBtn = document.getElementById('btnBuildBumpVersion');
+  const hint = document.getElementById('buildBlockedHint');
+  const errCount = state.lastMeta?.auditSummary?.errorCount || 0;
+  const blocked = errCount > 0;
+  keepBtn.disabled = state.isBuilding || blocked;
+  bumpBtn.disabled = state.isBuilding || blocked;
+  if (blocked) {
+    hint.innerHTML = `<span>검수 오류 ${errCount}건을 먼저 해결해야 빌드할 수 있습니다.</span><button type="button" class="btn btn-secondary btn-sm" id="btnBlockedGoAudit">품질 검수 탭으로 이동</button>`;
+    hint.classList.remove('hidden');
+    document.getElementById('btnBlockedGoAudit')?.addEventListener('click', () => switchTab('audit'));
+  } else {
+    hint.classList.add('hidden');
+    hint.innerHTML = '';
+  }
+}
+
 // --- Words Tab ---
+function buildWordFilterQueryParams({ includeIds = false } = {}) {
+  const params = new URLSearchParams();
+  if (includeIds) {
+    params.set('ids', Array.from(state.selectedWordIds).join(','));
+    params.set('active', 'all');
+    return params;
+  }
+  const q = document.getElementById('wordSearchInput').value.trim();
+  const jlpt = document.getElementById('wordJlptFilter').value;
+  const pos = document.getElementById('wordPosFilter').value;
+  const active = document.getElementById('wordActiveFilter').value;
+  const noExample = document.getElementById('wordNoExampleCheck').checked;
+  const changed = document.getElementById('wordChangedOnlyCheck').checked;
+  if (q) params.set('q', q);
+  if (jlpt) params.set('jlpt', jlpt);
+  if (pos) params.set('pos', pos);
+  params.set('active', active);
+  if (noExample) params.set('noExample', '1');
+  if (changed) params.set('changedSinceBuild', '1');
+  return params;
+}
+
 function updateBulkBar() {
   const count = state.selectedWordIds.size;
+  const failedCount = state.bulkFailedItems.length;
   const bar = document.getElementById('wordBulkBar');
-  bar.classList.toggle('hidden', count === 0);
+  bar.classList.toggle('hidden', count === 0 && failedCount === 0);
 
   const currentIds = state.wordItems.map(w => w.master_id);
   const currentIdSet = new Set(currentIds);
@@ -439,6 +548,7 @@ function updateBulkBar() {
   const listBox = document.getElementById('bulkSelectedList');
   if (count === 0) state.showBulkList = false;
   toggleBtn.textContent = state.showBulkList ? '선택 목록 숨기기' : '선택 목록 보기';
+  toggleBtn.classList.toggle('hidden', count === 0);
   listBox.classList.toggle('hidden', !state.showBulkList || count === 0);
   if (state.showBulkList && count > 0) {
     const ids = Array.from(state.selectedWordIds);
@@ -457,6 +567,27 @@ function updateBulkBar() {
     });
   }
 
+  const failedBox = document.getElementById('bulkFailedBox');
+  if (failedCount > 0) {
+    failedBox.innerHTML = `
+      <div class="bulk-failed-head">
+        <strong>일괄 처리 실패 ${failedCount}건 (실패 항목은 선택 상태로 유지됨)</strong>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnDismissBulkFailed">닫기</button>
+      </div>
+      <div class="bulk-failed-list">
+        ${state.bulkFailedItems.map(f => `<div><code>${escapeHtml(f.masterId)}</code> — ${escapeHtml(f.reason)}</div>`).join('')}
+      </div>
+    `;
+    failedBox.classList.remove('hidden');
+    document.getElementById('btnDismissBulkFailed')?.addEventListener('click', () => {
+      state.bulkFailedItems = [];
+      updateBulkBar();
+    });
+  } else {
+    failedBox.classList.add('hidden');
+    failedBox.innerHTML = '';
+  }
+
   const allCheck = document.getElementById('wordSelectAll');
   const allChecked = currentIds.length > 0 && currentIds.every(id => state.selectedWordIds.has(id));
   const someChecked = currentIds.some(id => state.selectedWordIds.has(id));
@@ -468,7 +599,7 @@ function syncSortHeaderIndicators() {
   const activeSort = document.getElementById('wordSortSelect').value;
   document.querySelectorAll('.sortable-th').forEach(th => {
     const ind = th.querySelector('.sort-ind');
-    if (ind) ind.textContent = th.dataset.sort === activeSort ? '▲' : '';
+    if (ind) ind.textContent = th.dataset.sort === activeSort ? (state.wordSortDir === 'desc' ? '▼' : '▲') : '';
   });
 }
 
@@ -510,26 +641,26 @@ function renderPagination(elId, page, totalPages, onPage) {
 }
 
 async function loadWords() {
+  const reqSeq = ++state.seq.words;
   syncUrlState();
   syncSortHeaderIndicators();
   const tbody = document.getElementById('wordsTableBody');
   tbody.innerHTML = '<tr><td colspan="9" class="table-empty-cell">단어 목록을 불러오는 중...</td></tr>';
 
   try {
-    const params = new URLSearchParams({
-      q: document.getElementById('wordSearchInput').value.trim(),
-      jlpt: document.getElementById('wordJlptFilter').value,
-      pos: document.getElementById('wordPosFilter').value,
-      active: document.getElementById('wordActiveFilter').value,
-      sort: document.getElementById('wordSortSelect').value,
-      noExample: document.getElementById('wordNoExampleCheck').checked ? '1' : '0',
-      page: String(state.wordsPage),
-      pageSize: String(state.wordsPageSize),
-    });
+    const params = buildWordFilterQueryParams();
+    params.set('sort', document.getElementById('wordSortSelect').value);
+    params.set('dir', state.wordSortDir);
+    params.set('page', String(state.wordsPage));
+    params.set('pageSize', String(state.wordsPageSize));
 
     const data = await api(`/api/words?${params}`);
+    if (reqSeq !== state.seq.words) return;
+
+    state.wordsPage = data.page;
     state.wordItems = data.items;
     state.wordsTotalPages = data.totalPages;
+    syncUrlState();
     const summary = `검색 결과 ${data.total.toLocaleString()}개 (${data.page} / ${data.totalPages} 페이지)`;
     document.getElementById('wordCountLabel').textContent = summary;
     document.getElementById('wordCountLabelBottom').textContent = summary;
@@ -591,6 +722,7 @@ async function loadWords() {
     updateBulkBar();
     updateDrawerNav();
   } catch (err) {
+    if (reqSeq !== state.seq.words) return;
     tbody.innerHTML = `<tr><td colspan="9" class="table-empty-cell">조회 실패: ${escapeHtml(err.message)}</td></tr>`;
     showToast(`단어 목록 조회 실패: ${err.message}`, true);
   }
@@ -602,10 +734,13 @@ function resetWordFilters() {
   document.getElementById('wordPosFilter').value = '';
   document.getElementById('wordActiveFilter').value = '1';
   document.getElementById('wordSortSelect').value = 'id';
+  state.wordSortDir = 'asc';
   document.getElementById('wordNoExampleCheck').checked = false;
+  document.getElementById('wordChangedOnlyCheck').checked = false;
   state.wordsPage = 1;
   if (state.selectedWordIds.size > 0 && confirm(`선택되어 있는 ${state.selectedWordIds.size}개 항목도 함께 해제할까요?`)) {
     state.selectedWordIds.clear();
+    state.bulkFailedItems = [];
   }
   loadWords();
 }
@@ -660,6 +795,7 @@ function scheduleDuplicateCheck() {
 }
 
 async function checkDuplicateWord() {
+  const reqSeq = ++state.seq.dup;
   const banner = document.getElementById('duplicateWarningBanner');
   if (document.getElementById('wordDrawer').classList.contains('hidden')) {
     banner.classList.add('hidden');
@@ -678,6 +814,7 @@ async function checkDuplicateWord() {
       excludeId: state.editingWordId || '',
     });
     const res = await api(`/api/words/check-duplicate?${params}`);
+    if (reqSeq !== state.seq.dup) return;
     if (!res.duplicates || res.duplicates.length === 0) {
       banner.classList.add('hidden');
       return;
@@ -696,17 +833,22 @@ async function checkDuplicateWord() {
       btn.addEventListener('click', () => openWordDrawer(btn.dataset.openDup));
     });
   } catch {
+    if (reqSeq !== state.seq.dup) return;
     banner.classList.add('hidden');
   }
 }
 
-async function openWordDrawer(masterId = null, { skipDirtyCheck = false } = {}) {
+async function openWordDrawer(masterId = null, { skipDirtyCheck = false, presetJlpt = null } = {}) {
   if (!skipDirtyCheck && !confirmDiscardIfDirty()) return;
 
+  const reqSeq = ++state.seq.drawer;
   state.editingExampleId = null;
   const fMasterId = document.getElementById('fMasterId');
   const btnDelete = document.getElementById('btnDeleteWord');
   const btnNewInDrawer = document.getElementById('btnNewWordInDrawer');
+  const btnSaveAndNew = document.getElementById('btnSaveAndNewWord');
+  const btnCopyId = document.getElementById('btnCopyMasterId');
+  const createExBlock = document.getElementById('newWordExampleBlock');
   const examplesSection = document.getElementById('examplesSection');
   const dupBanner = document.getElementById('duplicateWarningBanner');
   dupBanner.classList.add('hidden');
@@ -721,17 +863,23 @@ async function openWordDrawer(masterId = null, { skipDirtyCheck = false } = {}) 
     document.getElementById('drawerTitle').textContent = '새 단어 등록';
     fMasterId.value = '';
     fMasterId.disabled = false;
-    document.getElementById('fJlpt').value = 'N5';
+    btnCopyId.classList.add('hidden');
+    document.getElementById('fJlpt').value = presetJlpt || 'N5';
     document.getElementById('fExpression').value = '';
     document.getElementById('fReading').value = '';
     document.getElementById('fMeaning').value = '';
     document.getElementById('fPitchHint').value = '';
     document.getElementById('fIsActive').value = '1';
+    document.getElementById('fCreateExJa').value = '';
+    document.getElementById('fCreateExKo').value = '';
+    updateCreateExampleValidation();
     document.getElementById('fNewExJa').value = '';
     document.getElementById('fNewExKo').value = '';
     selectPosChips(['NOUN']);
     btnDelete.classList.add('hidden');
     btnNewInDrawer.classList.add('hidden');
+    btnSaveAndNew.classList.remove('hidden');
+    createExBlock.classList.remove('hidden');
     examplesSection.classList.add('hidden');
     document.getElementById('drawerHanjaPreview').innerHTML = '<span class="muted">단어 표기를 입력하면 포함된 한자가 자동 풀이됩니다.</span>';
     state.wordFormSnapshot = captureWordFormSnapshot();
@@ -743,12 +891,14 @@ async function openWordDrawer(masterId = null, { skipDirtyCheck = false } = {}) 
 
   try {
     const word = await api(`/api/words/${encodeURIComponent(masterId)}`);
+    if (reqSeq !== state.seq.drawer) return;
     state.editingWordId = word.master_id;
     state.editingWordActive = Number(word.is_active);
 
     document.getElementById('drawerTitle').textContent = `단어 편집 · ${word.master_id}`;
     fMasterId.value = word.master_id;
     fMasterId.disabled = true;
+    btnCopyId.classList.remove('hidden');
     document.getElementById('fJlpt').value = word.jlpt_level;
     document.getElementById('fExpression').value = word.expression;
     document.getElementById('fReading').value = word.reading;
@@ -760,6 +910,8 @@ async function openWordDrawer(masterId = null, { skipDirtyCheck = false } = {}) 
     btnDelete.classList.remove('hidden');
     btnDelete.textContent = state.editingWordActive === 1 ? '비활성화' : '완전 삭제';
     btnNewInDrawer.classList.remove('hidden');
+    btnSaveAndNew.classList.add('hidden');
+    createExBlock.classList.add('hidden');
     examplesSection.classList.remove('hidden');
 
     renderHanjaPreview(word.hanja);
@@ -774,6 +926,7 @@ async function openWordDrawer(masterId = null, { skipDirtyCheck = false } = {}) 
     updateDrawerNav();
     scheduleDuplicateCheck();
   } catch (err) {
+    if (reqSeq !== state.seq.drawer) return;
     showToast(`단어 조회 실패: ${err.message}`, true);
     closeWordDrawer({ force: true });
   }
@@ -840,6 +993,35 @@ function renderHanjaPreview(items) {
   });
 }
 
+function updateCreateExampleValidation() {
+  const ja = document.getElementById('fCreateExJa').value.trim();
+  const ko = document.getElementById('fCreateExKo').value.trim();
+  const preview = document.getElementById('createExRubyPreview');
+  const errText = document.getElementById('createExErrorText');
+
+  preview.innerHTML = renderRubyHtml(ja);
+
+  if (!ja && !ko) {
+    errText.textContent = '';
+    return true;
+  }
+  if (!ja) {
+    errText.textContent = '후리가나 예문을 입력하세요.';
+    return false;
+  }
+  const rubyErr = getRubyValidationError(ja);
+  if (rubyErr) {
+    errText.textContent = rubyErr;
+    return false;
+  }
+  if (!ko) {
+    errText.textContent = '한국어 번역을 입력하세요.';
+    return false;
+  }
+  errText.textContent = '';
+  return true;
+}
+
 function updateNewExampleValidation() {
   const ja = document.getElementById('fNewExJa').value.trim();
   const ko = document.getElementById('fNewExKo').value.trim();
@@ -869,12 +1051,15 @@ function updateNewExampleValidation() {
   btn.disabled = false;
 }
 
-async function moveExampleOrder(examples, idx, delta) {
+async function moveExampleOrder(examples, idx, delta, triggerBtn = null) {
   const targetIdx = idx + delta;
   if (targetIdx < 0 || targetIdx >= examples.length) return;
   const reordered = examples.slice();
   const [moved] = reordered.splice(idx, 1);
   reordered.splice(targetIdx, 0, moved);
+  const allBtns = document.querySelectorAll('#examplesList button');
+  allBtns.forEach(b => { b.disabled = true; });
+  if (triggerBtn) triggerBtn.textContent = '이동 중...';
   try {
     await Promise.all(reordered.map((item, i) =>
       api(`/api/examples/${encodeURIComponent(item.example_id)}`, {
@@ -888,6 +1073,8 @@ async function moveExampleOrder(examples, idx, delta) {
     if (state.activeTab === 'audit') await loadAudit();
   } catch (err) {
     showToast(`예문 순서 변경 실패: ${err.message}`, true);
+    allBtns.forEach(b => { b.disabled = false; });
+    if (triggerBtn) triggerBtn.textContent = delta < 0 ? '↑ 위로' : '↓ 아래로';
   }
 }
 
@@ -922,7 +1109,7 @@ function renderExamples(examples) {
             <input type="text" class="edit-ex-ko" value="${escapeHtml(ex.translation)}" />
           </div>
           <div class="inline-form-footer">
-            <button type="submit" class="btn btn-primary btn-sm btn-save-ex">저장</button>
+            <button type="submit" class="btn btn-primary btn-sm btn-save-ex" title="예문 저장 (Ctrl+S)">저장 (Ctrl+S)</button>
             <button type="button" class="btn btn-secondary btn-sm btn-cancel-ex">취소</button>
             <span class="form-error-hint edit-ex-err"></span>
           </div>
@@ -1011,11 +1198,14 @@ function renderExamples(examples) {
     el.querySelector('.btn-speak-ex').addEventListener('click', () => {
       speakJapanese(rubyToReadingText(ex.sentence_ruby));
     });
-    el.querySelector('.btn-move-ex-up')?.addEventListener('click', () => moveExampleOrder(examples, idx, -1));
-    el.querySelector('.btn-move-ex-down')?.addEventListener('click', () => moveExampleOrder(examples, idx, 1));
+    el.querySelector('.btn-move-ex-up')?.addEventListener('click', e => moveExampleOrder(examples, idx, -1, e.currentTarget));
+    el.querySelector('.btn-move-ex-down')?.addEventListener('click', e => moveExampleOrder(examples, idx, 1, e.currentTarget));
 
-    el.querySelector('.btn-del-ex').addEventListener('click', async () => {
+    el.querySelector('.btn-del-ex').addEventListener('click', async e => {
       if (!confirm('이 예문을 삭제할까요?')) return;
+      const delBtn = e.currentTarget;
+      delBtn.disabled = true;
+      delBtn.textContent = '삭제 중...';
       try {
         await api(`/api/examples/${encodeURIComponent(ex.example_id)}`, { method: 'DELETE' });
         showToast('예문을 삭제했습니다.');
@@ -1025,6 +1215,8 @@ function renderExamples(examples) {
         if (state.activeTab === 'audit') await loadAudit();
       } catch (err) {
         showToast(`예문 삭제 실패: ${err.message}`, true);
+        delBtn.disabled = false;
+        delBtn.textContent = '삭제';
       }
     });
 
@@ -1038,6 +1230,7 @@ function renderExamples(examples) {
 
 // --- Hanja Tab ---
 async function loadHanja() {
+  const reqSeq = ++state.seq.hanja;
   syncUrlState();
   const grid = document.getElementById('hanjaGrid');
   grid.innerHTML = '<div class="empty-state">한자 사전을 불러오는 중...</div>';
@@ -1049,6 +1242,9 @@ async function loadHanja() {
       pageSize: '60',
     });
     const data = await api(`/api/hanja?${params}`);
+    if (reqSeq !== state.seq.hanja) return;
+    state.hanjaPage = data.page;
+    syncUrlState();
     const summary = `총 ${data.total.toLocaleString()}자 (${data.page} / ${data.totalPages} 페이지)`;
     document.getElementById('hanjaCountLabel').textContent = summary;
     document.getElementById('hanjaCountLabelBottom').textContent = summary;
@@ -1085,6 +1281,7 @@ async function loadHanja() {
     renderPagination('hanjaPagination', data.page, data.totalPages, onPage);
     renderPagination('hanjaPaginationBottom', data.page, data.totalPages, onPage);
   } catch (err) {
+    if (reqSeq !== state.seq.hanja) return;
     grid.innerHTML = `<div class="empty-state">조회 실패: ${escapeHtml(err.message)}</div>`;
     showToast(`한자 목록 조회 실패: ${err.message}`, true);
   }
@@ -1100,11 +1297,16 @@ function resetHanjaFilters() {
 async function loadHanjaUsage(character) {
   const box = document.getElementById('hanjaUsageBox');
   state.hanjaUsageCount = 0;
+  if (!character || [...character].length !== 1) {
+    box.classList.add('hidden');
+    return;
+  }
   box.innerHTML = '<span class="muted">이 한자를 사용하는 단어를 조회하는 중...</span>';
   box.classList.remove('hidden');
   try {
     const res = await api(`/api/hanja/${encodeURIComponent(character)}/usage`);
-    if (state.editingHanjaChar !== character) return;
+    const currentChar = document.getElementById('hChar').value.trim();
+    if (currentChar !== character) return;
     state.hanjaUsageCount = res.count || 0;
     const sampleText = res.samples?.length
       ? res.samples.map(s => `${escapeHtml(s.expression)}(${escapeHtml(s.reading)})`).join(', ')
@@ -1117,12 +1319,18 @@ async function loadHanjaUsage(character) {
       ${sampleText ? `<div class="hanja-usage-samples">예: ${sampleText}${res.count > res.samples.length ? ' 외' : ''}</div>` : ''}
     `;
     document.getElementById('btnHanjaViewWords')?.addEventListener('click', () => {
+      if (isHanjaModalDirty() && !confirm('저장하지 않은 한자 수정 내용이 있습니다. 변경 내용을 버리고 단어 목록으로 이동할까요?')) return;
+      if (!document.getElementById('wordDrawer').classList.contains('hidden')) {
+        if (!confirmDiscardIfDirty()) return;
+        closeWordDrawer({ force: true });
+      }
       closeHanjaModal({ force: true });
       document.getElementById('wordSearchInput').value = character;
       document.getElementById('wordJlptFilter').value = '';
       document.getElementById('wordPosFilter').value = '';
       document.getElementById('wordActiveFilter').value = '1';
       document.getElementById('wordNoExampleCheck').checked = false;
+      document.getElementById('wordChangedOnlyCheck').checked = false;
       state.wordsPage = 1;
       switchTab('words');
     });
@@ -1131,11 +1339,48 @@ async function loadHanjaUsage(character) {
   }
 }
 
+async function checkDuplicateHanja() {
+  const reqSeq = ++state.seq.hanjaDup;
+  const banner = document.getElementById('hanjaDupWarningBanner');
+  if (state.editingHanjaChar || document.getElementById('hanjaModalBackdrop').classList.contains('hidden')) {
+    banner.classList.add('hidden');
+    return;
+  }
+  const ch = document.getElementById('hChar').value.trim();
+  if ([...ch].length !== 1) {
+    banner.classList.add('hidden');
+    return;
+  }
+  try {
+    const res = await fetch(`/api/hanja/${encodeURIComponent(ch)}`);
+    if (reqSeq !== state.seq.hanjaDup) return;
+    if (!res.ok) {
+      banner.classList.add('hidden');
+      return;
+    }
+    const existing = await res.json();
+    banner.innerHTML = `
+      <div class="dup-warning-row">
+        <span><strong>⚠ 이미 등록된 한자입니다:</strong> ${escapeHtml(existing.character)} (${escapeHtml(existing.korean_meaning || '-')}) [${escapeHtml(existing.jlpt_level)}]</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnSwitchEditExistingHanja">기존 한자 수정으로 전환</button>
+      </div>
+    `;
+    banner.classList.remove('hidden');
+    document.getElementById('btnSwitchEditExistingHanja')?.addEventListener('click', () => {
+      openHanjaModal({ ...existing, isNew: false });
+    });
+  } catch {
+    if (reqSeq !== state.seq.hanjaDup) return;
+    banner.classList.add('hidden');
+  }
+}
+
 function openHanjaModal(item = null) {
   const isNew = !item || item.isNew;
   state.editingHanjaChar = isNew ? null : item.character;
   state.hanjaUsageCount = 0;
   document.getElementById('hanjaModalTitle').textContent = isNew ? '새 한자 등록' : `한자 수정 · ${item.character}`;
+  document.getElementById('hanjaDupWarningBanner').classList.add('hidden');
   const hChar = document.getElementById('hChar');
   hChar.value = item?.character || '';
   hChar.disabled = !isNew;
@@ -1149,10 +1394,11 @@ function openHanjaModal(item = null) {
   state.hanjaFormSnapshot = captureHanjaFormSnapshot();
   updateHanjaDirtyBadge();
 
-  if (isNew) {
-    document.getElementById('hanjaUsageBox').classList.add('hidden');
+  if (hChar.value.trim() && [...hChar.value.trim()].length === 1) {
+    loadHanjaUsage(hChar.value.trim());
+    if (isNew) checkDuplicateHanja();
   } else {
-    loadHanjaUsage(item.character);
+    document.getElementById('hanjaUsageBox').classList.add('hidden');
   }
 }
 
@@ -1213,6 +1459,9 @@ async function loadAudit() {
       </div>
     ` : '';
 
+    const missingList = Array.isArray(data.missingKanjiList) ? data.missingKanjiList : (data.missingKanjiSample || []);
+    const visibleMissing = state.showAllMissingKanji ? missingList : missingList.slice(0, 30);
+
     box.innerHTML = `
       <div class="card">
         <h3>무결성 검수 결과 ${data.ok ? '<span class="badge badge-ok">PASS</span>' : '<span class="badge badge-warn">ERROR</span>'}</h3>
@@ -1222,11 +1471,14 @@ async function loadAudit() {
         </div>
         ${errorHtml}
         ${warnHtml}
-        ${data.missingKanjiSample.length ? `
+        ${missingList.length ? `
           <div style="margin-top:12px">
-            <strong>미등록 한자 (클릭하여 등록):</strong>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <strong>미등록 한자 (클릭하여 등록, 총 ${data.missingKanjiCount}자):</strong>
+              ${missingList.length > 30 ? `<button type="button" class="btn btn-secondary btn-sm" id="btnToggleAllMissingKanji">${state.showAllMissingKanji ? '30자만 보기' : `전체 ${missingList.length}자 펼치기`}</button>` : ''}
+            </div>
             <div class="hanja-mini-list" style="margin-top:6px">
-              ${data.missingKanjiSample.map(ch => `<button class="btn btn-secondary btn-sm" data-quick-hanja="${escapeHtml(ch)}">${escapeHtml(ch)}</button>`).join('')}
+              ${visibleMissing.map(ch => `<button class="btn btn-secondary btn-sm" data-quick-hanja="${escapeHtml(ch)}">${escapeHtml(ch)}</button>`).join('')}
             </div>
           </div>
         ` : '<p class="muted" style="margin-top:10px">모든 단어 내 한자가 한자 사전에 100% 등록되어 있습니다.</p>'}
@@ -1240,6 +1492,11 @@ async function loadAudit() {
         ${posBars}
       </div>
     `;
+
+    document.getElementById('btnToggleAllMissingKanji')?.addEventListener('click', () => {
+      state.showAllMissingKanji = !state.showAllMissingKanji;
+      loadAudit();
+    });
 
     box.querySelectorAll('[data-quick-hanja]').forEach(btn => {
       btn.addEventListener('click', () => openHanjaModal({ character: btn.dataset.quickHanja, isNew: true }));
@@ -1282,15 +1539,20 @@ function renderImportReport(res, modeLabel) {
   const skipWords = res.skippedWords || [];
   const skipEx = res.skippedExamples || [];
   const hasWarn = skipWords.length > 0 || skipEx.length > 0 || (res.replacedExampleWordCount || 0) > 0;
+  const validTotal = (res.inserted || 0) + (res.updated || 0);
 
   box.className = `import-report ${res.dryRun ? (hasWarn ? 'has-warn' : '') : 'is-done'}`;
   box.innerHTML = `
     <div><strong>${escapeHtml(modeLabel)}</strong> (총 ${res.total.toLocaleString()}건)</div>
     <div>신규 등록: <strong>${res.inserted}건</strong> · 기존 갱신: <strong>${res.updated}건</strong> · 스킵(단어): <strong>${skipWords.length}건</strong> · 스킵(예문): <strong>${skipEx.length}건</strong></div>
+    ${res.dryRun && validTotal === 0 ? `<div style="color:var(--danger);font-weight:600;margin-top:4px">반영 가능한 유효 단어가 0건이므로 가져오기를 실행할 수 없습니다.</div>` : ''}
     ${res.replacedExampleWordCount > 0 ? `<div style="color:#8c5a00;margin-top:4px">⚠ 기존 단어 <strong>${res.replacedExampleWordCount}건</strong>의 예문이 파일의 예문으로 교체됩니다.</div>` : ''}
     ${skipWords.length > 0 ? `
       <div class="import-skip-list">
-        <strong>스킵된 단어 (${skipWords.length}건)</strong>
+        <div class="import-skip-head">
+          <strong>스킵된 단어 (${skipWords.length}건)</strong>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnCopySkippedWordsJson">스킵 항목 JSON 복사</button>
+        </div>
         ${skipWords.slice(0, 30).map(s => `<div class="import-skip-item">#${s.index + 1} <code>${escapeHtml(s.master_id)}</code> (${escapeHtml(s.expression)}) — ${escapeHtml(s.reason)}</div>`).join('')}
         ${skipWords.length > 30 ? `<div class="muted">... 외 ${skipWords.length - 30}건</div>` : ''}
       </div>
@@ -1303,10 +1565,23 @@ function renderImportReport(res, modeLabel) {
       </div>
     ` : ''}
   `;
+
+  document.getElementById('btnCopySkippedWordsJson')?.addEventListener('click', async () => {
+    try {
+      const skippedPayload = skipWords
+        .map(s => state.pendingImportData?.[s.index])
+        .filter(Boolean);
+      await navigator.clipboard.writeText(JSON.stringify(skippedPayload.length ? skippedPayload : skipWords, null, 2));
+      showToast(`스킵된 항목 ${skipWords.length}건을 JSON으로 복사했습니다.`);
+    } catch (err) {
+      showToast(`복사 실패: ${err.message}`, true);
+    }
+  });
 }
 
 // --- Bulk Action ---
 async function executeBulkAction(action, extra = {}) {
+  if (state.isSubmittingBulk) return;
   const masterIds = Array.from(state.selectedWordIds);
   if (masterIds.length === 0) return;
 
@@ -1316,28 +1591,64 @@ async function executeBulkAction(action, extra = {}) {
 
   let confirmMsg = '';
   if (action === 'set_jlpt') confirmMsg = `선택한 ${masterIds.length}개 단어의 급수를 '${extra.jlptLevel}'로 일괄 변경할까요?${targetSummary}`;
+  if (action === 'set_pos') confirmMsg = `선택한 ${masterIds.length}개 단어의 품사를 '${state.posMap[extra.posCodes] || extra.posCodes}'로 일괄 변경할까요?${targetSummary}`;
   if (action === 'activate') confirmMsg = `선택한 ${masterIds.length}개 단어를 일괄 활성화할까요?${targetSummary}`;
   if (action === 'deactivate') confirmMsg = `선택한 ${masterIds.length}개 단어를 일괄 비활성화할까요?${targetSummary}`;
   if (!confirm(confirmMsg)) return;
+
+  state.isSubmittingBulk = true;
+  const bulkBtns = document.querySelectorAll('#wordBulkBar .bulk-actions button, #wordBulkBar .bulk-actions select');
+  bulkBtns.forEach(el => { el.disabled = true; });
 
   try {
     const res = await api('/api/words/bulk', {
       method: 'POST',
       body: JSON.stringify({ masterIds, action, ...extra }),
     });
-    const failedCount = res.failed?.length || 0;
-    showToast(
-      failedCount > 0
-        ? `일괄 처리 완료: 성공 ${res.updated}건, 실패 ${failedCount}건`
-        : `일괄 처리 완료: ${res.updated}건`,
-      failedCount > 0
-    );
-    state.selectedWordIds.clear();
+    const failedItems = Array.isArray(res.failed) ? res.failed : [];
+    const failedCount = failedItems.length;
+    const failedSet = new Set(failedItems.map(f => f.masterId));
+    const succeededIds = masterIds.filter(id => !failedSet.has(id));
+
+    state.bulkFailedItems = failedItems;
+    state.selectedWordIds = new Set(failedItems.map(f => f.masterId));
+
+    if (action === 'deactivate' && succeededIds.length > 0 && failedCount === 0) {
+      showToast(`일괄 비활성화 완료: ${res.updated}건`, false, {
+        actionLabel: '되돌리기',
+        onAction: async () => {
+          try {
+            await api('/api/words/bulk', {
+              method: 'POST',
+              body: JSON.stringify({ masterIds: succeededIds, action: 'activate' }),
+            });
+            showToast(`${succeededIds.length}개 단어를 다시 활성화했습니다.`);
+            await loadWords();
+            await loadMeta();
+            if (state.activeTab === 'audit') await loadAudit();
+          } catch (undoErr) {
+            showToast(`되돌리기 실패: ${undoErr.message}`, true);
+          }
+        },
+      });
+    } else {
+      showToast(
+        failedCount > 0
+          ? `일괄 처리 완료: 성공 ${res.updated}건, 실패 ${failedCount}건 (실패 항목은 선택 유지됨)`
+          : `일괄 처리 완료: ${res.updated}건`,
+        failedCount > 0
+      );
+    }
+
     await loadWords();
     await loadMeta();
     if (state.activeTab === 'audit') await loadAudit();
   } catch (err) {
     showToast(`일괄 처리 실패: ${err.message}`, true);
+  } finally {
+    state.isSubmittingBulk = false;
+    bulkBtns.forEach(el => { el.disabled = false; });
+    updateBulkBar();
   }
 }
 
@@ -1351,8 +1662,13 @@ document.getElementById('wordSearchInput').addEventListener('input', () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => { state.wordsPage = 1; loadWords(); }, 200);
 });
-['wordJlptFilter', 'wordPosFilter', 'wordActiveFilter', 'wordSortSelect', 'wordNoExampleCheck'].forEach(id => {
+['wordJlptFilter', 'wordPosFilter', 'wordActiveFilter', 'wordNoExampleCheck', 'wordChangedOnlyCheck'].forEach(id => {
   document.getElementById(id).addEventListener('change', () => { state.wordsPage = 1; loadWords(); });
+});
+document.getElementById('wordSortSelect').addEventListener('change', e => {
+  state.wordSortDir = e.target.value === 'updated' ? 'desc' : 'asc';
+  state.wordsPage = 1;
+  loadWords();
 });
 document.getElementById('wordPageSize').addEventListener('change', e => {
   state.wordsPageSize = Number(e.target.value);
@@ -1360,6 +1676,15 @@ document.getElementById('wordPageSize').addEventListener('change', e => {
   loadWords();
 });
 document.getElementById('btnResetWordFilters').addEventListener('click', resetWordFilters);
+
+document.getElementById('btnExportFilteredJson').addEventListener('click', () => {
+  const params = buildWordFilterQueryParams();
+  window.location.href = `/api/export/json?${params}`;
+});
+document.getElementById('btnExportFilteredCsv').addEventListener('click', () => {
+  const params = buildWordFilterQueryParams();
+  window.location.href = `/api/export/csv?${params}`;
+});
 
 document.getElementById('wordSelectAll').addEventListener('change', e => {
   for (const w of state.wordItems) {
@@ -1372,10 +1697,19 @@ document.getElementById('wordSelectAll').addEventListener('change', e => {
 document.getElementById('btnBulkSetJlpt').addEventListener('click', () => {
   executeBulkAction('set_jlpt', { jlptLevel: document.getElementById('bulkJlptSelect').value });
 });
+document.getElementById('btnBulkSetPos').addEventListener('click', () => {
+  executeBulkAction('set_pos', { posCodes: document.getElementById('bulkPosSelect').value });
+});
+document.getElementById('btnBulkExportJson').addEventListener('click', () => {
+  if (state.selectedWordIds.size === 0) return;
+  const params = buildWordFilterQueryParams({ includeIds: true });
+  window.location.href = `/api/export/json?${params}`;
+});
 document.getElementById('btnBulkActivate').addEventListener('click', () => executeBulkAction('activate'));
 document.getElementById('btnBulkDeactivate').addEventListener('click', () => executeBulkAction('deactivate'));
 document.getElementById('btnBulkClear').addEventListener('click', () => {
   state.selectedWordIds.clear();
+  state.bulkFailedItems = [];
   updateBulkBar();
   updateSelectedRowHighlight();
 });
@@ -1387,7 +1721,13 @@ document.getElementById('btnToggleBulkList').addEventListener('click', () => {
 document.querySelectorAll('.sortable-th').forEach(th => {
   th.addEventListener('click', () => {
     const sortKey = th.dataset.sort;
-    document.getElementById('wordSortSelect').value = sortKey;
+    const selectEl = document.getElementById('wordSortSelect');
+    if (selectEl.value === sortKey) {
+      state.wordSortDir = state.wordSortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      selectEl.value = sortKey;
+      state.wordSortDir = (sortKey === 'updated' || sortKey === 'example_count') ? 'desc' : 'asc';
+    }
     state.wordsPage = 1;
     loadWords();
   });
@@ -1410,6 +1750,26 @@ document.getElementById('btnNextWord').addEventListener('click', () => moveDrawe
 document.getElementById('btnSpeakReading').addEventListener('click', () => {
   speakJapanese(document.getElementById('fReading').value.trim() || document.getElementById('fExpression').value.trim());
 });
+document.getElementById('btnCopyMasterId').addEventListener('click', async () => {
+  const id = state.editingWordId || document.getElementById('fMasterId').value.trim();
+  if (!id) return;
+  try {
+    await navigator.clipboard.writeText(id);
+    showToast(`Master ID를 복사했습니다: ${id}`);
+  } catch (err) {
+    showToast(`복사 실패: ${err.message}`, true);
+  }
+});
+
+document.getElementById('btnCreateInsertWordRuby').addEventListener('click', () => {
+  insertWordRubyIntoInput(document.getElementById('fCreateExJa'));
+});
+document.getElementById('btnCreateWrapSelectedRuby').addEventListener('click', () => {
+  wrapSelectedRubyInInput(document.getElementById('fCreateExJa'));
+});
+document.getElementById('fCreateExJa').addEventListener('input', () => { updateCreateExampleValidation(); updateDirtyBadge(); });
+document.getElementById('fCreateExKo').addEventListener('input', () => { updateCreateExampleValidation(); updateDirtyBadge(); });
+
 document.getElementById('btnInsertWordRuby').addEventListener('click', () => {
   insertWordRubyIntoInput(document.getElementById('fNewExJa'));
 });
@@ -1429,6 +1789,21 @@ document.getElementById('btnWrapSelectedRuby').addEventListener('click', () => {
   el.addEventListener('change', updateHanjaDirtyBadge);
 });
 
+let hanjaCharInputTimer;
+document.getElementById('hChar').addEventListener('input', () => {
+  clearTimeout(hanjaCharInputTimer);
+  hanjaCharInputTimer = setTimeout(() => {
+    const ch = document.getElementById('hChar').value.trim();
+    if ([...ch].length === 1) {
+      loadHanjaUsage(ch);
+      if (!state.editingHanjaChar) checkDuplicateHanja();
+    } else {
+      document.getElementById('hanjaUsageBox').classList.add('hidden');
+      document.getElementById('hanjaDupWarningBanner').classList.add('hidden');
+    }
+  }, 180);
+});
+
 let hanjaLookupTimer;
 document.getElementById('fExpression').addEventListener('input', e => {
   clearTimeout(hanjaLookupTimer);
@@ -1446,9 +1821,26 @@ document.getElementById('fReading').addEventListener('input', scheduleDuplicateC
 document.getElementById('fNewExJa').addEventListener('input', updateNewExampleValidation);
 document.getElementById('fNewExKo').addEventListener('input', updateNewExampleValidation);
 
+let keepCreatingNewWord = false;
+document.getElementById('btnSaveAndNewWord').addEventListener('click', () => {
+  keepCreatingNewWord = true;
+  document.getElementById('wordForm').requestSubmit();
+});
+
 document.getElementById('wordForm').addEventListener('submit', async e => {
   e.preventDefault();
+  const shouldCreateNext = keepCreatingNewWord;
+  keepCreatingNewWord = false;
   const saveBtn = document.getElementById('btnSaveWord');
+  const saveAndNewBtn = document.getElementById('btnSaveAndNewWord');
+
+  if (!state.editingWordId && !updateCreateExampleValidation()) {
+    showToast('대표 예문 입력 내용을 확인하세요.', true);
+    return;
+  }
+
+  const createExJa = !state.editingWordId ? document.getElementById('fCreateExJa').value.trim() : '';
+  const createExKo = !state.editingWordId ? document.getElementById('fCreateExKo').value.trim() : '';
   const payload = {
     master_id: document.getElementById('fMasterId').value.trim(),
     jlpt_level: document.getElementById('fJlpt').value,
@@ -1458,8 +1850,13 @@ document.getElementById('wordForm').addEventListener('submit', async e => {
     pos_codes: getSelectedPosCodes(),
     pitch_hint: document.getElementById('fPitchHint').value.trim(),
     is_active: Number(document.getElementById('fIsActive').value),
+    ...(!state.editingWordId && createExJa && createExKo
+      ? { examples: [{ sentence_ruby: createExJa, translation: createExKo }] }
+      : {}),
   };
+
   saveBtn.disabled = true;
+  saveAndNewBtn.disabled = true;
   try {
     if (state.editingWordId) {
       const updated = await api(`/api/words/${encodeURIComponent(state.editingWordId)}`, {
@@ -1474,7 +1871,12 @@ document.getElementById('wordForm').addEventListener('submit', async e => {
     } else {
       const created = await api('/api/words', { method: 'POST', body: JSON.stringify(payload) });
       showToast(`단어 등록 완료 (${created.master_id})`);
-      await openWordDrawer(created.master_id, { skipDirtyCheck: true });
+      if (shouldCreateNext) {
+        await openWordDrawer(null, { skipDirtyCheck: true, presetJlpt: payload.jlpt_level });
+        document.getElementById('fExpression').focus();
+      } else {
+        await openWordDrawer(created.master_id, { skipDirtyCheck: true });
+      }
     }
     await loadWords();
     await loadMeta();
@@ -1483,31 +1885,60 @@ document.getElementById('wordForm').addEventListener('submit', async e => {
     showToast(err.message, true);
   } finally {
     saveBtn.disabled = false;
+    saveAndNewBtn.disabled = false;
   }
 });
 
-document.getElementById('btnDeleteWord').addEventListener('click', async () => {
+document.getElementById('btnDeleteWord').addEventListener('click', async e => {
   if (!state.editingWordId) return;
+  const targetId = state.editingWordId;
   const isOriginallyActive = state.editingWordActive === 1;
   if (isOriginallyActive) {
-    if (!confirm(`단어 '${state.editingWordId}'를 비활성화(소프트 삭제)할까요?`)) return;
+    if (!confirm(`단어 '${targetId}'를 비활성화(소프트 삭제)할까요?`)) return;
   } else {
-    const typed = prompt(`비활성 단어 '${state.editingWordId}'를 DB에서 영구 삭제합니다.\n계속하려면 Master ID(${state.editingWordId})를 입력하세요:`);
-    if (typed !== state.editingWordId) {
+    const typed = prompt(`비활성 단어 '${targetId}'를 DB에서 영구 삭제합니다.\n계속하려면 Master ID(${targetId})를 입력하세요:`);
+    if (typed !== targetId) {
       if (typed !== null) showToast('Master ID가 일치하지 않아 삭제를 취소했습니다.', true);
       return;
     }
   }
+  const delBtn = e.currentTarget;
+  delBtn.disabled = true;
+  const prevText = delBtn.textContent;
+  delBtn.textContent = '처리 중...';
   try {
-    await api(`/api/words/${encodeURIComponent(state.editingWordId)}${isOriginallyActive ? '' : '?hard=1'}`, { method: 'DELETE' });
-    showToast(isOriginallyActive ? '단어를 비활성화했습니다.' : '단어를 완전히 삭제했습니다.');
-    state.selectedWordIds.delete(state.editingWordId);
+    await api(`/api/words/${encodeURIComponent(targetId)}${isOriginallyActive ? '' : '?hard=1'}`, { method: 'DELETE' });
+    state.selectedWordIds.delete(targetId);
     closeWordDrawer({ force: true });
+    if (isOriginallyActive) {
+      showToast(`단어 '${targetId}'를 비활성화했습니다.`, false, {
+        actionLabel: '되돌리기',
+        onAction: async () => {
+          try {
+            await api(`/api/words/${encodeURIComponent(targetId)}`, {
+              method: 'PUT',
+              body: JSON.stringify({ is_active: 1 }),
+            });
+            showToast(`단어 '${targetId}'를 다시 활성화했습니다.`);
+            await loadWords();
+            await loadMeta();
+            if (state.activeTab === 'audit') await loadAudit();
+          } catch (undoErr) {
+            showToast(`되돌리기 실패: ${undoErr.message}`, true);
+          }
+        },
+      });
+    } else {
+      showToast('단어를 완전히 삭제했습니다.');
+    }
     await loadWords();
     await loadMeta();
     if (state.activeTab === 'audit') await loadAudit();
   } catch (err) {
     showToast(err.message, true);
+  } finally {
+    delBtn.disabled = false;
+    delBtn.textContent = prevText;
   }
 });
 
@@ -1546,6 +1977,8 @@ document.getElementById('hanjaModalBackdrop').addEventListener('click', e => {
 
 document.getElementById('hanjaForm').addEventListener('submit', async e => {
   e.preventDefault();
+  const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+  const delBtn = document.getElementById('btnDeleteHanja');
   const payload = {
     character: document.getElementById('hChar').value.trim(),
     jlpt_level: document.getElementById('hJlpt').value,
@@ -1554,6 +1987,8 @@ document.getElementById('hanjaForm').addEventListener('submit', async e => {
     kun_reading: document.getElementById('hKun').value.trim(),
     stroke_count: Number(document.getElementById('hStroke').value || 0),
   };
+  submitBtn.disabled = true;
+  delBtn.disabled = true;
   try {
     if (state.editingHanjaChar) {
       await api(`/api/hanja/${encodeURIComponent(state.editingHanjaChar)}`, { method: 'PUT', body: JSON.stringify(payload) });
@@ -1572,16 +2007,25 @@ document.getElementById('hanjaForm').addEventListener('submit', async e => {
       renderHanjaPreview(res.items);
     }
   } catch (err) {
+    if (!state.editingHanjaChar && err.message.includes('이미 등록된 한자')) {
+      checkDuplicateHanja();
+    }
     showToast(err.message, true);
+  } finally {
+    submitBtn.disabled = false;
+    delBtn.disabled = false;
   }
 });
 
-document.getElementById('btnDeleteHanja').addEventListener('click', async () => {
+document.getElementById('btnDeleteHanja').addEventListener('click', async e => {
   if (!state.editingHanjaChar) return;
   const impactMsg = state.hanjaUsageCount > 0
     ? `⚠ 경고: 이 한자는 현재 활성 단어 ${state.hanjaUsageCount.toLocaleString()}개에서 사용 중입니다.\n삭제 시 해당 단어들이 '미등록 한자'로 표시됩니다.\n\n한자 '${state.editingHanjaChar}'를 정말 삭제할까요?`
     : `한자 '${state.editingHanjaChar}'를 삭제할까요?`;
   if (!confirm(impactMsg)) return;
+  const delBtn = e.currentTarget;
+  delBtn.disabled = true;
+  delBtn.textContent = '삭제 중...';
   try {
     await api(`/api/hanja/${encodeURIComponent(state.editingHanjaChar)}`, { method: 'DELETE' });
     showToast('한자를 삭제했습니다.');
@@ -1591,6 +2035,9 @@ document.getElementById('btnDeleteHanja').addEventListener('click', async () => 
     if (state.activeTab === 'audit') await loadAudit();
   } catch (err) {
     showToast(`한자 삭제 실패: ${err.message}`, true);
+  } finally {
+    delBtn.disabled = false;
+    delBtn.textContent = '삭제';
   }
 });
 
@@ -1598,12 +2045,22 @@ document.getElementById('btnRefreshAudit').addEventListener('click', loadAudit);
 
 async function triggerBuild(bumpVersion) {
   if (state.isBuilding) return;
+  const auditSum = state.lastMeta?.auditSummary;
+  if (auditSum?.errorCount > 0) {
+    showToast(`검수 오류 ${auditSum.errorCount}건을 먼저 해결하세요.`, true);
+    return;
+  }
   const currentVersion = Number(state.lastMeta?.masterMeta?.version || 1);
+  const cautionLines = [];
+  if (auditSum?.warningCount > 0) cautionLines.push(`- 잔여 경고: ${auditSum.warningCount}건`);
+  if (auditSum?.missingKanjiCount > 0) cautionLines.push(`- 미등록 한자: ${auditSum.missingKanjiCount}자`);
+  const cautionText = cautionLines.length > 0 ? `\n\n[확인 필요]\n${cautionLines.join('\n')}` : '';
+
   if (bumpVersion) {
-    const ok = confirm(`마스터 DB 버전을 v${currentVersion} → v${currentVersion + 1}로 올리고 Android 시드 DB를 다시 빌드할까요?\n(app/src/main/assets/master_vocab.db가 덮어씌워집니다.)`);
+    const ok = confirm(`마스터 DB 버전을 v${currentVersion} → v${currentVersion + 1}로 올리고 Android 시드 DB를 다시 빌드할까요?\n(app/src/main/assets/master_vocab.db가 덮어씌워집니다.)${cautionText}`);
     if (!ok) return;
   } else {
-    const ok = confirm(`현재 버전(v${currentVersion})을 유지한 채 Android 시드 DB(app/src/main/assets/master_vocab.db)를 덮어쓸까요?`);
+    const ok = confirm(`현재 버전(v${currentVersion})을 유지한 채 Android 시드 DB(app/src/main/assets/master_vocab.db)를 덮어쓸까요?${cautionText}`);
     if (!ok) return;
   }
 
@@ -1632,9 +2089,8 @@ async function triggerBuild(bumpVersion) {
     showToast(err.message, true);
   } finally {
     state.isBuilding = false;
-    keepBtn.disabled = false;
-    bumpBtn.disabled = false;
     activeBtn.textContent = prevLabel;
+    syncBuildButtonsState();
   }
 }
 
@@ -1661,10 +2117,15 @@ document.getElementById('btnPreviewImportJson').addEventListener('click', async 
       body: JSON.stringify({ items, dryRun: true }),
     });
     state.pendingImportData = items;
+    state.pendingImportReport = res;
     renderImportReport(res, '사전 미리보기 결과 (아직 DB에 반영되지 않음)');
-    document.getElementById('btnConfirmImportJson').classList.remove('hidden');
+    const validTotal = (res.inserted || 0) + (res.updated || 0);
+    const confirmBtn = document.getElementById('btnConfirmImportJson');
+    confirmBtn.classList.toggle('hidden', validTotal === 0);
+    confirmBtn.disabled = validTotal === 0;
   } catch (err) {
     state.pendingImportData = null;
+    state.pendingImportReport = null;
     document.getElementById('btnConfirmImportJson').classList.add('hidden');
     showToast(`미리보기 실패: ${err.message}`, true);
   } finally {
@@ -1715,9 +2176,26 @@ document.addEventListener('keydown', e => {
     }
     if (drawerOpen) {
       e.preventDefault();
+      const exEditForm = e.target.closest?.('.example-edit-form');
+      if (exEditForm) {
+        exEditForm.requestSubmit();
+        return;
+      }
+      const newExForm = e.target.closest?.('#newExampleForm');
+      if (newExForm) {
+        newExForm.requestSubmit();
+        return;
+      }
       document.getElementById('wordForm').requestSubmit();
       return;
     }
+  }
+
+  if (e.key === '?' && !isTyping && !drawerOpen && !hanjaModalOpen) {
+    e.preventDefault();
+    const details = document.getElementById('sidebarShortcuts');
+    if (details) details.open = !details.open;
+    return;
   }
 
   if (e.key === '/' && !isTyping && !drawerOpen && !hanjaModalOpen) {
@@ -1744,8 +2222,38 @@ window.addEventListener('beforeunload', e => {
   }
 });
 
+// --- Sidebar Toggle ---
+const SIDEBAR_STORAGE_KEY = 'kotoba_admin_sidebar_collapsed';
+function applySidebarCollapsed(collapsed) {
+  const shell = document.querySelector('.app-shell');
+  const btn = document.getElementById('btnToggleSidebar');
+  const isMobile = window.matchMedia('(max-width: 900px)').matches;
+  if (isMobile) {
+    shell.classList.toggle('sidebar-expanded-mobile', !collapsed);
+    shell.classList.remove('sidebar-collapsed');
+  } else {
+    shell.classList.toggle('sidebar-collapsed', collapsed);
+    shell.classList.remove('sidebar-expanded-mobile');
+  }
+  if (btn) btn.textContent = collapsed ? '▶' : '◀';
+}
+
+document.getElementById('btnToggleSidebar')?.addEventListener('click', () => {
+  const shell = document.querySelector('.app-shell');
+  const isMobile = window.matchMedia('(max-width: 900px)').matches;
+  const currentlyCollapsed = isMobile
+    ? !shell.classList.contains('sidebar-expanded-mobile')
+    : shell.classList.contains('sidebar-collapsed');
+  const next = !currentlyCollapsed;
+  applySidebarCollapsed(next);
+  try { localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? '1' : '0'); } catch {}
+});
+
 // Init
 (async () => {
+  let savedCollapsed = false;
+  try { savedCollapsed = localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1'; } catch {}
+  applySidebarCollapsed(savedCollapsed);
   if ('speechSynthesis' in window) {
     window.speechSynthesis.addEventListener?.('voiceschanged', () => {
       applyTtsButtonState(document.getElementById('btnSpeakReading'));

@@ -94,6 +94,69 @@ function touchLastModified(db, now = Date.now()) {
   return now;
 }
 
+function getAndroidBuiltAtMs(baseDir) {
+  const androidMetaPath = path.join(baseDir, 'app/src/main/assets/master_meta.json');
+  if (!fs.existsSync(androidMetaPath)) return { androidAssetsMeta: null, builtAtMs: 0 };
+  try {
+    const androidAssetsMeta = JSON.parse(fs.readFileSync(androidMetaPath, 'utf8'));
+    const rawMs = androidAssetsMeta?.builtAt ? Date.parse(androidAssetsMeta.builtAt) : 0;
+    return { androidAssetsMeta, builtAtMs: Number.isFinite(rawMs) ? rawMs : 0 };
+  } catch {
+    return { androidAssetsMeta: null, builtAtMs: 0 };
+  }
+}
+
+function buildWordFilter(url, baseDir, { defaultActive = '1' } = {}) {
+  const q = (url.searchParams.get('q') || '').trim();
+  const jlpt = (url.searchParams.get('jlpt') || '').trim().toUpperCase();
+  const pos = (url.searchParams.get('pos') || '').trim().toUpperCase();
+  const active = (url.searchParams.get('active') ?? defaultActive).trim();
+  const noExample = url.searchParams.get('noExample') === '1';
+  const changedSinceBuild = url.searchParams.get('changedSinceBuild') === '1';
+  const idsParam = (url.searchParams.get('ids') || '').trim();
+
+  const where = [];
+  const params = [];
+
+  if (active === '1') where.push('w.is_active = 1');
+  else if (active === '0') where.push('w.is_active = 0');
+
+  if (jlpt && VALID_JLPT.has(jlpt)) {
+    where.push('w.jlpt_level = ?');
+    params.push(jlpt);
+  }
+  if (pos) {
+    where.push("(',' || w.pos_codes || ',') LIKE ?");
+    params.push(`%,${pos},%`);
+  }
+  if (q) {
+    where.push('(w.master_id LIKE ? OR w.expression LIKE ? OR w.reading LIKE ? OR w.meaning LIKE ?)');
+    const like = `%${q}%`;
+    params.push(like, like, like, like);
+  }
+  if (noExample) {
+    where.push('NOT EXISTS (SELECT 1 FROM word_examples e WHERE e.master_id = w.master_id)');
+  }
+  if (changedSinceBuild) {
+    const { builtAtMs } = getAndroidBuiltAtMs(baseDir);
+    if (builtAtMs > 0) {
+      where.push('w.updated_at > ?');
+      params.push(builtAtMs);
+    }
+  }
+  if (idsParam) {
+    const idList = Array.from(new Set(idsParam.split(',').map(s => s.trim()).filter(Boolean)));
+    if (idList.length > 0) {
+      where.push(`w.master_id IN (${idList.map(() => '?').join(',')})`);
+      params.push(...idList);
+    } else {
+      where.push('1 = 0');
+    }
+  }
+
+  return { whereSql: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
+}
+
 export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
   const baseDir = rootDir || path.resolve(import.meta.dirname, '../..');
   const resolvedDbPath = dbPath || path.join(baseDir, 'data/master_source.db');
@@ -142,12 +205,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const lastWordUpdatedAt = db.prepare('SELECT COALESCE(MAX(updated_at), 0) as m FROM words').get().m;
         const lastMetaModifiedAt = Number(metaMap.last_modified_at || 0);
         const lastUpdatedAt = Math.max(lastWordUpdatedAt, Number.isFinite(lastMetaModifiedAt) ? lastMetaModifiedAt : 0);
-        const androidMetaPath = path.join(baseDir, 'app/src/main/assets/master_meta.json');
-        const androidAssetsMeta = fs.existsSync(androidMetaPath)
-          ? JSON.parse(fs.readFileSync(androidMetaPath, 'utf8'))
-          : null;
-        const builtAtMs = androidAssetsMeta?.builtAt ? Date.parse(androidAssetsMeta.builtAt) : 0;
-        const validBuiltAtMs = Number.isFinite(builtAtMs) ? builtAtMs : 0;
+        const { androidAssetsMeta, builtAtMs: validBuiltAtMs } = getAndroidBuiltAtMs(baseDir);
         const hasUnbuiltChanges = !androidAssetsMeta
           || lastUpdatedAt > validBuiltAtMs
           || counts.activeWords !== androidAssetsMeta.wordCount
@@ -196,49 +254,31 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
       }
 
       if (pathname === '/api/words' && method === 'GET') {
-        const q = (url.searchParams.get('q') || '').trim();
-        const jlpt = (url.searchParams.get('jlpt') || '').trim().toUpperCase();
-        const pos = (url.searchParams.get('pos') || '').trim().toUpperCase();
-        const active = (url.searchParams.get('active') || '1').trim();
-        const noExample = url.searchParams.get('noExample') === '1';
         const sort = (url.searchParams.get('sort') || 'id').trim();
-        const page = Math.max(1, Number(url.searchParams.get('page') || 1));
-        const pageSize = Math.min(200, Math.max(10, Number(url.searchParams.get('pageSize') || 50)));
+        const rawDir = (url.searchParams.get('dir') || '').trim().toLowerCase();
+        const dir = rawDir === 'asc' || rawDir === 'desc'
+          ? rawDir
+          : (sort === 'updated' ? 'desc' : 'asc');
+        const sqlDir = dir === 'desc' ? 'DESC' : 'ASC';
+        const page = Math.max(1, Math.floor(Number(url.searchParams.get('page') || 1)) || 1);
+        const pageSize = Math.min(200, Math.max(10, Math.floor(Number(url.searchParams.get('pageSize') || 50)) || 50));
 
-        const where = [];
-        const params = [];
+        const { whereSql, params } = buildWordFilter(url, baseDir, { defaultActive: '1' });
 
-        if (active === '1') where.push('w.is_active = 1');
-        else if (active === '0') where.push('w.is_active = 0');
-
-        if (jlpt && VALID_JLPT.has(jlpt)) {
-          where.push('w.jlpt_level = ?');
-          params.push(jlpt);
-        }
-        if (pos) {
-          where.push("(',' || w.pos_codes || ',') LIKE ?");
-          params.push(`%,${pos},%`);
-        }
-        if (q) {
-          where.push('(w.master_id LIKE ? OR w.expression LIKE ? OR w.reading LIKE ? OR w.meaning LIKE ?)');
-          const like = `%${q}%`;
-          params.push(like, like, like, like);
-        }
-        if (noExample) {
-          where.push('NOT EXISTS (SELECT 1 FROM word_examples e WHERE e.master_id = w.master_id)');
-        }
-
-        const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
         const orderMap = {
-          id: 'w.master_id ASC',
-          expression: 'w.expression ASC',
-          reading: 'w.reading ASC',
-          updated: 'w.updated_at DESC, w.master_id ASC',
+          id: `w.master_id ${sqlDir}`,
+          expression: `w.expression ${sqlDir}, w.master_id ASC`,
+          reading: `w.reading ${sqlDir}, w.master_id ASC`,
+          updated: `w.updated_at ${sqlDir}, w.master_id ASC`,
+          example_count: `example_count ${sqlDir}, w.master_id ASC`,
+          jlpt: `CASE w.jlpt_level WHEN 'N5' THEN 1 WHEN 'N4' THEN 2 WHEN 'N3' THEN 3 WHEN 'N2' THEN 4 WHEN 'N1' THEN 5 ELSE 6 END ${sqlDir}, w.master_id ASC`,
         };
         const orderSql = orderMap[sort] || orderMap.id;
 
         const total = db.prepare(`SELECT COUNT(*) as c FROM words w ${whereSql}`).get(...params).c;
-        const offset = (page - 1) * pageSize;
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        const safePage = Math.min(page, totalPages);
+        const offset = (safePage - 1) * pageSize;
         const items = db.prepare(`
           SELECT w.*,
                  (SELECT COUNT(*) FROM word_examples e WHERE e.master_id = w.master_id) AS example_count
@@ -248,7 +288,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           LIMIT ? OFFSET ?
         `).all(...params, pageSize, offset);
 
-        return sendJson(res, 200, { items, total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) });
+        return sendJson(res, 200, { items, total, page: safePage, pageSize, totalPages, sort, dir });
       }
 
       if (pathname === '/api/words' && method === 'POST') {
@@ -391,6 +431,38 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           return sendJson(res, 200, { ok: true, action, updated, failed });
         }
 
+        if (action === 'set_pos') {
+          const validPosCodes = new Set(db.prepare('SELECT code FROM pos_codes').all().map(r => r.code));
+          const requestedPos = String(body.posCodes || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+          if (requestedPos.length === 0) {
+            return sendError(res, 400, '변경할 품사를 1개 이상 선택하세요.');
+          }
+          const invalidPos = requestedPos.filter(c => !validPosCodes.has(c));
+          if (invalidPos.length > 0) {
+            return sendError(res, 400, `유효하지 않은 품사 코드입니다: ${invalidPos.join(', ')}`);
+          }
+          const normalizedPos = Array.from(new Set(requestedPos)).join(',');
+          const existsStmt = db.prepare('SELECT master_id FROM words WHERE master_id = ?');
+          const updStmt = db.prepare('UPDATE words SET pos_codes = ?, updated_at = ? WHERE master_id = ?');
+          db.exec('BEGIN TRANSACTION');
+          try {
+            for (const id of masterIds) {
+              if (!existsStmt.get(id)) {
+                failed.push({ masterId: id, reason: '단어를 찾을 수 없음' });
+                continue;
+              }
+              updStmt.run(normalizedPos, now, id);
+              updated++;
+            }
+            if (updated > 0) touchLastModified(db, now);
+            db.exec('COMMIT');
+          } catch (err) {
+            db.exec('ROLLBACK');
+            throw err;
+          }
+          return sendJson(res, 200, { ok: true, action, posCodes: normalizedPos, updated, failed });
+        }
+
         return sendError(res, 400, `지원하지 않는 일괄 작업입니다: ${action}`);
       }
 
@@ -531,6 +603,8 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         }
         const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
         const total = db.prepare(`SELECT COUNT(*) as c FROM hanja ${whereSql}`).get(...params).c;
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        const safePage = Math.min(page, totalPages);
         const items = db.prepare(`
           SELECT * FROM hanja ${whereSql}
           ORDER BY
@@ -544,9 +618,9 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             END ASC,
             character ASC
           LIMIT ? OFFSET ?
-        `).all(...params, pageSize, (page - 1) * pageSize);
+        `).all(...params, pageSize, (safePage - 1) * pageSize);
 
-        return sendJson(res, 200, { items, total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) });
+        return sendJson(res, 200, { items, total, page: safePage, pageSize, totalPages });
       }
 
       if (pathname === '/api/hanja' && method === 'POST') {
@@ -556,8 +630,16 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const jlpt = (body.jlpt_level || 'NONE').trim().toUpperCase();
         if (!VALID_JLPT.has(jlpt)) return sendError(res, 400, `유효하지 않은 JLPT 급수: ${jlpt}`);
 
+        const existingHanja = db.prepare('SELECT * FROM hanja WHERE character = ?').get(character);
+        if (existingHanja) {
+          return sendJson(res, 409, {
+            error: `이미 등록된 한자입니다: ${character}`,
+            existing: existingHanja,
+          });
+        }
+
         db.prepare(`
-          INSERT OR REPLACE INTO hanja (character, on_reading, kun_reading, korean_meaning, stroke_count, jlpt_level)
+          INSERT INTO hanja (character, on_reading, kun_reading, korean_meaning, stroke_count, jlpt_level)
           VALUES (?, ?, ?, ?, ?, ?)
         `).run(
           character,
@@ -598,6 +680,11 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
       const hanjaMatch = pathname.match(/^\/api\/hanja\/([^/]+)$/);
       if (hanjaMatch) {
         const character = hanjaMatch[1];
+        if (method === 'GET') {
+          const existing = db.prepare('SELECT * FROM hanja WHERE character = ?').get(character);
+          if (!existing) return sendError(res, 404, '한자를 찾을 수 없습니다.');
+          return sendJson(res, 200, existing);
+        }
         if (method === 'PUT') {
           const existing = db.prepare('SELECT * FROM hanja WHERE character = ?').get(character);
           if (!existing) return sendError(res, 404, '한자를 찾을 수 없습니다.');
@@ -636,7 +723,11 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
       }
 
       if (pathname === '/api/export/json' && method === 'GET') {
-        const words = db.prepare('SELECT * FROM words ORDER BY master_id').all();
+        const hasFilter = ['q', 'jlpt', 'pos', 'active', 'noExample', 'changedSinceBuild', 'ids'].some(k => url.searchParams.has(k));
+        const { whereSql, params } = hasFilter
+          ? buildWordFilter(url, baseDir, { defaultActive: 'all' })
+          : { whereSql: '', params: [] };
+        const words = db.prepare(`SELECT * FROM words w ${whereSql} ORDER BY w.master_id`).all(...params);
         const examples = db.prepare('SELECT * FROM word_examples ORDER BY master_id, sort_order').all();
         const exByWord = new Map();
         for (const ex of examples) {
@@ -645,29 +736,35 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         }
         const payload = words.map(w => ({ ...w, examples: exByWord.get(w.master_id) || [] }));
         const body = JSON.stringify(payload, null, 2);
+        const filename = hasFilter ? 'kotoba_master_words_filtered.json' : 'kotoba_master_words.json';
         res.writeHead(200, {
           'Content-Type': 'application/json; charset=utf-8',
-          'Content-Disposition': 'attachment; filename="kotoba_master_words.json"',
+          'Content-Disposition': `attachment; filename="${filename}"`,
         });
         return res.end(body);
       }
 
       if (pathname === '/api/export/csv' && method === 'GET') {
+        const hasFilter = ['q', 'jlpt', 'pos', 'active', 'noExample', 'changedSinceBuild', 'ids'].some(k => url.searchParams.has(k));
+        const { whereSql, params } = hasFilter
+          ? buildWordFilter(url, baseDir, { defaultActive: 'all' })
+          : { whereSql: '', params: [] };
         const words = db.prepare(`
           SELECT w.*,
                  (SELECT e.sentence_ruby FROM word_examples e WHERE e.master_id = w.master_id ORDER BY e.sort_order LIMIT 1) AS ex_ja,
                  (SELECT e.translation FROM word_examples e WHERE e.master_id = w.master_id ORDER BY e.sort_order LIMIT 1) AS ex_ko
-          FROM words w ORDER BY w.master_id
-        `).all();
+          FROM words w ${whereSql} ORDER BY w.master_id
+        `).all(...params);
         const header = ['master_id', 'expression', 'reading', 'meaning', 'jlpt_level', 'pos_codes', 'is_active', 'ex_ja', 'ex_ko'];
         const lines = [header.join(',')];
         for (const w of words) {
           lines.push(header.map(k => csvEscape(w[k])).join(','));
         }
         const bom = '\uFEFF';
+        const filename = hasFilter ? 'kotoba_master_words_filtered.csv' : 'kotoba_master_words.csv';
         res.writeHead(200, {
           'Content-Type': 'text/csv; charset=utf-8',
-          'Content-Disposition': 'attachment; filename="kotoba_master_words.csv"',
+          'Content-Disposition': `attachment; filename="${filename}"`,
         });
         return res.end(bom + lines.join('\r\n'));
       }

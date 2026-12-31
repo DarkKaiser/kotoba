@@ -118,6 +118,7 @@ export function validateMasterDb(dbPath) {
     jlptCounts,
     missingKanjiCount: missingKanjiSet.size,
     missingKanjiSample: Array.from(missingKanjiSet).slice(0, 30),
+    missingKanjiList: Array.from(missingKanjiSet),
     errors,
     warnings,
   };

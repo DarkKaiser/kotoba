@@ -203,7 +203,75 @@ try {
   assert.ok(afterMeta.json.lastUpdatedAt > beforeMeta.json.lastUpdatedAt);
   assert.equal(afterMeta.json.hasUnbuiltChanges, true);
 
-  console.log('ALL 16 db-admin API tests passed!');
+  // 17. Hanja GET single & POST duplicate returns 409 (no silent overwrite)
+  const oneHanja = await req('/api/hanja/' + encodeURIComponent(firstHanja.character));
+  assert.equal(oneHanja.status, 200);
+  assert.equal(oneHanja.json.character, firstHanja.character);
+
+  const dupHanja = await req('/api/hanja', {
+    method: 'POST',
+    body: JSON.stringify({ character: firstHanja.character, korean_meaning: '덮어쓰기 시도' }),
+  });
+  assert.equal(dupHanja.status, 409);
+  assert.ok(dupHanja.json.existing);
+
+  // 18. Pagination clamping when page > totalPages
+  const clampedWords = await req('/api/words?jlpt=N5&page=9999&pageSize=50');
+  assert.equal(clampedWords.status, 200);
+  assert.equal(clampedWords.json.page, clampedWords.json.totalPages);
+  assert.ok(clampedWords.json.items.length > 0);
+
+  const clampedHanja = await req('/api/hanja?jlpt=N5&page=9999&pageSize=50');
+  assert.equal(clampedHanja.status, 200);
+  assert.equal(clampedHanja.json.page, clampedHanja.json.totalPages);
+  assert.ok(clampedHanja.json.items.length > 0);
+
+  // 19. Sort direction toggle & jlpt/example_count sort
+  const sortJlptDesc = await req('/api/words?sort=jlpt&dir=desc&pageSize=10');
+  assert.equal(sortJlptDesc.status, 200);
+  assert.equal(sortJlptDesc.json.dir, 'desc');
+
+  const sortExDesc = await req('/api/words?sort=example_count&dir=desc&pageSize=10');
+  assert.equal(sortExDesc.status, 200);
+  assert.ok(sortExDesc.json.items[0].example_count >= sortExDesc.json.items[sortExDesc.json.items.length - 1].example_count);
+
+  // 20. Bulk set_pos
+  const posWord = await req('/api/words', {
+    method: 'POST',
+    body: JSON.stringify({
+      expression: '品詞テスト',
+      reading: 'ひんしてすと',
+      meaning: '품사 테스트',
+      jlpt_level: 'N4',
+      pos_codes: 'NOUN',
+    }),
+  });
+  const posId = posWord.json.master_id;
+  const bulkPosRes = await req('/api/words/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ masterIds: [posId], action: 'set_pos', posCodes: 'VERB' }),
+  });
+  assert.equal(bulkPosRes.status, 200);
+  assert.equal(bulkPosRes.json.updated, 1);
+  const posUpdated = await req(`/api/words/${posId}`);
+  assert.equal(posUpdated.json.pos_codes, 'VERB');
+
+  // 21. Filtered export JSON/CSV
+  const filteredJson = await req(`/api/export/json?ids=${encodeURIComponent(posId)}`);
+  assert.equal(filteredJson.status, 200);
+  assert.equal(filteredJson.json.length, 1);
+  assert.equal(filteredJson.json[0].master_id, posId);
+
+  const filteredCsv = await req(`/api/export/csv?ids=${encodeURIComponent(posId)}`);
+  assert.equal(filteredCsv.status, 200);
+  assert.ok(filteredCsv.text.includes(posId));
+
+  await req(`/api/words/${posId}?hard=1`, { method: 'DELETE' });
+
+  // 22. Audit summary includes missingKanjiList array
+  assert.ok(Array.isArray(audit.json.missingKanjiList));
+
+  console.log('ALL 22 db-admin API tests passed!');
 } finally {
   await close();
   fs.rmSync(tmpDir, { recursive: true, force: true });
