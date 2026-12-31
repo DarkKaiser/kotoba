@@ -6,6 +6,145 @@ import { validateMasterDb, validateRubySyntax, extractUnmarkedKanji } from '../s
 import { exportAndroidAssets } from '../scripts/export_android_assets.mjs';
 
 const VALID_JLPT = new Set(['N5', 'N4', 'N3', 'N2', 'N1', 'NONE']);
+const VALID_MASTER_ID_RE = /^[A-Za-z0-9_-]+$/;
+const KANJI_CHAR_RE = /[\u4e00-\u9faf\u3400-\u4dbf]/;
+const KANA_CHAR_RE = /^[\u3040-\u309f\u30a0-\u30ff]$/;
+
+function buildWordRubySnippet(expr, read) {
+  const e = String(expr || '').trim();
+  const r = String(read || '').trim();
+  if (!e || !r || e === r) return e;
+
+  const eChars = Array.from(e);
+  const rChars = Array.from(r);
+
+  // 앞쪽 공통 가나 접두사 분리
+  let prefixLen = 0;
+  while (
+    prefixLen < eChars.length - 1
+    && prefixLen < rChars.length - 1
+    && eChars[prefixLen] === rChars[prefixLen]
+    && KANA_CHAR_RE.test(eChars[prefixLen])
+  ) {
+    prefixLen++;
+  }
+
+  // 뒤쪽 공통 가나 접미사(오쿠리가나) 분리
+  let suffixLen = 0;
+  while (
+    suffixLen < eChars.length - prefixLen - 1
+    && suffixLen < rChars.length - prefixLen - 1
+    && eChars[eChars.length - 1 - suffixLen] === rChars[rChars.length - 1 - suffixLen]
+    && KANA_CHAR_RE.test(eChars[eChars.length - 1 - suffixLen])
+  ) {
+    suffixLen++;
+  }
+
+  const prefix = eChars.slice(0, prefixLen).join('');
+  const suffix = suffixLen > 0 ? eChars.slice(eChars.length - suffixLen).join('') : '';
+  const coreExpr = eChars.slice(prefixLen, eChars.length - suffixLen).join('');
+  const coreRead = rChars.slice(prefixLen, rChars.length - suffixLen).join('');
+
+  if (!coreExpr || !coreRead || coreExpr === coreRead) {
+    return `${prefix}${coreExpr}${suffix}`;
+  }
+  return `${prefix}{${coreExpr}|${coreRead}}${suffix}`;
+}
+
+function suggestRubyMarkup(db, text, { currentExpression = '', currentReading = '' } = {}) {
+  const src = String(text || '');
+  if (!src) return { suggested: src, replacedCount: 0, changed: false };
+
+  // 활성 단어 중 한자를 포함한 표기->대표 읽기 사전 구성 (쉬운 급수·ID순 우선)
+  const dict = new Map();
+  const curExpr = String(currentExpression || '').trim();
+  const curRead = String(currentReading || '').trim();
+  if (curExpr && curRead && KANJI_CHAR_RE.test(curExpr) && curExpr !== curRead) {
+    dict.set(curExpr, buildWordRubySnippet(curExpr, curRead));
+  }
+
+  const rows = db.prepare(`
+    SELECT expression, reading
+    FROM words
+    WHERE is_active = 1
+    ORDER BY
+      CASE jlpt_level
+        WHEN 'N5' THEN 1
+        WHEN 'N4' THEN 2
+        WHEN 'N3' THEN 3
+        WHEN 'N2' THEN 4
+        WHEN 'N1' THEN 5
+        ELSE 6
+      END ASC,
+      master_id ASC
+  `).all();
+  for (const r of rows) {
+    const expr = String(r.expression || '').trim();
+    const read = String(r.reading || '').trim();
+    if (!expr || !read || expr === read || !KANJI_CHAR_RE.test(expr)) continue;
+    if (!dict.has(expr)) {
+      dict.set(expr, buildWordRubySnippet(expr, read));
+    }
+  }
+
+  const candidatesByFirstChar = new Map();
+  for (const expr of dict.keys()) {
+    const first = expr[0];
+    if (!candidatesByFirstChar.has(first)) candidatesByFirstChar.set(first, []);
+    candidatesByFirstChar.get(first).push(expr);
+  }
+  if (candidatesByFirstChar.size === 0) return { suggested: src, replacedCount: 0, changed: false };
+  for (const list of candidatesByFirstChar.values()) {
+    list.sort((a, b) => b.length - a.length);
+  }
+
+  // 이미 {표기|읽기}로 감싸진 구간은 그대로 보존하고 나머지 일반 텍스트만 변환
+  const rubyBlockRe = /\{[^{}]*\}/g;
+  let result = '';
+  let lastIndex = 0;
+  let replacedCount = 0;
+
+  const convertPlainSegment = segment => {
+    if (!segment || !KANJI_CHAR_RE.test(segment)) return segment;
+    let out = '';
+    let i = 0;
+    while (i < segment.length) {
+      let matchedExpr = null;
+      const bucket = candidatesByFirstChar.get(segment[i]);
+      if (bucket) {
+        for (const expr of bucket) {
+          if (segment.startsWith(expr, i)) {
+            matchedExpr = expr;
+            break;
+          }
+        }
+      }
+      if (matchedExpr) {
+        out += dict.get(matchedExpr);
+        i += matchedExpr.length;
+        replacedCount++;
+      } else {
+        out += segment[i];
+        i++;
+      }
+    }
+    return out;
+  };
+
+  let m;
+  while ((m = rubyBlockRe.exec(src)) !== null) {
+    if (m.index > lastIndex) {
+      result += convertPlainSegment(src.slice(lastIndex, m.index));
+    }
+    result += m[0];
+    lastIndex = m.index + m[0].length;
+  }
+  if (lastIndex < src.length) {
+    result += convertPlainSegment(src.slice(lastIndex));
+  }
+
+  return { suggested: result, replacedCount, changed: result !== src };
+}
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -367,7 +506,11 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           return sendError(res, 400, `유효하지 않은 JLPT 급수입니다: ${jlpt}`);
         }
 
-        const masterId = (body.master_id || '').trim() || generateNextMasterId(db, jlpt);
+        const rawMasterId = (body.master_id || '').trim();
+        if (rawMasterId && !VALID_MASTER_ID_RE.test(rawMasterId)) {
+          return sendError(res, 400, "Master ID는 영문, 숫자, '_', '-'만 사용할 수 있습니다.");
+        }
+        const masterId = rawMasterId || generateNextMasterId(db, jlpt);
         const dup = db.prepare('SELECT master_id FROM words WHERE master_id = ?').get(masterId);
         if (dup) return sendError(res, 409, `이미 존재하는 master_id입니다: ${masterId}`);
 
@@ -860,6 +1003,19 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         return sendJson(res, 200, { ...report, posStats });
       }
 
+      if (pathname === '/api/ruby/suggest' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const text = String(body.text || '');
+        if (!text.trim()) {
+          return sendJson(res, 200, { suggested: text, replacedCount: 0, changed: false });
+        }
+        const suggestion = suggestRubyMarkup(db, text, {
+          currentExpression: body.currentExpression || '',
+          currentReading: body.currentReading || '',
+        });
+        return sendJson(res, 200, suggestion);
+      }
+
       if (pathname === '/api/export/json' && method === 'GET') {
         const hasFilter = ['q', 'jlpt', 'pos', 'active', 'noExample', 'unmarkedRuby', 'changedSinceBuild', 'ids'].some(k => url.searchParams.has(k));
         const { whereSql, params } = hasFilter
@@ -925,6 +1081,8 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const warnings = [];
         const changedItems = [];
         let changedItemsTotal = 0;
+        const insertedItems = [];
+        let insertedItemsTotal = 0;
         const findStmt = db.prepare('SELECT * FROM words WHERE master_id = ?');
         const findExStmt = db.prepare('SELECT example_id, sentence_ruby, translation, sort_order FROM word_examples WHERE master_id = ? ORDER BY sort_order, example_id');
         const findPairStmt = db.prepare('SELECT master_id, is_active FROM words WHERE expression = ? AND reading = ?');
@@ -938,6 +1096,16 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           const expr = String(raw.expression || '').trim();
           const read = String(raw.reading || '').trim();
           const mean = String(raw.meaning || '').trim();
+
+          if (rawId && !VALID_MASTER_ID_RE.test(rawId)) {
+            skippedWords.push({
+              index: idx,
+              master_id: rawId,
+              expression: expr || '-',
+              reason: "유효하지 않은 Master ID 형식 (영문·숫자·'_'·'-'만 허용)",
+            });
+            continue;
+          }
 
           const missing = [];
           if (!expr) missing.push('expression');
@@ -1080,6 +1248,18 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             if (validExamples !== null) replacedExampleWordCount++;
           } else {
             inserted++;
+            insertedItemsTotal++;
+            if (insertedItems.length < 50) {
+              insertedItems.push({
+                master_id: rawId || '(자동 채번)',
+                expression: expr,
+                reading: read,
+                meaning: mean,
+                jlpt_level: jlpt,
+                pos_codes: pos,
+                exampleCount: Array.isArray(validExamples) ? validExamples.length : 0,
+              });
+            }
             if (rawId) simulatedNewIds.add(rawId);
             const dupPairs = findPairStmt.all(expr, read).filter(d => !rawId || d.master_id !== rawId);
             if (dupPairs.length > 0) {
@@ -1118,6 +1298,8 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             replacedExampleWordCount,
             changedItems,
             changedItemsTotal,
+            insertedItems,
+            insertedItemsTotal,
             skippedWords,
             skippedExamples,
             warnings,
@@ -1180,6 +1362,12 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
 
       if (pathname === '/api/backups' && method === 'GET') {
         return sendJson(res, 200, { items: listDbBackups() });
+      }
+
+      if (pathname === '/api/backups' && method === 'POST') {
+        const filename = createDbBackup('manual');
+        const created = listDbBackups().find(b => b.filename === filename) || { filename };
+        return sendJson(res, 201, { ok: true, filename, backup: created });
       }
 
       if (pathname === '/api/backups/restore' && method === 'POST') {

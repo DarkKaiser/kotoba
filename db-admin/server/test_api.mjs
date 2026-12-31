@@ -544,7 +544,92 @@ try {
   const afterRestoreWord = await req('/api/words/BACKUP_TEST_0001');
   assert.equal(afterRestoreWord.status, 404);
 
-  console.log('ALL 31 db-admin API tests passed!');
+  // 32. Reject invalid master_id format in POST /api/words and import
+  const badIdWord = await req('/api/words', {
+    method: 'POST',
+    body: JSON.stringify({
+      master_id: 'BAD/ID WITH SPACE',
+      expression: '不正ID',
+      reading: 'ふせいあいでぃー',
+      meaning: '유효하지 않은 ID 테스트',
+      jlpt_level: 'N3',
+      pos_codes: 'NOUN',
+    }),
+  });
+  assert.equal(badIdWord.status, 400);
+
+  const badIdImport = await req('/api/import/json', {
+    method: 'POST',
+    body: JSON.stringify({
+      dryRun: true,
+      items: [
+        {
+          master_id: 'BAD/ID',
+          expression: '不正',
+          reading: 'ふせい',
+          meaning: '스킵 테스트',
+          jlpt_level: 'N3',
+          pos_codes: 'NOUN',
+        },
+      ],
+    }),
+  });
+  assert.equal(badIdImport.status, 200);
+  assert.equal(badIdImport.json.skippedWords.length, 1);
+  assert.ok(badIdImport.json.skippedWords[0].reason.includes('Master ID'));
+
+  // 33. Import JSON dryRun returns insertedItems preview list
+  const insPreview = await req('/api/import/json', {
+    method: 'POST',
+    body: JSON.stringify({
+      dryRun: true,
+      items: [
+        {
+          master_id: 'NEW_PREVIEW_0001',
+          expression: '新規確認',
+          reading: 'しんきかくにん',
+          meaning: '신규 미리보기 확인',
+          jlpt_level: 'N2',
+          pos_codes: 'NOUN',
+          examples: [{ sentence_ruby: '{新規|しんき}{確認|かくにん}です。', translation: '신규 확인입니다.' }],
+        },
+      ],
+    }),
+  });
+  assert.equal(insPreview.status, 200);
+  assert.equal(insPreview.json.inserted, 1);
+  assert.equal(insPreview.json.insertedItemsTotal, 1);
+  assert.equal(insPreview.json.insertedItems.length, 1);
+  assert.equal(insPreview.json.insertedItems[0].master_id, 'NEW_PREVIEW_0001');
+  assert.equal(insPreview.json.insertedItems[0].exampleCount, 1);
+
+  // 34. POST /api/ruby/suggest preserves existing markup and applies DB/current words
+  const rubySuggest = await req('/api/ruby/suggest', {
+    method: 'POST',
+    body: JSON.stringify({
+      text: '{今日|きょう}は新しい単語を会う。',
+      currentExpression: '単語',
+      currentReading: 'たんご',
+    }),
+  });
+  assert.equal(rubySuggest.status, 200);
+  assert.equal(rubySuggest.json.changed, true);
+  assert.ok(rubySuggest.json.suggested.startsWith('{今日|きょう}は'));
+  assert.ok(rubySuggest.json.suggested.includes('{単語|たんご}'));
+  assert.ok(rubySuggest.json.suggested.includes('{会|あ}う'));
+  assert.ok(rubySuggest.json.replacedCount >= 2);
+
+  // 35. POST /api/backups creates manual snapshot
+  const manualBackup = await req('/api/backups', { method: 'POST' });
+  assert.equal(manualBackup.status, 201);
+  assert.equal(manualBackup.json.ok, true);
+  assert.ok(manualBackup.json.filename.endsWith('_manual.db'));
+
+  const backupsAfterManual = await req('/api/backups');
+  assert.equal(backupsAfterManual.status, 200);
+  assert.ok(backupsAfterManual.json.items.some(b => b.filename === manualBackup.json.filename));
+
+  console.log('ALL 35 db-admin API tests passed!');
 } finally {
   await close();
   fs.rmSync(tmpDir, { recursive: true, force: true });
