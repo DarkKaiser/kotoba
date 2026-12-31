@@ -170,10 +170,10 @@
                 <th style="width:38px"><input type="checkbox" id="wordSelectAll" title="현재 페이지 전체 선택" /></th>
                 <th style="width:96px" class="sortable-th" data-sort="id" title="ID순 정렬 (클릭 시 오름/내림차순 토글)">ID <span class="sort-ind"></span></th>
                 <th style="width:72px" class="sortable-th" data-sort="jlpt" title="급수순 정렬 (클릭 시 오름/내림차순 토글)">급수 <span class="sort-ind"></span></th>
-                <th style="width:140px" class="sortable-th" data-sort="expression" title="표기순 정렬 (클릭 시 오름/내림차순 토글)">표기 <span class="sort-ind"></span></th>
-                <th style="width:150px" class="sortable-th" data-sort="reading" title="가나순 정렬 (클릭 시 오름/내림차순 토글)">읽기 (가나) <span class="sort-ind"></span></th>
+                <th style="width:130px" class="sortable-th" data-sort="expression" title="표기순 정렬 (클릭 시 오름/내림차순 토글)">표기 <span class="sort-ind"></span></th>
+                <th style="width:135px" class="sortable-th" data-sort="reading" title="가나순 정렬 (클릭 시 오름/내림차순 토글)">읽기 (가나) <span class="sort-ind"></span></th>
                 <th>한국어 뜻</th>
-                <th style="width:130px">품사</th>
+                <th style="width:115px">품사</th>
                 <th style="width:74px" class="col-num sortable-th" data-sort="example_count" title="예문수순 정렬 (클릭 시 오름/내림차순 토글)">예문 <span class="sort-ind"></span></th>
                 <th style="width:72px">상태</th>
               </tr>
@@ -459,7 +459,7 @@
                 <button type="button" class="btn btn-secondary btn-sm" id="btnCreateWrapSelectedRuby" title="선택한 텍스트를 {선택|} 형태로 감싸기">{선택|} 감싸기</button>
               </div>
             </div>
-            <input type="text" id="fCreateExJa" placeholder="예: {今日|きょう}はいい{天気|てんき}ですね。" />
+            <textarea id="fCreateExJa" class="ruby-textarea" rows="2" placeholder="예: {今日|きょう}はいい{天気|てんき}ですね。"></textarea>
           </div>
           <div class="ruby-preview-box" style="margin-bottom:8px">
             <span class="preview-tag">미리보기</span>
@@ -498,7 +498,7 @@
                 <button type="button" class="btn btn-secondary btn-sm" id="btnWrapSelectedRuby" title="선택한 텍스트를 {선택|} 형태로 감싸기">{선택|} 감싸기</button>
               </div>
             </div>
-            <input type="text" id="fNewExJa" placeholder="예: {今日|きょう}はいい{天気|てんき}ですね。" />
+            <textarea id="fNewExJa" class="ruby-textarea" rows="2" placeholder="예: {今日|きょう}はいい{天気|てんき}ですね。"></textarea>
           </div>
           <div class="ruby-preview-box">
             <span class="preview-tag">미리보기</span>

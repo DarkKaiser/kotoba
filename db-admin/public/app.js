@@ -370,6 +370,37 @@ function buildWordRubySnippet(expr, read) {
   return `${prefix}{${coreExpr}|${coreRead}}${suffix}`;
 }
 
+function normalizeSingleLineRuby(text) {
+  return String(text || '').replace(/\r?\n+/g, ' ').trim();
+}
+
+function attachRubyTextareaHandlers(textareaEl, { submitOnEnter = false } = {}) {
+  if (!textareaEl || textareaEl.dataset.rubyBound === '1') return;
+  textareaEl.dataset.rubyBound = '1';
+  textareaEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      if (submitOnEnter) {
+        const form = textareaEl.closest('form');
+        if (form) form.requestSubmit();
+      }
+    }
+  });
+  textareaEl.addEventListener('paste', e => {
+    const pasted = e.clipboardData?.getData('text/plain');
+    if (pasted && /[\r\n]/.test(pasted)) {
+      e.preventDefault();
+      const cleaned = pasted.replace(/\r?\n+/g, ' ');
+      const start = textareaEl.selectionStart ?? textareaEl.value.length;
+      const end = textareaEl.selectionEnd ?? textareaEl.value.length;
+      textareaEl.value = textareaEl.value.slice(0, start) + cleaned + textareaEl.value.slice(end);
+      const caret = start + cleaned.length;
+      textareaEl.setSelectionRange(caret, caret);
+      textareaEl.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+}
+
 function insertWordRubyIntoInput(inputEl) {
   const expr = document.getElementById('fExpression').value.trim();
   const read = document.getElementById('fReading').value.trim();
@@ -1558,6 +1589,7 @@ function updateNewExampleValidation() {
 }
 
 async function moveExampleOrder(examples, idx, delta, triggerBtn = null) {
+  if (!confirmDiscardExampleEdit()) return;
   const targetIdx = idx + delta;
   if (targetIdx < 0 || targetIdx >= examples.length) return;
   const reordered = examples.slice();
@@ -1575,6 +1607,7 @@ async function moveExampleOrder(examples, idx, delta, triggerBtn = null) {
     ));
     showToast('예문 순서를 변경했습니다.');
     await refreshExamplesOnly();
+    await loadWords();
     await loadMeta();
     if (state.activeTab === 'audit') await loadAudit();
   } catch (err) {
@@ -1606,7 +1639,7 @@ function renderExamples(examples) {
                 <button type="button" class="btn btn-secondary btn-sm btn-edit-wrap-ruby" title="선택 텍스트를 {선택|}로 감싸기">{선택|} 감싸기</button>
               </div>
             </div>
-            <input type="text" class="edit-ex-ja" value="${escapeHtml(ex.sentence_ruby)}" />
+            <textarea class="edit-ex-ja ruby-textarea" rows="2">${escapeHtml(ex.sentence_ruby)}</textarea>
           </div>
           <div class="ruby-preview-box" style="margin-bottom:4px">
             <span class="preview-tag">미리보기</span>
@@ -1668,6 +1701,7 @@ function renderExamples(examples) {
       };
       jaInput.addEventListener('input', () => { syncValidation(); updateDirtyBadge(); });
       koInput.addEventListener('input', () => { syncValidation(); updateDirtyBadge(); });
+      attachRubyTextareaHandlers(jaInput, { submitOnEnter: true });
       el.querySelector('.btn-edit-auto-ruby').addEventListener('click', ev => suggestAndApplyRuby(jaInput, ev.currentTarget));
       el.querySelector('.btn-edit-insert-ruby').addEventListener('click', () => insertWordRubyIntoInput(jaInput));
       el.querySelector('.btn-edit-wrap-ruby').addEventListener('click', () => wrapSelectedRubyInInput(jaInput));
@@ -1684,7 +1718,7 @@ function renderExamples(examples) {
       el.addEventListener('submit', async e => {
         e.preventDefault();
         if (state.isSavingExample) return;
-        const sentence_ruby = jaInput.value.trim();
+        const sentence_ruby = normalizeSingleLineRuby(jaInput.value);
         const translation = koInput.value.trim();
         const rubyErr = getRubyValidationError(sentence_ruby);
         if (rubyErr) {
@@ -1710,6 +1744,7 @@ function renderExamples(examples) {
           updateDirtyBadge();
           showToast('예문을 수정했습니다.');
           await refreshExamplesOnly();
+          await loadWords();
           await loadMeta();
           if (state.activeTab === 'audit') await loadAudit();
         } catch (err) {
@@ -1729,6 +1764,7 @@ function renderExamples(examples) {
     el.querySelector('.btn-move-ex-down')?.addEventListener('click', e => moveExampleOrder(examples, idx, 1, e.currentTarget));
 
     el.querySelector('.btn-del-ex').addEventListener('click', async e => {
+      if (!confirmDiscardExampleEdit()) return;
       if (!confirm('이 예문을 삭제할까요?')) return;
       const delBtn = e.currentTarget;
       delBtn.disabled = true;
@@ -1748,6 +1784,7 @@ function renderExamples(examples) {
     });
 
     el.querySelector('.btn-edit-ex').addEventListener('click', () => {
+      if (state.editingExampleId !== ex.example_id && !confirmDiscardExampleEdit()) return;
       state.editingExampleId = ex.example_id;
       updateDirtyBadge();
       renderExamples(examples);
@@ -2790,6 +2827,8 @@ document.getElementById('btnCreateWrapSelectedRuby').addEventListener('click', (
 });
 document.getElementById('fCreateExJa').addEventListener('input', () => { updateCreateExampleValidation(); updateDirtyBadge(); });
 document.getElementById('fCreateExKo').addEventListener('input', () => { updateCreateExampleValidation(); updateDirtyBadge(); });
+attachRubyTextareaHandlers(document.getElementById('fCreateExJa'), { submitOnEnter: false });
+attachRubyTextareaHandlers(document.getElementById('fNewExJa'), { submitOnEnter: true });
 
 document.getElementById('btnAutoRuby').addEventListener('click', e => {
   suggestAndApplyRuby(document.getElementById('fNewExJa'), e.currentTarget);
@@ -2875,7 +2914,7 @@ document.getElementById('wordForm').addEventListener('submit', async e => {
     return;
   }
 
-  const createExJa = !state.editingWordId ? document.getElementById('fCreateExJa').value.trim() : '';
+  const createExJa = !state.editingWordId ? normalizeSingleLineRuby(document.getElementById('fCreateExJa').value) : '';
   const createExKo = !state.editingWordId ? document.getElementById('fCreateExKo').value.trim() : '';
   const manualMasterId = document.getElementById('fMasterId').value.trim();
   if (!state.editingWordId && manualMasterId && !/^[A-Za-z0-9_-]+$/.test(manualMasterId)) {
@@ -3031,7 +3070,7 @@ document.getElementById('newExampleForm').addEventListener('submit', async e => 
   if (!state.editingWordId || state.isSavingExample) return;
   const jaInput = document.getElementById('fNewExJa');
   const koInput = document.getElementById('fNewExKo');
-  const sentence_ruby = jaInput.value.trim();
+  const sentence_ruby = normalizeSingleLineRuby(jaInput.value);
   const translation = koInput.value.trim();
   const rubyErr = getRubyValidationError(sentence_ruby);
   if (rubyErr) {
@@ -3290,6 +3329,9 @@ async function loadBackups() {
             body: JSON.stringify({ filename }),
           });
           showToast(`DB를 복원했습니다 (${restoreRes.restoredFrom}).`);
+          invalidateImportPreview('DB가 백업 시점으로 복원되었습니다. 다시 미리보기 후 실행하세요.');
+          state.selectedWordIds.clear();
+          state.bulkFailedItems = [];
           await loadMeta();
           await loadWords();
           await loadBackups();
