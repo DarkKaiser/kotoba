@@ -299,6 +299,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const jlpt = (body.jlpt_level || 'NONE').trim().toUpperCase();
         const posCodes = (body.pos_codes || 'NOUN').trim().toUpperCase();
         const pitchHint = (body.pitch_hint || '').trim();
+        const isActive = body.is_active === undefined ? 1 : (Number(body.is_active) === 0 || body.is_active === false ? 0 : 1);
 
         if (!expression || !reading || !meaning) {
           return sendError(res, 400, '표기(expression), 읽기(reading), 뜻(meaning)은 필수입니다.');
@@ -323,8 +324,8 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         try {
           db.prepare(`
             INSERT INTO words (master_id, expression, reading, meaning, jlpt_level, pos_codes, pitch_hint, is_active, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-          `).run(masterId, expression, reading, meaning, jlpt, posCodes, pitchHint, now, now);
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).run(masterId, expression, reading, meaning, jlpt, posCodes, pitchHint, isActive, now, now);
 
           const insEx = db.prepare(`
             INSERT INTO word_examples (example_id, master_id, sentence_ruby, translation, sort_order)
@@ -587,6 +588,8 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
       if (pathname === '/api/hanja' && method === 'GET') {
         const q = (url.searchParams.get('q') || '').trim();
         const jlpt = (url.searchParams.get('jlpt') || '').trim().toUpperCase();
+        const usage = (url.searchParams.get('usage') || '').trim().toLowerCase();
+        const missing = (url.searchParams.get('missing') || '').trim().toLowerCase();
         const page = Math.max(1, Number(url.searchParams.get('page') || 1));
         const pageSize = Math.min(200, Math.max(10, Number(url.searchParams.get('pageSize') || 60)));
 
@@ -595,6 +598,20 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         if (jlpt && VALID_JLPT.has(jlpt)) {
           where.push('jlpt_level = ?');
           params.push(jlpt);
+        }
+        if (usage === 'used') {
+          where.push('EXISTS (SELECT 1 FROM words w WHERE w.is_active = 1 AND instr(w.expression, hanja.character) > 0)');
+        } else if (usage === 'unused') {
+          where.push('NOT EXISTS (SELECT 1 FROM words w WHERE w.is_active = 1 AND instr(w.expression, hanja.character) > 0)');
+        }
+        if (missing === 'on') {
+          where.push("TRIM(COALESCE(on_reading, '')) = ''");
+        } else if (missing === 'kun') {
+          where.push("TRIM(COALESCE(kun_reading, '')) = ''");
+        } else if (missing === 'meaning') {
+          where.push("TRIM(COALESCE(korean_meaning, '')) = ''");
+        } else if (missing === 'stroke') {
+          where.push('COALESCE(stroke_count, 0) <= 0');
         }
         if (q) {
           where.push('(character LIKE ? OR on_reading LIKE ? OR kun_reading LIKE ? OR korean_meaning LIKE ?)');
@@ -783,7 +800,10 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         let replacedExampleWordCount = 0;
         const skippedWords = [];
         const skippedExamples = [];
+        const warnings = [];
         const findStmt = db.prepare('SELECT master_id FROM words WHERE master_id = ?');
+        const findPairStmt = db.prepare('SELECT master_id, is_active FROM words WHERE expression = ? AND reading = ?');
+        const validPosCodes = new Set(db.prepare('SELECT code FROM pos_codes').all().map(r => r.code));
         const simulatedNewIds = new Set();
 
         const plan = [];
@@ -808,10 +828,31 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             continue;
           }
 
-          const jlpt = VALID_JLPT.has(String(raw.jlpt_level || '').toUpperCase())
-            ? String(raw.jlpt_level).toUpperCase()
-            : 'NONE';
-          const pos = String(raw.pos_codes || 'OTHER').trim().toUpperCase() || 'OTHER';
+          const rawPos = String(raw.pos_codes || 'OTHER').trim().toUpperCase() || 'OTHER';
+          const posList = Array.from(new Set(rawPos.split(',').map(s => s.trim()).filter(Boolean)));
+          const invalidPos = posList.filter(c => !validPosCodes.has(c));
+          if (invalidPos.length > 0) {
+            skippedWords.push({
+              index: idx,
+              master_id: rawId || '(자동 채번)',
+              expression: expr,
+              reason: `유효하지 않은 품사 코드: ${invalidPos.join(', ')}`,
+            });
+            continue;
+          }
+          const pos = posList.join(',') || 'OTHER';
+
+          const rawJlpt = String(raw.jlpt_level || '').trim().toUpperCase();
+          const jlpt = VALID_JLPT.has(rawJlpt) ? rawJlpt : 'NONE';
+          if (rawJlpt && !VALID_JLPT.has(rawJlpt)) {
+            warnings.push({
+              index: idx,
+              master_id: rawId || '(자동 채번)',
+              expression: expr,
+              reason: `유효하지 않은 JLPT 급수('${rawJlpt}')를 'NONE'으로 보정합니다.`,
+            });
+          }
+
           const pitch = String(raw.pitch_hint || '').trim();
           const active = raw.is_active === 0 ? 0 : 1;
           const masterId = rawId || (dryRun ? `__AUTO_${jlpt}_${idx}` : generateNextMasterId(db, jlpt));
@@ -822,6 +863,15 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           } else {
             inserted++;
             if (rawId) simulatedNewIds.add(rawId);
+            const dupPairs = findPairStmt.all(expr, read).filter(d => !rawId || d.master_id !== rawId);
+            if (dupPairs.length > 0) {
+              warnings.push({
+                index: idx,
+                master_id: rawId || '(자동 채번)',
+                expression: expr,
+                reason: `동일한 표기·읽기 단어가 이미 DB에 있습니다: ${dupPairs.map(d => d.master_id).join(', ')}`,
+              });
+            }
           }
 
           let validExamples = null;
@@ -877,6 +927,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             replacedExampleWordCount,
             skippedWords,
             skippedExamples,
+            warnings,
           });
         }
 
@@ -923,6 +974,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           replacedExampleWordCount,
           skippedWords,
           skippedExamples,
+          warnings,
         });
       }
 

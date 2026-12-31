@@ -271,7 +271,75 @@ try {
   // 22. Audit summary includes missingKanjiList array
   assert.ok(Array.isArray(audit.json.missingKanjiList));
 
-  console.log('ALL 22 db-admin API tests passed!');
+  // 23. POST /api/words respects is_active: 0
+  const inactiveCreated = await req('/api/words', {
+    method: 'POST',
+    body: JSON.stringify({
+      expression: '非活性テスト',
+      reading: 'ひかっせいてすと',
+      meaning: '비활성 테스트',
+      jlpt_level: 'N3',
+      pos_codes: 'NOUN',
+      is_active: 0,
+    }),
+  });
+  assert.equal(inactiveCreated.status, 201);
+  assert.equal(inactiveCreated.json.is_active, 0);
+  await req(`/api/words/${inactiveCreated.json.master_id}?hard=1`, { method: 'DELETE' });
+
+  // 24. Import JSON validates pos_codes and reports warnings for invalid jlpt_level / duplicate pair
+  const importCheck = await req('/api/import/json', {
+    method: 'POST',
+    body: JSON.stringify({
+      dryRun: true,
+      items: [
+        {
+          master_id: 'IMPORT_BAD_POS',
+          expression: '誤品詞',
+          reading: 'ごひんし',
+          meaning: '오류 품사',
+          jlpt_level: 'N3',
+          pos_codes: 'INVALID_POS',
+        },
+        {
+          master_id: 'IMPORT_WARN_TEST',
+          expression: '会う',
+          reading: 'あう',
+          meaning: '만나다 (중복 테스트)',
+          jlpt_level: 'N9',
+          pos_codes: 'VERB',
+        },
+      ],
+    }),
+  });
+  assert.equal(importCheck.status, 200);
+  assert.equal(importCheck.json.skippedWords.length, 1);
+  assert.ok(importCheck.json.skippedWords[0].reason.includes('INVALID_POS'));
+  assert.equal(importCheck.json.inserted, 1);
+  assert.ok(Array.isArray(importCheck.json.warnings));
+  assert.equal(importCheck.json.warnings.length, 2);
+
+  // 25. Hanja usage & missing filters
+  const usedHanja = await req('/api/hanja?usage=used&pageSize=10');
+  const unusedHanja = await req('/api/hanja?usage=unused&pageSize=10');
+  assert.equal(usedHanja.status, 200);
+  assert.equal(unusedHanja.status, 200);
+  assert.equal(usedHanja.json.total + unusedHanja.json.total, meta.json.counts.hanja);
+
+  const missingKun = await req('/api/hanja?missing=kun&pageSize=10');
+  assert.equal(missingKun.status, 200);
+  assert.ok(missingKun.json.total > 0);
+  assert.ok(missingKun.json.items.every(h => !h.kun_reading || !h.kun_reading.trim()));
+
+  const missingOn = await req('/api/hanja?missing=on&pageSize=10');
+  assert.equal(missingOn.status, 200);
+  assert.ok(missingOn.json.total > 0);
+
+  const missingStroke = await req('/api/hanja?missing=stroke&pageSize=10');
+  assert.equal(missingStroke.status, 200);
+  assert.ok(missingStroke.json.total > 0);
+
+  console.log('ALL 25 db-admin API tests passed!');
 } finally {
   await close();
   fs.rmSync(tmpDir, { recursive: true, force: true });
