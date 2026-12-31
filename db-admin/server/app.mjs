@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { validateMasterDb, validateRubySyntax } from '../scripts/validate_master_db.mjs';
+import { validateMasterDb, validateRubySyntax, extractUnmarkedKanji } from '../scripts/validate_master_db.mjs';
 import { exportAndroidAssets } from '../scripts/export_android_assets.mjs';
 
 const VALID_JLPT = new Set(['N5', 'N4', 'N3', 'N2', 'N1', 'NONE']);
@@ -106,12 +106,13 @@ function getAndroidBuiltAtMs(baseDir) {
   }
 }
 
-function buildWordFilter(url, baseDir, { defaultActive = '1' } = {}) {
+function buildWordFilter(url, baseDir, db, { defaultActive = '1' } = {}) {
   const q = (url.searchParams.get('q') || '').trim();
   const jlpt = (url.searchParams.get('jlpt') || '').trim().toUpperCase();
   const pos = (url.searchParams.get('pos') || '').trim().toUpperCase();
   const active = (url.searchParams.get('active') ?? defaultActive).trim();
   const noExample = url.searchParams.get('noExample') === '1';
+  const unmarkedRuby = url.searchParams.get('unmarkedRuby') === '1';
   const changedSinceBuild = url.searchParams.get('changedSinceBuild') === '1';
   const idsParam = (url.searchParams.get('ids') || '').trim();
 
@@ -136,6 +137,22 @@ function buildWordFilter(url, baseDir, { defaultActive = '1' } = {}) {
   }
   if (noExample) {
     where.push('NOT EXISTS (SELECT 1 FROM word_examples e WHERE e.master_id = w.master_id)');
+  }
+  if (unmarkedRuby && db) {
+    const exRows = db.prepare('SELECT master_id, sentence_ruby FROM word_examples').all();
+    const matchedIds = new Set();
+    for (const r of exRows) {
+      if (!validateRubySyntax(r.sentence_ruby) && extractUnmarkedKanji(r.sentence_ruby).length > 0) {
+        matchedIds.add(r.master_id);
+      }
+    }
+    if (matchedIds.size > 0) {
+      const list = Array.from(matchedIds);
+      where.push(`w.master_id IN (${list.map(() => '?').join(',')})`);
+      params.push(...list);
+    } else {
+      where.push('1 = 0');
+    }
   }
   if (changedSinceBuild) {
     const { builtAtMs } = getAndroidBuiltAtMs(baseDir);
@@ -166,8 +183,49 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
     throw new Error(`Master DB not found at ${resolvedDbPath}`);
   }
 
-  const db = new DatabaseSync(resolvedDbPath);
+  const backupDir = path.join(path.dirname(resolvedDbPath), '.backups');
+  const MAX_BACKUPS = 10;
+
+  let db = new DatabaseSync(resolvedDbPath);
   db.exec('PRAGMA foreign_keys = ON');
+
+  function formatBackupTimestamp(date = new Date()) {
+    const pad = (n, w = 2) => String(n).padStart(w, '0');
+    return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}_${pad(date.getMilliseconds(), 3)}`;
+  }
+
+  function listDbBackups() {
+    if (!fs.existsSync(backupDir)) return [];
+    const files = fs.readdirSync(backupDir)
+      .filter(f => /^master_source_[\w-]+\.db$/.test(f));
+    return files
+      .map(filename => {
+        const fullPath = path.join(backupDir, filename);
+        const stat = fs.statSync(fullPath);
+        return {
+          filename,
+          sizeBytes: stat.size,
+          createdAt: stat.mtimeMs,
+        };
+      })
+      .sort((a, b) => b.createdAt - a.createdAt || b.filename.localeCompare(a.filename));
+  }
+
+  function createDbBackup(tag = 'import') {
+    fs.mkdirSync(backupDir, { recursive: true });
+    const safeTag = String(tag || 'import').replace(/[^a-zA-Z0-9_-]/g, '');
+    const filename = `master_source_${formatBackupTimestamp()}_${safeTag}.db`;
+    const targetPath = path.join(backupDir, filename);
+    fs.copyFileSync(resolvedDbPath, targetPath);
+
+    const all = listDbBackups();
+    if (all.length > MAX_BACKUPS) {
+      for (const old of all.slice(MAX_BACKUPS)) {
+        try { fs.rmSync(path.join(backupDir, old.filename), { force: true }); } catch {}
+      }
+    }
+    return filename;
+  }
 
   function lookupHanjaForText(text) {
     const chars = extractKanjiChars(text);
@@ -233,6 +291,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             errorCount: auditReport.errors.length,
             warningCount: auditReport.warnings.length,
             missingKanjiCount: auditReport.missingKanjiCount,
+            unmarkedRubyCount: auditReport.unmarkedRubyCount || 0,
           };
         } catch {
           auditSummary = null;
@@ -263,7 +322,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const page = Math.max(1, Math.floor(Number(url.searchParams.get('page') || 1)) || 1);
         const pageSize = Math.min(200, Math.max(10, Math.floor(Number(url.searchParams.get('pageSize') || 50)) || 50));
 
-        const { whereSql, params } = buildWordFilter(url, baseDir, { defaultActive: '1' });
+        const { whereSql, params } = buildWordFilter(url, baseDir, db, { defaultActive: '1' });
 
         const orderMap = {
           id: `w.master_id ${sqlDir}`,
@@ -382,8 +441,8 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             return sendError(res, 400, '복원할 이전 값 목록(previous)이 비어 있습니다.');
           }
           const validPosCodes = new Set(db.prepare('SELECT code FROM pos_codes').all().map(r => r.code));
-          const existsStmt = db.prepare('SELECT master_id, jlpt_level, pos_codes FROM words WHERE master_id = ?');
-          const updStmt = db.prepare('UPDATE words SET jlpt_level = ?, pos_codes = ?, updated_at = ? WHERE master_id = ?');
+          const existsStmt = db.prepare('SELECT master_id, jlpt_level, pos_codes, is_active FROM words WHERE master_id = ?');
+          const updStmt = db.prepare('UPDATE words SET jlpt_level = ?, pos_codes = ?, is_active = ?, updated_at = ? WHERE master_id = ?');
           db.exec('BEGIN TRANSACTION');
           try {
             for (const item of previousList) {
@@ -413,7 +472,11 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
                 }
                 nextPos = Array.from(new Set(reqPos)).join(',');
               }
-              updStmt.run(nextJlpt, nextPos, now, id);
+              let nextActive = existing.is_active;
+              if (item.is_active !== undefined) {
+                nextActive = Number(item.is_active) === 0 || item.is_active === false ? 0 : 1;
+              }
+              updStmt.run(nextJlpt, nextPos, nextActive, now, id);
               updated++;
             }
             if (updated > 0) touchLastModified(db, now);
@@ -463,15 +526,18 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
 
         if (action === 'activate' || action === 'deactivate') {
           const nextActive = action === 'activate' ? 1 : 0;
-          const existsStmt = db.prepare('SELECT master_id FROM words WHERE master_id = ?');
+          const existsStmt = db.prepare('SELECT master_id, is_active FROM words WHERE master_id = ?');
           const updStmt = db.prepare('UPDATE words SET is_active = ?, updated_at = ? WHERE master_id = ?');
+          const previous = [];
           db.exec('BEGIN TRANSACTION');
           try {
             for (const id of masterIds) {
-              if (!existsStmt.get(id)) {
+              const row = existsStmt.get(id);
+              if (!row) {
                 failed.push({ masterId: id, reason: '단어를 찾을 수 없음' });
                 continue;
               }
+              previous.push({ masterId: id, is_active: Number(row.is_active) });
               updStmt.run(nextActive, now, id);
               updated++;
             }
@@ -481,7 +547,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             db.exec('ROLLBACK');
             throw err;
           }
-          return sendJson(res, 200, { ok: true, action, updated, failed });
+          return sendJson(res, 200, { ok: true, action, updated, failed, previous });
         }
 
         if (action === 'set_pos') {
@@ -795,9 +861,9 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
       }
 
       if (pathname === '/api/export/json' && method === 'GET') {
-        const hasFilter = ['q', 'jlpt', 'pos', 'active', 'noExample', 'changedSinceBuild', 'ids'].some(k => url.searchParams.has(k));
+        const hasFilter = ['q', 'jlpt', 'pos', 'active', 'noExample', 'unmarkedRuby', 'changedSinceBuild', 'ids'].some(k => url.searchParams.has(k));
         const { whereSql, params } = hasFilter
-          ? buildWordFilter(url, baseDir, { defaultActive: 'all' })
+          ? buildWordFilter(url, baseDir, db, { defaultActive: 'all' })
           : { whereSql: '', params: [] };
         const words = db.prepare(`SELECT * FROM words w ${whereSql} ORDER BY w.master_id`).all(...params);
         const examples = db.prepare('SELECT * FROM word_examples ORDER BY master_id, sort_order').all();
@@ -817,9 +883,9 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
       }
 
       if (pathname === '/api/export/csv' && method === 'GET') {
-        const hasFilter = ['q', 'jlpt', 'pos', 'active', 'noExample', 'changedSinceBuild', 'ids'].some(k => url.searchParams.has(k));
+        const hasFilter = ['q', 'jlpt', 'pos', 'active', 'noExample', 'unmarkedRuby', 'changedSinceBuild', 'ids'].some(k => url.searchParams.has(k));
         const { whereSql, params } = hasFilter
-          ? buildWordFilter(url, baseDir, { defaultActive: 'all' })
+          ? buildWordFilter(url, baseDir, db, { defaultActive: 'all' })
           : { whereSql: '', params: [] };
         const words = db.prepare(`
           SELECT w.*,
@@ -1058,6 +1124,11 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           });
         }
 
+        let backupFile = null;
+        if (plan.length > 0) {
+          backupFile = createDbBackup('import');
+        }
+
         db.exec('BEGIN TRANSACTION');
         try {
           const insWord = db.prepare(`
@@ -1103,7 +1174,38 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           skippedWords,
           skippedExamples,
           warnings,
+          backupFile,
         });
+      }
+
+      if (pathname === '/api/backups' && method === 'GET') {
+        return sendJson(res, 200, { items: listDbBackups() });
+      }
+
+      if (pathname === '/api/backups/restore' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const filename = String(body.filename || '').trim();
+        if (!/^master_source_[\w-]+\.db$/.test(filename)) {
+          return sendError(res, 400, '유효하지 않은 백업 파일명입니다.');
+        }
+        const sourcePath = path.resolve(backupDir, filename);
+        if (!sourcePath.startsWith(path.resolve(backupDir)) || !fs.existsSync(sourcePath)) {
+          return sendError(res, 404, '백업 파일을 찾을 수 없습니다.');
+        }
+        try {
+          const safetyBackup = createDbBackup('before_restore');
+          try { db.close(); } catch {}
+          fs.copyFileSync(sourcePath, resolvedDbPath);
+          db = new DatabaseSync(resolvedDbPath);
+          db.exec('PRAGMA foreign_keys = ON');
+          return sendJson(res, 200, { ok: true, restoredFrom: filename, safetyBackup });
+        } catch (err) {
+          try {
+            db = new DatabaseSync(resolvedDbPath);
+            db.exec('PRAGMA foreign_keys = ON');
+          } catch {}
+          throw err;
+        }
       }
 
       if (pathname === '/api/build-android-assets' && method === 'POST') {

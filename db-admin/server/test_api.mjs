@@ -443,7 +443,108 @@ try {
   assert.equal(diffImport.json.changedItems[0].examplesReplaced, true);
   assert.ok(diffImport.json.changedItems[0].changes.some(c => c.field === '뜻'));
 
-  console.log('ALL 28 db-admin API tests passed!');
+  // 29. Audit summary includes unmarkedRubyCount & hanjaStats, words filter supports unmarkedRuby=1
+  assert.equal(typeof audit.json.unmarkedRubyCount, 'number');
+  assert.ok(audit.json.unmarkedRubyCount > 0);
+  assert.ok(audit.json.hanjaStats && typeof audit.json.hanjaStats.noOn === 'number');
+  assert.ok(audit.json.hanjaStats.noStroke > 0);
+
+  const unmarkedList = await req('/api/words?unmarkedRuby=1&active=1');
+  assert.equal(unmarkedList.status, 200);
+  assert.equal(unmarkedList.json.total, audit.json.unmarkedRubyCount);
+
+  // 30. Bulk activate/deactivate return previous & restore_fields restores mixed is_active states accurately
+  const mixedActiveRes = await req('/api/words', {
+    method: 'POST',
+    body: JSON.stringify({
+      expression: '混合活性',
+      reading: 'こんごうかっせい',
+      meaning: '혼합 활성',
+      jlpt_level: 'N3',
+      pos_codes: 'NOUN',
+      is_active: 1,
+    }),
+  });
+  const mixedInactiveRes = await req('/api/words', {
+    method: 'POST',
+    body: JSON.stringify({
+      expression: '混合非活性',
+      reading: 'こんごうひかっせい',
+      meaning: '혼합 비활성',
+      jlpt_level: 'N3',
+      pos_codes: 'NOUN',
+      is_active: 0,
+    }),
+  });
+  const activeId = mixedActiveRes.json.master_id;
+  const inactiveId = mixedInactiveRes.json.master_id;
+
+  const mixedDeact = await req('/api/words/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ masterIds: [activeId, inactiveId], action: 'deactivate' }),
+  });
+  assert.equal(mixedDeact.status, 200);
+  assert.ok(Array.isArray(mixedDeact.json.previous) && mixedDeact.json.previous.length === 2);
+
+  const restoreActive = await req('/api/words/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'restore_fields', previous: mixedDeact.json.previous }),
+  });
+  assert.equal(restoreActive.status, 200);
+  assert.equal(restoreActive.json.updated, 2);
+
+  const checkActive = await req(`/api/words/${activeId}`);
+  const checkInactive = await req(`/api/words/${inactiveId}`);
+  assert.equal(checkActive.json.is_active, 1);
+  assert.equal(checkInactive.json.is_active, 0);
+
+  await req(`/api/words/${activeId}?hard=1`, { method: 'DELETE' });
+  await req(`/api/words/${inactiveId}?hard=1`, { method: 'DELETE' });
+
+  // 31. Import JSON auto-backup & GET /api/backups + POST /api/backups/restore
+  const backupImport = await req('/api/import/json', {
+    method: 'POST',
+    body: JSON.stringify({
+      dryRun: false,
+      items: [
+        {
+          master_id: 'BACKUP_TEST_0001',
+          expression: '復旧語',
+          reading: 'ふっきゅうご',
+          meaning: '복구 테스트',
+          jlpt_level: 'N3',
+          pos_codes: 'NOUN',
+        },
+      ],
+    }),
+  });
+  assert.equal(backupImport.status, 200);
+  assert.ok(backupImport.json.backupFile);
+
+  const createdForBackup = await req('/api/words/BACKUP_TEST_0001');
+  assert.equal(createdForBackup.status, 200);
+
+  const backupsList = await req('/api/backups');
+  assert.equal(backupsList.status, 200);
+  assert.ok(backupsList.json.items.some(b => b.filename === backupImport.json.backupFile));
+
+  const badRestore = await req('/api/backups/restore', {
+    method: 'POST',
+    body: JSON.stringify({ filename: '../master_source.db' }),
+  });
+  assert.equal(badRestore.status, 400);
+
+  const restoreRes = await req('/api/backups/restore', {
+    method: 'POST',
+    body: JSON.stringify({ filename: backupImport.json.backupFile }),
+  });
+  assert.equal(restoreRes.status, 200);
+  assert.equal(restoreRes.json.restoredFrom, backupImport.json.backupFile);
+
+  const afterRestoreWord = await req('/api/words/BACKUP_TEST_0001');
+  assert.equal(afterRestoreWord.status, 404);
+
+  console.log('ALL 31 db-admin API tests passed!');
 } finally {
   await close();
   fs.rmSync(tmpDir, { recursive: true, force: true });

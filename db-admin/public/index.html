@@ -99,6 +99,10 @@
             <input type="checkbox" id="wordNoExampleCheck" />
             예문 누락만
           </label>
+          <label class="checkbox-inline" title="예문 안에 후리가나가 빠진 한자가 있는 단어만 표시">
+            <input type="checkbox" id="wordUnmarkedRubyCheck" />
+            후리가나 누락만
+          </label>
           <label class="checkbox-inline" title="마지막 Android DB 빌드 이후 수정된 단어만 표시">
             <input type="checkbox" id="wordChangedOnlyCheck" />
             미빌드 변경분만
@@ -278,7 +282,7 @@
             <label class="field-label">JSON 파일 일괄 가져오기 (Upsert · 사전 검증 후 적용)</label>
             <input type="file" id="importJsonFile" accept=".json,application/json" />
             <div class="button-row" style="margin-top:10px">
-              <button type="button" class="btn btn-secondary" id="btnPreviewImportJson">사전 미리보기</button>
+              <button type="button" class="btn btn-secondary" id="btnPreviewImportJson">다시 미리보기</button>
               <button type="button" class="btn btn-primary hidden" id="btnConfirmImportJson">가져오기 실행</button>
             </div>
             <div id="importPreviewBox" class="import-report hidden"></div>
@@ -300,6 +304,15 @@
   }
 ]</pre>
             </details>
+            <hr class="divider" />
+            <div class="backup-section" id="backupSection">
+              <div class="backup-section-head">
+                <label class="field-label" style="margin:0">자동 백업 스냅샷 (최근 10개)</label>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshBackups">새로고침</button>
+              </div>
+              <p class="hint" style="margin:4px 0 8px">JSON 대량 가져오기 또는 복원 실행 직전에 <code>data/.backups/</code>에 자동 저장됩니다.</p>
+              <div id="backupListBox" class="backup-list"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -417,6 +430,7 @@
 
         <div class="drawer-actions">
           <button type="submit" class="btn btn-primary" id="btnSaveWord">단어 저장 (Ctrl+S)</button>
+          <button type="button" class="btn btn-secondary hidden" id="btnSaveAndNextWord" title="저장 후 닫지 않고 다음 단어로 이동">저장 후 다음 →</button>
           <button type="button" class="btn btn-secondary hidden" id="btnSaveAndNewWord" title="저장 후 닫지 않고 빈 폼으로 계속 등록">저장 후 새 단어 계속</button>
           <button type="button" class="btn btn-secondary hidden" id="btnNewWordInDrawer" title="닫지 않고 새 단어 등록">+ 새 단어</button>
           <button type="button" class="btn btn-danger hidden" id="btnDeleteWord">비활성화</button>

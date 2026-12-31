@@ -23,7 +23,8 @@ db-admin/**/node_modules/
 db-admin/web/dist/
 db-admin/.env
 
-# SQLite runtime journals
+# SQLite runtime journals & local DB backups
 *.db-wal
 *.db-shm
 *.db-journal
+data/.backups/

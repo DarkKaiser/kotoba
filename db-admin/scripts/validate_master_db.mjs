@@ -38,6 +38,19 @@ export function validateRubySyntax(text) {
   return null;
 }
 
+export function extractUnmarkedKanji(text) {
+  const stripped = String(text || '').replace(/\{[^{}]*\}/g, '');
+  const seen = new Set();
+  const list = [];
+  for (const ch of stripped) {
+    if (/[\u4e00-\u9faf\u3400-\u4dbf]/.test(ch) && !seen.has(ch)) {
+      seen.add(ch);
+      list.push(ch);
+    }
+  }
+  return list;
+}
+
 export function validateMasterDb(dbPath) {
   if (!fs.existsSync(dbPath)) {
     throw new Error(`DB file not found: ${dbPath}`);
@@ -90,10 +103,19 @@ export function validateMasterDb(dbPath) {
   `).all();
 
   const wordsWithExample = new Set();
+  const unmarkedRubyWordIds = new Set();
   for (const ex of examples) {
     wordsWithExample.add(ex.master_id);
     const rubyErr = validateRubySyntax(ex.sentence_ruby);
-    if (rubyErr) errors.push(`${ex.example_id} (${ex.master_id}): ruby error - ${rubyErr} | ${ex.sentence_ruby}`);
+    if (rubyErr) {
+      errors.push(`${ex.example_id} (${ex.master_id}): ruby error - ${rubyErr} | ${ex.sentence_ruby}`);
+    } else {
+      const unmarked = extractUnmarkedKanji(ex.sentence_ruby);
+      if (unmarked.length > 0) {
+        unmarkedRubyWordIds.add(ex.master_id);
+        warnings.push(`Unmarked kanji in example (${ex.master_id}): ${unmarked.join(', ')}`);
+      }
+    }
     if (!ex.translation?.trim()) errors.push(`${ex.example_id}: blank translation`);
   }
 
@@ -101,6 +123,15 @@ export function validateMasterDb(dbPath) {
   if (noExampleWords.length > 0) {
     warnings.push(`Active words without examples: ${noExampleWords.length}`);
   }
+
+  const hanjaStats = {
+    total: hanjaSet.size,
+    noOn: db.prepare("SELECT COUNT(*) as c FROM hanja WHERE TRIM(COALESCE(on_reading, '')) = ''").get().c,
+    noKun: db.prepare("SELECT COUNT(*) as c FROM hanja WHERE TRIM(COALESCE(kun_reading, '')) = ''").get().c,
+    noMeaning: db.prepare("SELECT COUNT(*) as c FROM hanja WHERE TRIM(COALESCE(korean_meaning, '')) = ''").get().c,
+    noStroke: db.prepare('SELECT COUNT(*) as c FROM hanja WHERE COALESCE(stroke_count, 0) <= 0').get().c,
+    unused: db.prepare('SELECT COUNT(*) as c FROM hanja WHERE NOT EXISTS (SELECT 1 FROM words w WHERE w.is_active = 1 AND instr(w.expression, hanja.character) > 0)').get().c,
+  };
 
   const jlptCounts = db.prepare(`
     SELECT jlpt_level, COUNT(*) as cnt FROM words WHERE is_active = 1 GROUP BY jlpt_level ORDER BY jlpt_level
@@ -115,7 +146,9 @@ export function validateMasterDb(dbPath) {
     activeWords: words.length,
     examples: examples.length,
     hanja: hanjaSet.size,
+    hanjaStats,
     jlptCounts,
+    unmarkedRubyCount: unmarkedRubyWordIds.size,
     missingKanjiCount: missingKanjiSet.size,
     missingKanjiSample: Array.from(missingKanjiSet).slice(0, 30),
     missingKanjiList: Array.from(missingKanjiSet),
