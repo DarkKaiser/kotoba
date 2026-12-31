@@ -371,32 +371,84 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
 
       if (pathname === '/api/words/bulk' && method === 'POST') {
         const body = await readJsonBody(req);
-        const masterIds = Array.isArray(body.masterIds)
-          ? Array.from(new Set(body.masterIds.map(id => String(id || '').trim()).filter(Boolean)))
-          : [];
         const action = String(body.action || '').trim();
-        if (masterIds.length === 0) {
-          return sendError(res, 400, '일괄 처리할 단어를 1개 이상 선택하세요.');
-        }
-
         const now = Date.now();
         const failed = [];
         let updated = 0;
+
+        if (action === 'restore_fields') {
+          const previousList = Array.isArray(body.previous) ? body.previous : [];
+          if (previousList.length === 0) {
+            return sendError(res, 400, '복원할 이전 값 목록(previous)이 비어 있습니다.');
+          }
+          const validPosCodes = new Set(db.prepare('SELECT code FROM pos_codes').all().map(r => r.code));
+          const existsStmt = db.prepare('SELECT master_id, jlpt_level, pos_codes FROM words WHERE master_id = ?');
+          const updStmt = db.prepare('UPDATE words SET jlpt_level = ?, pos_codes = ?, updated_at = ? WHERE master_id = ?');
+          db.exec('BEGIN TRANSACTION');
+          try {
+            for (const item of previousList) {
+              const id = String(item?.masterId || '').trim();
+              if (!id) continue;
+              const existing = existsStmt.get(id);
+              if (!existing) {
+                failed.push({ masterId: id, reason: '단어를 찾을 수 없음' });
+                continue;
+              }
+              let nextJlpt = existing.jlpt_level;
+              if (item.jlpt_level !== undefined) {
+                const candidate = String(item.jlpt_level).trim().toUpperCase();
+                if (!VALID_JLPT.has(candidate)) {
+                  failed.push({ masterId: id, reason: `유효하지 않은 JLPT 급수: ${candidate}` });
+                  continue;
+                }
+                nextJlpt = candidate;
+              }
+              let nextPos = existing.pos_codes;
+              if (item.pos_codes !== undefined) {
+                const reqPos = String(item.pos_codes).split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+                const invalidPos = reqPos.filter(c => !validPosCodes.has(c));
+                if (reqPos.length === 0 || invalidPos.length > 0) {
+                  failed.push({ masterId: id, reason: `유효하지 않은 품사 코드: ${invalidPos.join(', ')}` });
+                  continue;
+                }
+                nextPos = Array.from(new Set(reqPos)).join(',');
+              }
+              updStmt.run(nextJlpt, nextPos, now, id);
+              updated++;
+            }
+            if (updated > 0) touchLastModified(db, now);
+            db.exec('COMMIT');
+          } catch (err) {
+            db.exec('ROLLBACK');
+            throw err;
+          }
+          return sendJson(res, 200, { ok: true, action, updated, failed });
+        }
+
+        const masterIds = Array.isArray(body.masterIds)
+          ? Array.from(new Set(body.masterIds.map(id => String(id || '').trim()).filter(Boolean)))
+          : [];
+        if (masterIds.length === 0) {
+          return sendError(res, 400, '일괄 처리할 단어를 1개 이상 선택하세요.');
+        }
 
         if (action === 'set_jlpt') {
           const jlptLevel = String(body.jlptLevel || '').trim().toUpperCase();
           if (!VALID_JLPT.has(jlptLevel)) {
             return sendError(res, 400, `유효하지 않은 JLPT 급수입니다: ${jlptLevel}`);
           }
-          const existsStmt = db.prepare('SELECT master_id FROM words WHERE master_id = ?');
+          const existsStmt = db.prepare('SELECT master_id, jlpt_level FROM words WHERE master_id = ?');
           const updStmt = db.prepare('UPDATE words SET jlpt_level = ?, updated_at = ? WHERE master_id = ?');
+          const previous = [];
           db.exec('BEGIN TRANSACTION');
           try {
             for (const id of masterIds) {
-              if (!existsStmt.get(id)) {
+              const row = existsStmt.get(id);
+              if (!row) {
                 failed.push({ masterId: id, reason: '단어를 찾을 수 없음' });
                 continue;
               }
+              previous.push({ masterId: id, jlpt_level: row.jlpt_level });
               updStmt.run(jlptLevel, now, id);
               updated++;
             }
@@ -406,7 +458,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             db.exec('ROLLBACK');
             throw err;
           }
-          return sendJson(res, 200, { ok: true, action, jlptLevel, updated, failed });
+          return sendJson(res, 200, { ok: true, action, jlptLevel, updated, failed, previous });
         }
 
         if (action === 'activate' || action === 'deactivate') {
@@ -443,15 +495,18 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             return sendError(res, 400, `유효하지 않은 품사 코드입니다: ${invalidPos.join(', ')}`);
           }
           const normalizedPos = Array.from(new Set(requestedPos)).join(',');
-          const existsStmt = db.prepare('SELECT master_id FROM words WHERE master_id = ?');
+          const existsStmt = db.prepare('SELECT master_id, pos_codes FROM words WHERE master_id = ?');
           const updStmt = db.prepare('UPDATE words SET pos_codes = ?, updated_at = ? WHERE master_id = ?');
+          const previous = [];
           db.exec('BEGIN TRANSACTION');
           try {
             for (const id of masterIds) {
-              if (!existsStmt.get(id)) {
+              const row = existsStmt.get(id);
+              if (!row) {
                 failed.push({ masterId: id, reason: '단어를 찾을 수 없음' });
                 continue;
               }
+              previous.push({ masterId: id, pos_codes: row.pos_codes });
               updStmt.run(normalizedPos, now, id);
               updated++;
             }
@@ -461,7 +516,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             db.exec('ROLLBACK');
             throw err;
           }
-          return sendJson(res, 200, { ok: true, action, posCodes: normalizedPos, updated, failed });
+          return sendJson(res, 200, { ok: true, action, posCodes: normalizedPos, updated, failed, previous });
         }
 
         return sendError(res, 400, `지원하지 않는 일괄 작업입니다: ${action}`);
@@ -802,6 +857,8 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const skippedWords = [];
         const skippedExamples = [];
         const warnings = [];
+        const changedItems = [];
+        let changedItemsTotal = 0;
         const findStmt = db.prepare('SELECT * FROM words WHERE master_id = ?');
         const findExStmt = db.prepare('SELECT example_id, sentence_ruby, translation, sort_order FROM word_examples WHERE master_id = ? ORDER BY sort_order, example_id');
         const findPairStmt = db.prepare('SELECT master_id, is_active FROM words WHERE expression = ? AND reading = ?');
@@ -892,13 +949,15 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           }
 
           if (exists && existingRow) {
-            const wordChanged = existingRow.expression !== expr
-              || existingRow.reading !== read
-              || existingRow.meaning !== mean
-              || existingRow.jlpt_level !== jlpt
-              || String(existingRow.pos_codes || '') !== pos
-              || String(existingRow.pitch_hint || '') !== pitch
-              || Number(existingRow.is_active) !== active;
+            const fieldChanges = [];
+            if (existingRow.expression !== expr) fieldChanges.push({ field: '표기', before: existingRow.expression, after: expr });
+            if (existingRow.reading !== read) fieldChanges.push({ field: '읽기', before: existingRow.reading, after: read });
+            if (existingRow.meaning !== mean) fieldChanges.push({ field: '뜻', before: existingRow.meaning, after: mean });
+            if (existingRow.jlpt_level !== jlpt) fieldChanges.push({ field: '급수', before: existingRow.jlpt_level, after: jlpt });
+            if (String(existingRow.pos_codes || '') !== pos) fieldChanges.push({ field: '품사', before: String(existingRow.pos_codes || ''), after: pos });
+            if (String(existingRow.pitch_hint || '') !== pitch) fieldChanges.push({ field: '힌트', before: String(existingRow.pitch_hint || ''), after: pitch });
+            if (Number(existingRow.is_active) !== active) fieldChanges.push({ field: '상태', before: Number(existingRow.is_active) ? '활성' : '비활성', after: active ? '활성' : '비활성' });
+            const wordChanged = fieldChanges.length > 0;
 
             let examplesChanged = false;
             if (validExamples !== null) {
@@ -923,7 +982,17 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
               continue;
             }
             updated++;
+            changedItemsTotal++;
             if (examplesChanged) replacedExampleWordCount++;
+            if (changedItems.length < 50) {
+              changedItems.push({
+                master_id: rawId,
+                expression: existingRow.expression,
+                reading: existingRow.reading,
+                changes: fieldChanges,
+                examplesReplaced: examplesChanged,
+              });
+            }
             plan.push({
               masterId,
               rawId,
@@ -981,6 +1050,8 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             updated,
             unchanged,
             replacedExampleWordCount,
+            changedItems,
+            changedItemsTotal,
             skippedWords,
             skippedExamples,
             warnings,

@@ -24,7 +24,10 @@
       <nav class="nav">
         <button class="nav-item active" data-tab="words" data-short="단어" title="단어 관리">단어 관리</button>
         <button class="nav-item" data-tab="hanja" data-short="한자" title="한자 사전">한자 사전</button>
-        <button class="nav-item" data-tab="audit" data-short="검수" title="품질 검수 · 통계">품질 검수 · 통계</button>
+        <button class="nav-item" data-tab="audit" data-short="검수" title="품질 검수 · 통계">
+          <span>품질 검수 · 통계</span>
+          <span class="nav-badge hidden" id="navAuditBadge"></span>
+        </button>
         <button class="nav-item" data-tab="deploy" data-short="빌드" title="Android DB 빌드 · 입출력">
           <span>Android DB 빌드 · 입출력</span>
           <span class="nav-badge hidden" id="navDeployBadge">미빌드</span>
@@ -313,6 +316,7 @@
       </div>
       <div class="drawer-header-controls">
         <div class="drawer-nav hidden" id="drawerNavGroup">
+          <span class="badge badge-off hidden" id="drawerNavExcluded" title="현재 필터 조건에서 제외되었지만 이전 위치 기준으로 계속 이동할 수 있습니다">목록 제외됨</span>
           <button type="button" class="btn btn-secondary btn-sm" id="btnPrevWord" title="이전 단어 (Alt+←)">← 이전</button>
           <span id="drawerNavPos" class="drawer-nav-pos"></span>
           <button type="button" class="btn btn-secondary btn-sm" id="btnNextWord" title="다음 단어 (Alt+→)">다음 →</button>
@@ -510,7 +514,8 @@
         </div>
         <div id="hanjaUsageBox" class="hanja-usage-box hidden"></div>
         <div class="drawer-actions">
-          <button type="submit" class="btn btn-primary">저장 (Ctrl+S)</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveHanja">저장 (Ctrl+S)</button>
+          <button type="button" class="btn btn-secondary hidden" id="btnSaveAndNextHanja" title="저장 후 닫지 않고 다음 한자로 이동">저장 후 다음 →</button>
           <button type="button" class="btn btn-danger hidden" id="btnDeleteHanja">삭제</button>
         </div>
       </form>

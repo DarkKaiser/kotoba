@@ -376,7 +376,74 @@ try {
   const afterSampleDetail = await req(`/api/words/${sampleId}`);
   assert.equal(afterSampleDetail.json.updated_at, origUpdatedAt);
 
-  console.log('ALL 26 db-admin API tests passed!');
+  // 27. Bulk set_jlpt / set_pos return previous & restore_fields reverts them
+  const origJlpt = sampleDetail.json.jlpt_level;
+  const origPos = sampleDetail.json.pos_codes;
+  const bulkJlptUpd = await req('/api/words/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ masterIds: [sampleId], action: 'set_jlpt', jlptLevel: 'N1' }),
+  });
+  assert.equal(bulkJlptUpd.status, 200);
+  assert.ok(Array.isArray(bulkJlptUpd.json.previous) && bulkJlptUpd.json.previous.length === 1);
+  assert.equal(bulkJlptUpd.json.previous[0].jlpt_level, origJlpt);
+
+  const restoreJlpt = await req('/api/words/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'restore_fields', previous: bulkJlptUpd.json.previous }),
+  });
+  assert.equal(restoreJlpt.status, 200);
+  assert.equal(restoreJlpt.json.updated, 1);
+
+  const restoredJlptWord = await req(`/api/words/${sampleId}`);
+  assert.equal(restoredJlptWord.json.jlpt_level, origJlpt);
+
+  const bulkPosUpd = await req('/api/words/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ masterIds: [sampleId], action: 'set_pos', posCodes: 'ADV' }),
+  });
+  assert.equal(bulkPosUpd.status, 200);
+  assert.ok(Array.isArray(bulkPosUpd.json.previous) && bulkPosUpd.json.previous.length === 1);
+  assert.equal(bulkPosUpd.json.previous[0].pos_codes, origPos);
+
+  const restorePos = await req('/api/words/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'restore_fields', previous: bulkPosUpd.json.previous }),
+  });
+  assert.equal(restorePos.status, 200);
+  assert.equal(restorePos.json.updated, 1);
+
+  const restoredPosWord = await req(`/api/words/${sampleId}`);
+  assert.equal(restoredPosWord.json.pos_codes, origPos);
+
+  // 28. Import JSON dryRun returns changedItems field diff
+  const diffImport = await req('/api/import/json', {
+    method: 'POST',
+    body: JSON.stringify({
+      dryRun: true,
+      items: [
+        {
+          master_id: sampleDetail.json.master_id,
+          expression: sampleDetail.json.expression,
+          reading: sampleDetail.json.reading,
+          meaning: `${sampleDetail.json.meaning} (수정 테스트)`,
+          jlpt_level: sampleDetail.json.jlpt_level,
+          pos_codes: sampleDetail.json.pos_codes,
+          pitch_hint: sampleDetail.json.pitch_hint || '',
+          is_active: sampleDetail.json.is_active,
+          examples: [{ sentence_ruby: '{テスト|てすと}です。', translation: '테스트입니다.' }],
+        },
+      ],
+    }),
+  });
+  assert.equal(diffImport.status, 200);
+  assert.equal(diffImport.json.updated, 1);
+  assert.equal(diffImport.json.changedItemsTotal, 1);
+  assert.equal(diffImport.json.changedItems.length, 1);
+  assert.equal(diffImport.json.changedItems[0].master_id, sampleDetail.json.master_id);
+  assert.equal(diffImport.json.changedItems[0].examplesReplaced, true);
+  assert.ok(diffImport.json.changedItems[0].changes.some(c => c.field === '뜻'));
+
+  console.log('ALL 28 db-admin API tests passed!');
 } finally {
   await close();
   fs.rmSync(tmpDir, { recursive: true, force: true });
