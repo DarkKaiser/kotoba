@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Japanese Vocabulary - Kotoba</string>
+    <string name="app_name">Kotoba</string>
     <string name="app_short_name">Kotoba</string>
     <string name="tab_study">Study</string>
     <string name="tab_vocabulary">Words</string>
