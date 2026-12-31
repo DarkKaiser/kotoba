@@ -1,0 +1,265 @@
+package com.darkkaiser.kotoba.feature.vocabulary
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.darkkaiser.kotoba.core.model.JlptLevel
+import com.darkkaiser.kotoba.core.model.PartOfSpeech
+import com.darkkaiser.kotoba.core.model.WordSort
+import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
+import com.darkkaiser.kotoba.data.local.dao.WordWithState
+import com.darkkaiser.kotoba.data.local.dao.WordbookSummary
+import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
+import com.darkkaiser.kotoba.data.repository.KotobaRepository
+import com.darkkaiser.kotoba.feature.detail.DetailNavigationHolder
+import com.darkkaiser.kotoba.ui.components.WordEditorPayload
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+enum class TargetFilter(val label: String) { ALL("전체"), TARGET_ONLY("암기대상"), NON_TARGET_ONLY("비대상") }
+enum class MemorizedFilter(val label: String) { ALL("전체"), MEMORIZED_ONLY("암기완료"), UNMEMORIZED_ONLY("미암기") }
+enum class SourceFilter(val label: String) { ALL("전체"), MASTER_ONLY("기본 단어"), USER_ONLY("내 단어") }
+
+data class VocabularyFilter(
+    val query: String = "",
+    val selectedJlpt: Set<JlptLevel> = JlptLevel.entries.toSet(),
+    val selectedPos: PartOfSpeech? = null,
+    val targetFilter: TargetFilter = TargetFilter.ALL,
+    val memorizedFilter: MemorizedFilter = MemorizedFilter.ALL,
+    val sourceFilter: SourceFilter = SourceFilter.ALL,
+    val sort: WordSort = WordSort.EXPRESSION,
+    val activeWordbookId: Long? = null
+)
+
+data class VocabularyUiState(
+    val filter: VocabularyFilter = VocabularyFilter(),
+    val words: List<WordWithState> = emptyList(),
+    val totalAllWords: Int = 0,
+    val totalTargets: Int = 0,
+    val totalMemorized: Int = 0,
+    val wordbooks: List<WordbookSummary> = emptyList(),
+    val activeWordbookName: String? = null,
+    val snackbarMessage: String? = null
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class VocabularyViewModel @Inject constructor(
+    private val repository: KotobaRepository,
+    private val prefsRepo: UserPreferencesRepository,
+    private val ttsManager: JapaneseTtsManager,
+    private val detailNavHolder: DetailNavigationHolder
+) : ViewModel() {
+
+    private val filterState = MutableStateFlow(VocabularyFilter())
+    private val snackbarMessage = MutableStateFlow<String?>(null)
+
+    private val activeWordbookIds = filterState.flatMapLatest { f ->
+        if (f.activeWordbookId != null) repository.observeWordIdsInWordbook(f.activeWordbookId)
+        else flowOf(null)
+    }
+
+    val uiState: StateFlow<VocabularyUiState> = combine(
+        repository.observeAllVisibleWords(),
+        repository.observeWordbookSummaries(),
+        filterState,
+        activeWordbookIds,
+        snackbarMessage
+    ) { allWords, wordbooks, filter, wbIds, snack ->
+        val wbSet = wbIds?.toSet()
+        val q = filter.query.trim().lowercase()
+        val selectedJlptCodes = filter.selectedJlpt.map { it.code }.toSet()
+
+        val filtered = allWords.asSequence()
+            .filter { w -> wbSet == null || w.id in wbSet }
+            .filter { w -> w.jlptLevel in selectedJlptCodes }
+            .filter { w ->
+                filter.selectedPos == null ||
+                    PartOfSpeech.parseList(w.posCodes).any { it == filter.selectedPos }
+            }
+            .filter { w ->
+                when (filter.targetFilter) {
+                    TargetFilter.ALL -> true
+                    TargetFilter.TARGET_ONLY -> w.isTarget
+                    TargetFilter.NON_TARGET_ONLY -> !w.isTarget
+                }
+            }
+            .filter { w ->
+                when (filter.memorizedFilter) {
+                    MemorizedFilter.ALL -> true
+                    MemorizedFilter.MEMORIZED_ONLY -> w.isMemorized
+                    MemorizedFilter.UNMEMORIZED_ONLY -> !w.isMemorized
+                }
+            }
+            .filter { w ->
+                when (filter.sourceFilter) {
+                    SourceFilter.ALL -> true
+                    SourceFilter.MASTER_ONLY -> w.source == "MASTER"
+                    SourceFilter.USER_ONLY -> w.source == "USER"
+                }
+            }
+            .filter { w ->
+                if (q.isEmpty()) true
+                else w.expression.lowercase().contains(q) ||
+                    w.reading.lowercase().contains(q) ||
+                    w.meaning.lowercase().contains(q) ||
+                    w.personalMemo.lowercase().contains(q)
+            }
+            .toList()
+
+        val sorted = when (filter.sort) {
+            WordSort.EXPRESSION -> filtered.sortedBy { it.expression }
+            WordSort.READING -> filtered.sortedBy { it.reading }
+            WordSort.MEANING -> filtered.sortedBy { it.meaning }
+            WordSort.RECENT -> filtered.sortedByDescending { it.updatedAt }
+        }
+
+        val activeWbName = filter.activeWordbookId?.let { id ->
+            wordbooks.firstOrNull { it.id == id }?.name
+        }
+
+        VocabularyUiState(
+            filter = filter,
+            words = sorted,
+            totalAllWords = allWords.size,
+            totalTargets = allWords.count { it.isTarget },
+            totalMemorized = allWords.count { it.isMemorized },
+            wordbooks = wordbooks,
+            activeWordbookName = activeWbName,
+            snackbarMessage = snack
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), VocabularyUiState())
+
+    fun updateQuery(query: String) {
+        filterState.update { it.copy(query = query) }
+    }
+
+    fun updateFilter(transform: (VocabularyFilter) -> VocabularyFilter) {
+        filterState.update(transform)
+    }
+
+    fun selectWordbookFilter(wordbookId: Long?) {
+        filterState.update { it.copy(activeWordbookId = wordbookId) }
+    }
+
+    fun resetFilters() {
+        filterState.value = VocabularyFilter()
+    }
+
+    fun toggleTarget(word: WordWithState) {
+        viewModelScope.launch { repository.setMemorizeTarget(word.id, !word.isTarget) }
+    }
+
+    fun toggleMemorized(word: WordWithState) {
+        viewModelScope.launch { repository.setMemorized(word.id, !word.isMemorized) }
+    }
+
+    fun speak(word: WordWithState) {
+        viewModelScope.launch {
+            val speed = prefsRepo.getSnapshot().ttsSpeed
+            ttsManager.speak(word.reading.ifBlank { word.expression }, speed)
+        }
+    }
+
+    fun addUserWord(payload: WordEditorPayload) {
+        viewModelScope.launch {
+            repository.addUserWord(
+                expression = payload.expression,
+                reading = payload.reading,
+                meaning = payload.meaning,
+                jlptLevel = payload.jlptLevel,
+                posCodes = payload.posCodes,
+                memo = payload.memo,
+                exampleSentenceRuby = payload.exampleSentenceRuby,
+                exampleTranslation = payload.exampleTranslation,
+                wordbookId = payload.wordbookId
+            )
+            snackbarMessage.value = "'${payload.expression}' 단어를 등록했습니다."
+        }
+    }
+
+    fun bulkRememorizeFiltered() {
+        val ids = uiState.value.words.map { it.id }
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            repository.bulkRememorize(ids)
+            snackbarMessage.value = "${ids.size}개 단어를 재암기(미암기) 상태로 변경했습니다."
+        }
+    }
+
+    fun bulkMemorizeCompletedFiltered() {
+        val ids = uiState.value.words.map { it.id }
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            repository.bulkMarkMemorized(ids)
+            snackbarMessage.value = "${ids.size}개 단어를 암기완료 처리했습니다."
+        }
+    }
+
+    fun bulkSetTargetFiltered(isTarget: Boolean, clearOthersFirst: Boolean = false) {
+        val ids = uiState.value.words.map { it.id }
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            repository.bulkSetTarget(ids, isTarget, clearOthersFirst)
+            snackbarMessage.value = if (isTarget) {
+                if (clearOthersFirst) "검색된 ${ids.size}개 단어만 암기대상으로 설정했습니다."
+                else "${ids.size}개 단어를 암기대상에 추가했습니다."
+            } else {
+                "${ids.size}개 단어를 암기대상에서 해제했습니다."
+            }
+        }
+    }
+
+    fun bulkAddFilteredToWordbook(wordbookId: Long, wordbookName: String) {
+        val ids = uiState.value.words.map { it.id }
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            repository.addWordsToWordbook(wordbookId, ids)
+            snackbarMessage.value = "'$wordbookName' 단어장에 ${ids.size}개 단어를 담았습니다."
+        }
+    }
+
+    fun createWordbook(name: String, description: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            repository.createWordbook(name, description)
+            snackbarMessage.value = "'${name.trim()}' 단어장을 만들었습니다."
+        }
+    }
+
+    fun renameWordbook(wordbookId: Long, name: String, description: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            repository.renameWordbook(wordbookId, name, description)
+            snackbarMessage.value = "단어장 정보를 수정했습니다."
+        }
+    }
+
+    fun deleteWordbook(wordbookId: Long) {
+        viewModelScope.launch {
+            if (filterState.value.activeWordbookId == wordbookId) {
+                filterState.update { it.copy(activeWordbookId = null) }
+            }
+            repository.deleteWordbook(wordbookId)
+            snackbarMessage.value = "단어장을 삭제했습니다."
+        }
+    }
+
+    fun prepareDetailNavigation(wordId: Long): Long {
+        detailNavHolder.setWordSequence(uiState.value.words.map { it.id })
+        return wordId
+    }
+
+    fun clearSnackbar() {
+        snackbarMessage.value = null
+    }
+}

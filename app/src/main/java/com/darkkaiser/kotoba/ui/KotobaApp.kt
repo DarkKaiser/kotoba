@@ -1,0 +1,216 @@
+package com.darkkaiser.kotoba.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.Style
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.darkkaiser.kotoba.data.local.sync.MasterDbSyncManager
+import com.darkkaiser.kotoba.data.local.sync.MasterSyncResult
+import com.darkkaiser.kotoba.feature.detail.WordDetailScreen
+import com.darkkaiser.kotoba.feature.quiz.QuizScreen
+import com.darkkaiser.kotoba.feature.settings.SettingsScreen
+import com.darkkaiser.kotoba.feature.stats.StatsScreen
+import com.darkkaiser.kotoba.feature.study.StudyScreen
+import com.darkkaiser.kotoba.feature.vocabulary.VocabularyScreen
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class AppBootstrapState(
+    val isReady: Boolean = false,
+    val errorMessage: String? = null,
+    val updateNotice: MasterSyncResult? = null
+)
+
+@HiltViewModel
+class AppBootstrapViewModel @Inject constructor(
+    private val syncManager: MasterDbSyncManager
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(AppBootstrapState())
+    val state: StateFlow<AppBootstrapState> = _state
+
+    init {
+        runSync()
+    }
+
+    fun runSync() {
+        viewModelScope.launch {
+            _state.value = AppBootstrapState(isReady = false)
+            runCatching { syncManager.syncIfNeeded() }
+                .onSuccess { result ->
+                    val notice = if (result.synced && !result.isInitialLoad && (result.addedWords > 0 || result.updatedWords > 0)) {
+                        result
+                    } else null
+                    _state.value = AppBootstrapState(isReady = true, updateNotice = notice)
+                }
+                .onFailure { err ->
+                    _state.value = AppBootstrapState(isReady = false, errorMessage = err.message ?: "단어 DB 초기화 오류")
+                }
+        }
+    }
+
+    fun dismissUpdateNotice() {
+        _state.value = _state.value.copy(updateNotice = null)
+    }
+}
+
+private enum class MainTab(
+    val route: String,
+    val label: String,
+    val icon: ImageVector
+) {
+    STUDY("study", "암기", Icons.Outlined.Style),
+    VOCABULARY("vocabulary", "단어장", Icons.AutoMirrored.Outlined.MenuBook),
+    QUIZ("quiz", "퀴즈", Icons.Outlined.Quiz),
+    STATS("stats", "통계", Icons.Outlined.BarChart)
+}
+
+@Composable
+fun KotobaApp(
+    bootstrapViewModel: AppBootstrapViewModel = hiltViewModel()
+) {
+    val bootState by bootstrapViewModel.state.collectAsStateWithLifecycle()
+
+    if (!bootState.isReady) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                if (bootState.errorMessage == null) {
+                    CircularProgressIndicator()
+                    Spacer(Modifier.height(16.dp))
+                    Text("일본어 단어 DB를 준비하고 있습니다...", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    Text("최초 1회만 몇 초 소요됩니다.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text("DB 초기화 실패", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    Text(bootState.errorMessage.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(12.dp))
+                    TextButton(onClick = bootstrapViewModel::runSync) { Text("다시 시도") }
+                }
+            }
+        }
+        return
+    }
+
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+    val showBottomBar = MainTab.entries.any { it.route == currentRoute }
+
+    Scaffold(
+        bottomBar = {
+            if (showBottomBar) {
+                NavigationBar {
+                    MainTab.entries.forEach { tab ->
+                        val selected = currentRoute == tab.route
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(tab.icon, contentDescription = tab.label) },
+                            label = { Text(tab.label) }
+                        )
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = MainTab.STUDY.route,
+            modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding())
+        ) {
+            composable(MainTab.STUDY.route) {
+                StudyScreen(
+                    onOpenDetail = { wordId -> navController.navigate("detail/$wordId") },
+                    onOpenSettings = { navController.navigate("settings") }
+                )
+            }
+            composable(MainTab.VOCABULARY.route) {
+                VocabularyScreen(
+                    onOpenDetail = { wordId -> navController.navigate("detail/$wordId") }
+                )
+            }
+            composable(MainTab.QUIZ.route) {
+                QuizScreen(
+                    onOpenDetail = { wordId -> navController.navigate("detail/$wordId") }
+                )
+            }
+            composable(MainTab.STATS.route) {
+                StatsScreen(
+                    onOpenSettings = { navController.navigate("settings") }
+                )
+            }
+            composable(
+                route = "detail/{wordId}",
+                arguments = listOf(navArgument("wordId") { type = NavType.LongType })
+            ) {
+                WordDetailScreen(onBack = { navController.popBackStack() })
+            }
+            composable("settings") {
+                SettingsScreen(onBack = { navController.popBackStack() })
+            }
+        }
+    }
+
+    bootState.updateNotice?.let { notice ->
+        AlertDialog(
+            onDismissRequest = bootstrapViewModel::dismissUpdateNotice,
+            title = { Text("단어 DB 업데이트 완료 (v${notice.version})") },
+            text = {
+                Text(
+                    "신규 단어 ${notice.addedWords}개 추가, ${notice.updatedWords}개 갱신되었습니다.\n" +
+                        "내가 등록한 단어와 암기 기록은 그대로 보존되었습니다."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = bootstrapViewModel::dismissUpdateNotice) { Text("확인") }
+            }
+        )
+    }
+}

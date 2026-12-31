@@ -1,0 +1,603 @@
+package com.darkkaiser.kotoba.feature.study
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.darkkaiser.kotoba.core.model.JlptLevel
+import com.darkkaiser.kotoba.core.model.MemorizeOrder
+import com.darkkaiser.kotoba.core.model.MemorizeTarget
+import com.darkkaiser.kotoba.core.model.PartOfSpeech
+import com.darkkaiser.kotoba.core.model.SrsRating
+import com.darkkaiser.kotoba.ui.components.EmptyStateView
+import com.darkkaiser.kotoba.ui.components.JlptBadge
+import com.darkkaiser.kotoba.ui.components.SourceBadge
+import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
+import com.darkkaiser.kotoba.ui.theme.SuccessLight
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+fun StudyScreen(
+    onOpenDetail: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
+    viewModel: StudyViewModel = hiltViewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val haptic = LocalHapticFeedback.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val jpFont = LocalJapaneseFontFamily.current
+
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showLongPressDialog by remember { mutableStateOf(false) }
+    var showRememorizeDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.snackbarMessage) {
+        state.snackbarMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearSnackbar()
+        }
+    }
+
+    fun vibrateIfEnabled() {
+        if (state.prefs.enableVibration) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("코토바 암기", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "암기완료 ${state.memorizedInScope} / ${state.totalInScope} · ${state.prefs.memorizeOrder.label}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { viewModel.toggleShowMeaning() }) {
+                        Icon(
+                            imageVector = if (state.prefs.showMeaningByDefault) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                            contentDescription = "뜻 상시 표시"
+                        )
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Outlined.Settings, contentDescription = "설정")
+                    }
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(Icons.Outlined.MoreVert, contentDescription = "더보기")
+                        }
+                        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (state.prefs.memorizeTarget == MemorizeTarget.EXPRESSION)
+                                            "표시 전환: 히라가나/가타카나로"
+                                        else
+                                            "표시 전환: 한자(표기)로"
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    viewModel.setMemorizeTarget(
+                                        if (state.prefs.memorizeTarget == MemorizeTarget.EXPRESSION)
+                                            MemorizeTarget.READING else MemorizeTarget.EXPRESSION
+                                    )
+                                }
+                            )
+                            MemorizeOrder.entries.forEach { order ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = "순서: ${order.label}" + if (state.prefs.memorizeOrder == order) " ✓" else ""
+                                        )
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        viewModel.setMemorizeOrder(order)
+                                    }
+                                )
+                            }
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
+                                text = { Text("암기대상 단어 모두 재암기") },
+                                onClick = {
+                                    menuExpanded = false
+                                    showRememorizeDialog = true
+                                }
+                            )
+                        }
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            // 학습 범위 선택 칩 바
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item {
+                    FilterChip(
+                        selected = state.scope is StudyScope.AllTargets,
+                        onClick = { viewModel.selectScope(StudyScope.AllTargets) },
+                        label = { Text("전체 암기대상") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = state.scope is StudyScope.SrsDue,
+                        onClick = { viewModel.selectScope(StudyScope.SrsDue) },
+                        label = { Text("오늘 복습 (${state.dueReviewCount})") }
+                    )
+                }
+                items(JlptLevel.graded) { lv ->
+                    FilterChip(
+                        selected = state.scope == StudyScope.Jlpt(lv),
+                        onClick = { viewModel.selectScope(StudyScope.Jlpt(lv)) },
+                        label = { Text(lv.label) }
+                    )
+                }
+                items(state.wordbooks) { wb ->
+                    FilterChip(
+                        selected = state.scope == StudyScope.Wordbook(wb.id, wb.name),
+                        onClick = { viewModel.selectScope(StudyScope.Wordbook(wb.id, wb.name)) },
+                        label = { Text("${wb.name} (${wb.wordCount})") }
+                    )
+                }
+            }
+
+            // 순차 암기 시 SeekBar 탐색 (기존 앱의 강점 계승)
+            if (state.canSeek) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Slider(
+                        value = state.currentIndex.toFloat(),
+                        onValueChange = { viewModel.seekTo(it.toInt()) },
+                        valueRange = 0f..(state.deck.lastIndex.coerceAtLeast(1)).toFloat(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "${state.currentIndex + 1} / ${state.deck.size}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            val word = state.currentWord
+            if (word == null) {
+                EmptyStateView(
+                    title = if (state.scope is StudyScope.SrsDue) "오늘 복습할 단어가 없습니다!" else "암기할 단어가 없습니다",
+                    subtitle = if (state.scope is StudyScope.SrsDue)
+                        "모든 SRS 복습을 마쳤습니다. 전체 암기대상이나 급수별 학습을 진행해 보세요."
+                    else
+                        "단어장 탭에서 암기 대상 단어를 설정하거나 새 단어를 추가해 보세요.",
+                    actionLabel = if (state.scope !is StudyScope.AllTargets) "전체 암기대상으로 전환" else null,
+                    onAction = { viewModel.selectScope(StudyScope.AllTargets) },
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                var dragAccum by remember { mutableFloatStateOf(0f) }
+
+                // 중앙 플래시카드
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 10.dp)
+                        .pointerInput(word.id) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { dragAccum = 0f },
+                                onHorizontalDrag = { _, dragAmount -> dragAccum += dragAmount },
+                                onDragEnd = {
+                                    if (dragAccum < -90f) {
+                                        vibrateIfEnabled()
+                                        viewModel.nextWord()
+                                    } else if (dragAccum > 90f) {
+                                        vibrateIfEnabled()
+                                        viewModel.previousWord()
+                                    }
+                                    dragAccum = 0f
+                                }
+                            )
+                        }
+                ) {
+                    AnimatedContent(
+                        targetState = word,
+                        transitionSpec = {
+                            if (state.prefs.enableFadeAnimation) {
+                                fadeIn() togetherWith fadeOut()
+                            } else {
+                                fadeIn(androidx.compose.animation.core.tween(0)) togetherWith
+                                    fadeOut(androidx.compose.animation.core.tween(0))
+                            }
+                        },
+                        label = "flashcard"
+                    ) { targetWord ->
+                        ElevatedCard(
+                            shape = RoundedCornerShape(24.dp),
+                            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp),
+                            colors = CardDefaults.elevatedCardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .combinedClickable(
+                                    onClick = { viewModel.toggleReveal() },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        showLongPressDialog = true
+                                    }
+                                )
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(20.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                // 카드 상단 메타 바
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        JlptBadge(targetWord.jlptLevel)
+                                        SourceBadge(targetWord.source)
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = if (targetWord.isMemorized) SuccessLight.copy(alpha = 0.14f)
+                                            else MaterialTheme.colorScheme.surfaceVariant
+                                        ) {
+                                            Text(
+                                                text = if (targetWord.isMemorized) "암기완료 (${targetWord.memorizedCount}회)" else "미암기",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (targetWord.isMemorized) SuccessLight
+                                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        FilledTonalIconButton(
+                                            onClick = { viewModel.speakCurrent() },
+                                            modifier = Modifier.size(38.dp)
+                                        ) {
+                                            Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "발음 듣기", modifier = Modifier.size(20.dp))
+                                        }
+                                        FilledTonalIconButton(
+                                            onClick = {
+                                                viewModel.prepareDetailNavigation()?.let(onOpenDetail)
+                                            },
+                                            modifier = Modifier.size(38.dp)
+                                        ) {
+                                            Icon(Icons.Outlined.Info, contentDescription = "상세보기", modifier = Modifier.size(20.dp))
+                                        }
+                                    }
+                                }
+
+                                // 카드 중앙 단어/뜻 영역
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    val mainText = if (state.prefs.memorizeTarget == MemorizeTarget.EXPRESSION) {
+                                        targetWord.expression
+                                    } else {
+                                        targetWord.reading
+                                    }
+                                    val subReading = if (state.prefs.memorizeTarget == MemorizeTarget.EXPRESSION) {
+                                        targetWord.reading
+                                    } else {
+                                        targetWord.expression
+                                    }
+                                    val baseSize = when {
+                                        mainText.length <= 3 -> 56f
+                                        mainText.length <= 5 -> 44f
+                                        mainText.length <= 8 -> 34f
+                                        else -> 28f
+                                    } * state.prefs.cardFontScale
+
+                                    Text(
+                                        text = mainText,
+                                        fontSize = baseSize.sp,
+                                        fontFamily = jpFont,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        textAlign = TextAlign.Center,
+                                        lineHeight = (baseSize * 1.25f).sp
+                                    )
+
+                                    Spacer(Modifier.height(14.dp))
+
+                                    if (state.isAnswerRevealed) {
+                                        if (subReading != mainText) {
+                                            Text(
+                                                text = subReading,
+                                                fontSize = (20f * state.prefs.cardFontScale).sp,
+                                                fontFamily = jpFont,
+                                                color = MaterialTheme.colorScheme.secondary,
+                                                fontWeight = FontWeight.Medium,
+                                                textAlign = TextAlign.Center
+                                            )
+                                            Spacer(Modifier.height(8.dp))
+                                        }
+                                        Text(
+                                            text = targetWord.meaning,
+                                            fontSize = (20f * state.prefs.cardFontScale).sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        val posText = PartOfSpeech.parseList(targetWord.posCodes)
+                                            .joinToString(" · ") { it.labelKo }
+                                        Spacer(Modifier.height(8.dp))
+                                        Text(
+                                            text = posText,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        if (targetWord.personalMemo.isNotBlank()) {
+                                            Spacer(Modifier.height(10.dp))
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainer
+                                            ) {
+                                                Text(
+                                                    text = "메모: ${targetWord.personalMemo}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainer
+                                        ) {
+                                            Text(
+                                                text = "카드를 탭하여 뜻과 읽기 보기",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // 카드 하단 안내
+                                Text(
+                                    text = "길게 누르면 암기완료 · 좌우 스와이프로 이동",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 하단 SRS 평가 또는 간편 버튼
+                if (state.prefs.useSrsButtons) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SrsRating.entries.forEach { rating ->
+                            val containerColor = when (rating) {
+                                SrsRating.AGAIN -> MaterialTheme.colorScheme.errorContainer
+                                SrsRating.HARD -> MaterialTheme.colorScheme.secondaryContainer
+                                SrsRating.GOOD -> MaterialTheme.colorScheme.primaryContainer
+                                SrsRating.EASY -> MaterialTheme.colorScheme.tertiaryContainer
+                            }
+                            val contentColor = when (rating) {
+                                SrsRating.AGAIN -> MaterialTheme.colorScheme.error
+                                SrsRating.HARD -> MaterialTheme.colorScheme.onSecondaryContainer
+                                SrsRating.GOOD -> MaterialTheme.colorScheme.onPrimaryContainer
+                                SrsRating.EASY -> MaterialTheme.colorScheme.onTertiaryContainer
+                            }
+                            FilledTonalButton(
+                                onClick = {
+                                    vibrateIfEnabled()
+                                    viewModel.rateSrs(rating)
+                                },
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = containerColor,
+                                    contentColor = contentColor
+                                ),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(rating.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+
+                // 이전 / 다음 / 간편 암기완료 컨트롤 바
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            vibrateIfEnabled()
+                            viewModel.previousWord()
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.height(50.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "이전")
+                    }
+
+                    if (!state.prefs.useSrsButtons) {
+                        FilledTonalButton(
+                            onClick = {
+                                vibrateIfEnabled()
+                                viewModel.toggleMemorizedCurrent(!word.isMemorized)
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp)
+                        ) {
+                            Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (word.isMemorized) "암기 해제" else "암기완료", fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            vibrateIfEnabled()
+                            viewModel.nextWord()
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1.3f)
+                            .height(50.dp)
+                    ) {
+                        Text("다음 단어", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
+                    }
+                }
+            }
+        }
+    }
+
+    if (showLongPressDialog) {
+        val current = state.currentWord
+        AlertDialog(
+            onDismissRequest = { showLongPressDialog = false },
+            title = { Text("암기완료") },
+            text = { Text("'${current?.expression.orEmpty()}' 단어를 암기완료 처리하시겠습니까?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showLongPressDialog = false
+                    vibrateIfEnabled()
+                    viewModel.toggleMemorizedCurrent(true)
+                }) { Text("예") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLongPressDialog = false }) { Text("아니오") }
+            }
+        )
+    }
+
+    if (showRememorizeDialog) {
+        AlertDialog(
+            onDismissRequest = { showRememorizeDialog = false },
+            title = { Text("모두 재암기") },
+            text = { Text("모든 암기대상 단어를 미암기 상태로 되돌리시겠습니까? (누적 암기 횟수는 유지됩니다)") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRememorizeDialog = false
+                    viewModel.rememorizeAll()
+                }) { Text("초기화") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRememorizeDialog = false }) { Text("취소") }
+            }
+        )
+    }
+}

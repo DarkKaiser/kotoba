@@ -1,0 +1,485 @@
+package com.darkkaiser.kotoba.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.darkkaiser.kotoba.core.furigana.FuriganaParser
+import com.darkkaiser.kotoba.core.furigana.FuriganaToken
+import com.darkkaiser.kotoba.core.model.JlptLevel
+import com.darkkaiser.kotoba.core.model.PartOfSpeech
+import com.darkkaiser.kotoba.data.local.dao.WordWithState
+import com.darkkaiser.kotoba.data.local.dao.WordbookSummary
+import com.darkkaiser.kotoba.ui.theme.JlptN1Color
+import com.darkkaiser.kotoba.ui.theme.JlptN2Color
+import com.darkkaiser.kotoba.ui.theme.JlptN3Color
+import com.darkkaiser.kotoba.ui.theme.JlptN4Color
+import com.darkkaiser.kotoba.ui.theme.JlptN5Color
+import com.darkkaiser.kotoba.ui.theme.JlptNoneColor
+import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
+
+fun jlptColor(level: JlptLevel): Color = when (level) {
+    JlptLevel.N5 -> JlptN5Color
+    JlptLevel.N4 -> JlptN4Color
+    JlptLevel.N3 -> JlptN3Color
+    JlptLevel.N2 -> JlptN2Color
+    JlptLevel.N1 -> JlptN1Color
+    JlptLevel.NONE -> JlptNoneColor
+}
+
+@Composable
+fun JlptBadge(
+    levelCode: String,
+    modifier: Modifier = Modifier
+) {
+    val level = JlptLevel.fromCode(levelCode)
+    val tint = jlptColor(level)
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(999.dp),
+        color = tint.copy(alpha = 0.14f)
+    ) {
+        Text(
+            text = level.label,
+            color = tint,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        )
+    }
+}
+
+@Composable
+fun SourceBadge(
+    source: String,
+    modifier: Modifier = Modifier
+) {
+    if (source != "USER") return
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer
+    ) {
+        Text(
+            text = "내 단어",
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun FuriganaText(
+    sentenceRuby: String,
+    showFurigana: Boolean = true,
+    baseFontSize: TextUnit = 16.sp,
+    rubyFontSize: TextUnit = 10.sp,
+    modifier: Modifier = Modifier
+) {
+    val tokens = remember(sentenceRuby) { FuriganaParser.parse(sentenceRuby) }
+    val jpFont = LocalJapaneseFontFamily.current
+
+    if (!showFurigana) {
+        Text(
+            text = remember(sentenceRuby) { FuriganaParser.toPlainJapanese(sentenceRuby) },
+            fontSize = baseFontSize,
+            fontFamily = jpFont,
+            color = MaterialTheme.colorScheme.onSurface,
+            lineHeight = (baseFontSize.value * 1.6f).sp,
+            modifier = modifier
+        )
+        return
+    }
+
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.Start,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        for (token in tokens) {
+            when (token) {
+                is FuriganaToken.Plain -> {
+                    // 글자/청크 단위로 배치해 자연스러운 줄바꿈 지원
+                    token.text.forEach { ch ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = " ",
+                                fontSize = rubyFontSize,
+                                lineHeight = (rubyFontSize.value * 1.15f).sp
+                            )
+                            Text(
+                                text = ch.toString(),
+                                fontSize = baseFontSize,
+                                fontFamily = jpFont,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+                is FuriganaToken.Ruby -> {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 0.5.dp)
+                    ) {
+                        Text(
+                            text = token.reading,
+                            fontSize = rubyFontSize,
+                            lineHeight = (rubyFontSize.value * 1.15f).sp,
+                            color = MaterialTheme.colorScheme.secondary,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = token.base,
+                            fontSize = baseFontSize,
+                            fontFamily = jpFont,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun EmptyStateView(
+    title: String,
+    subtitle: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(16.dp))
+            TextButton(onClick = onAction) {
+                Text(actionLabel)
+            }
+        }
+    }
+}
+
+data class WordEditorPayload(
+    val expression: String,
+    val reading: String,
+    val meaning: String,
+    val jlptLevel: JlptLevel,
+    val posCodes: String,
+    val memo: String,
+    val exampleSentenceRuby: String = "",
+    val exampleTranslation: String = "",
+    val wordbookId: Long? = null
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WordEditorDialog(
+    editingWord: WordWithState? = null,
+    wordbooks: List<WordbookSummary> = emptyList(),
+    onDismiss: () -> Unit,
+    onSave: (WordEditorPayload) -> Unit
+) {
+    val isEditing = editingWord != null
+    val isMasterWord = editingWord?.source == "MASTER"
+
+    var expression by remember(editingWord) { mutableStateOf(editingWord?.expression.orEmpty()) }
+    var reading by remember(editingWord) { mutableStateOf(editingWord?.reading.orEmpty()) }
+    var meaning by remember(editingWord) { mutableStateOf(editingWord?.meaning.orEmpty()) }
+    var selectedJlpt by remember(editingWord) {
+        mutableStateOf(JlptLevel.fromCode(editingWord?.jlptLevel ?: "NONE"))
+    }
+    var selectedPos by remember(editingWord) {
+        mutableStateOf(
+            if (editingWord != null) PartOfSpeech.parseList(editingWord.posCodes).toSet()
+            else setOf(PartOfSpeech.NOUN)
+        )
+    }
+    var memo by remember(editingWord) { mutableStateOf(editingWord?.personalMemo.orEmpty()) }
+    var exJa by remember { mutableStateOf("") }
+    var exKo by remember { mutableStateOf("") }
+    var selectedWordbookId by remember { mutableStateOf<Long?>(null) }
+
+    val canSave = expression.isNotBlank() && reading.isNotBlank() && meaning.isNotBlank()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = when {
+                    !isEditing -> "나만의 단어 등록"
+                    isMasterWord -> "개인 메모 편집"
+                    else -> "내 단어 수정"
+                },
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (!isMasterWord) {
+                    OutlinedTextField(
+                        value = expression,
+                        onValueChange = { expression = it },
+                        label = { Text("단어 표기 (한자/가나) *") },
+                        placeholder = { Text("예: 図書館") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = reading,
+                        onValueChange = { reading = it },
+                        label = { Text("읽기 (히라가나/가타카나) *") },
+                        placeholder = { Text("예: としょかん") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = meaning,
+                        onValueChange = { meaning = it },
+                        label = { Text("한국어 뜻 *") },
+                        placeholder = { Text("예: 도서관") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text("JLPT 급수 (선택)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        JlptLevel.entries.forEach { lv ->
+                            FilterChip(
+                                selected = selectedJlpt == lv,
+                                onClick = { selectedJlpt = lv },
+                                label = { Text(lv.label) }
+                            )
+                        }
+                    }
+
+                    Text("품사 (선택)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(
+                            PartOfSpeech.NOUN, PartOfSpeech.VERB, PartOfSpeech.ADJ_I,
+                            PartOfSpeech.ADJ_NA, PartOfSpeech.ADV, PartOfSpeech.EXPR, PartOfSpeech.OTHER
+                        ).forEach { pos ->
+                            val isSel = pos in selectedPos
+                            FilterChip(
+                                selected = isSel,
+                                onClick = {
+                                    selectedPos = if (isSel && selectedPos.size > 1) selectedPos - pos else selectedPos + pos
+                                },
+                                label = { Text(pos.labelKo) }
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = memo,
+                    onValueChange = { memo = it },
+                    label = { Text("개인 암기 메모 (선택)") },
+                    placeholder = { Text("헷갈리는 포인트나 나만의 연상 팁") },
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (!isEditing) {
+                    OutlinedTextField(
+                        value = exJa,
+                        onValueChange = { exJa = it },
+                        label = { Text("예문 일본어 (선택 · {한자|가나} 지원)") },
+                        placeholder = { Text("예: {図書館|としょかん}で{勉強|べんきょう}します。") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = exKo,
+                        onValueChange = { exKo = it },
+                        label = { Text("예문 한국어 뜻 (선택)") },
+                        placeholder = { Text("예: 도서관에서 공부합니다.") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (wordbooks.isNotEmpty()) {
+                        Text("담을 단어장 (선택)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(
+                                selected = selectedWordbookId == null,
+                                onClick = { selectedWordbookId = null },
+                                label = { Text("선택 안 함") }
+                            )
+                            wordbooks.forEach { wb ->
+                                FilterChip(
+                                    selected = selectedWordbookId == wb.id,
+                                    onClick = { selectedWordbookId = wb.id },
+                                    label = { Text(wb.name) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = canSave,
+                onClick = {
+                    onSave(
+                        WordEditorPayload(
+                            expression = expression.trim(),
+                            reading = reading.trim(),
+                            meaning = meaning.trim(),
+                            jlptLevel = selectedJlpt,
+                            posCodes = selectedPos.joinToString(",") { it.code },
+                            memo = memo.trim(),
+                            exampleSentenceRuby = exJa.trim(),
+                            exampleTranslation = exKo.trim(),
+                            wordbookId = selectedWordbookId
+                        )
+                    )
+                }
+            ) {
+                Text("저장")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("취소") }
+        }
+    )
+}
+
+@Composable
+fun WordbookPickerDialog(
+    wordbooks: List<WordbookSummary>,
+    selectedIds: Set<Long>,
+    onToggle: (Long, Boolean) -> Unit,
+    onCreateWordbook: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var newName by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("나만의 단어장에 담기", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (wordbooks.isEmpty()) {
+                    Text(
+                        "아직 만든 단어장이 없습니다. 아래에서 바로 새 단어장을 만들어 보세요.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    wordbooks.forEach { wb ->
+                        val checked = wb.id in selectedIds
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onToggle(wb.id, !checked) }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = checked, onCheckedChange = { onToggle(wb.id, it) })
+                            Spacer(Modifier.width(6.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(wb.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                Text("${wb.wordCount}단어", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    OutlinedTextField(
+                        value = newName,
+                        onValueChange = { newName = it },
+                        placeholder = { Text("새 단어장 이름") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clickable(enabled = newName.isNotBlank()) {
+                                onCreateWordbook(newName.trim())
+                                newName = ""
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.Add, contentDescription = "생성", tint = MaterialTheme.colorScheme.onPrimary)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("완료") }
+        }
+    )
+}

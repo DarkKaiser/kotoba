@@ -1,0 +1,517 @@
+package com.darkkaiser.kotoba.feature.detail
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.darkkaiser.kotoba.core.model.PartOfSpeech
+import com.darkkaiser.kotoba.ui.components.FuriganaText
+import com.darkkaiser.kotoba.ui.components.JlptBadge
+import com.darkkaiser.kotoba.ui.components.SourceBadge
+import com.darkkaiser.kotoba.ui.components.WordEditorDialog
+import com.darkkaiser.kotoba.ui.components.WordbookPickerDialog
+import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
+import com.darkkaiser.kotoba.ui.theme.SuccessLight
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun WordDetailScreen(
+    onBack: () -> Unit,
+    viewModel: WordDetailViewModel = hiltViewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val jpFont = LocalJapaneseFontFamily.current
+
+    var showEditDialog by remember { mutableStateOf(false) }
+    var showWordbookDialog by remember { mutableStateOf(false) }
+    var showAddExampleDialog by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.deletedOrHidden) {
+        if (state.deletedOrHidden) onBack()
+    }
+
+    val word = state.word
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("단어 상세", fontWeight = FontWeight.Bold)
+                        if (state.sequencePosition >= 0 && state.sequenceTotal > 1) {
+                            Text(
+                                "${state.sequencePosition + 1} / ${state.sequenceTotal}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "뒤로")
+                    }
+                },
+                actions = {
+                    if (word != null) {
+                        IconButton(onClick = { showWordbookDialog = true }) {
+                            Icon(Icons.Outlined.BookmarkAdd, contentDescription = "단어장")
+                        }
+                        IconButton(onClick = { showEditDialog = true }) {
+                            Icon(Icons.Outlined.Edit, contentDescription = "편집")
+                        }
+                        IconButton(onClick = { showDeleteConfirm = true }) {
+                            Icon(
+                                imageVector = if (word.source == "USER") Icons.Outlined.DeleteOutline else Icons.Outlined.VisibilityOff,
+                                contentDescription = if (word.source == "USER") "삭제" else "숨기기"
+                            )
+                        }
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            if (state.sequenceTotal > 1 && state.sequencePosition >= 0) {
+                Surface(tonalElevation = 2.dp) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = viewModel::movePrev,
+                            enabled = state.canMovePrev,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("이전 단어")
+                        }
+                        FilledTonalButton(
+                            onClick = viewModel::moveNext,
+                            enabled = state.canMoveNext,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("다음 단어")
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        if (word == null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("단어 정보를 불러오는 중입니다...")
+            }
+            return@Scaffold
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // 1. 메인 단어 카드
+            ElevatedCard(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            JlptBadge(word.jlptLevel)
+                            SourceBadge(word.source)
+                            PartOfSpeech.parseList(word.posCodes).forEach { pos ->
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                ) {
+                                    Text(
+                                        pos.labelKo,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                        FilledTonalIconButton(onClick = viewModel::speakWord) {
+                            Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "발음 듣기")
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = word.expression,
+                        fontSize = 36.sp,
+                        fontFamily = jpFont,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = word.reading,
+                        fontSize = 18.sp,
+                        fontFamily = jpFont,
+                        color = MaterialTheme.colorScheme.secondary,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = word.meaning,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = word.isTarget,
+                            onClick = viewModel::toggleTarget,
+                            label = { Text(if (word.isTarget) "암기대상 ✓" else "암기 비대상") }
+                        )
+                        FilterChip(
+                            selected = word.isMemorized,
+                            onClick = viewModel::toggleMemorized,
+                            leadingIcon = if (word.isMemorized) {
+                                { Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = SuccessLight) }
+                            } else null,
+                            label = { Text(if (word.isMemorized) "암기완료 (${word.memorizedCount}회)" else "미암기 (${word.memorizedCount}회)") }
+                        )
+                    }
+
+                    if (word.nextReviewAt > 0L) {
+                        val fmtDate = remember(word.nextReviewAt) {
+                            Instant.ofEpochMilli(word.nextReviewAt)
+                                .atZone(ZoneId.systemDefault())
+                                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "SRS 복습 예정: $fmtDate (간격 ${word.srsIntervalDays}일)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // 2. 개인 메모 카드
+            OutlinedCard(
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("개인 암기 메모", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = word.personalMemo.ifBlank { "메모가 없습니다. 탭해서 나만의 암기 팁을 남겨보세요." },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (word.personalMemo.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    TextButton(onClick = { showEditDialog = true }) {
+                        Text("편집")
+                    }
+                }
+            }
+
+            // 3. 한자 글자별 분해 풀이 카드 (기존 앱의 핵심 매력 강화)
+            if (state.hanjaList.isNotEmpty()) {
+                Text("한자 분해 풀이", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    state.hanjaList.forEach { hanja ->
+                        ElevatedCard(
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(52.dp)
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = hanja.character,
+                                            fontSize = 26.sp,
+                                            fontFamily = jpFont,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(hanja.koreanMeaning.ifBlank { "-" }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        if (hanja.jlptLevel != "NONE") JlptBadge(hanja.jlptLevel)
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "음독: ${hanja.onReading.ifBlank { "-" }}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "훈독: ${hanja.kunReading.ifBlank { "-" }}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. 후리가나 예문 섹션
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("예문 (${state.examples.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = viewModel::toggleFurigana) {
+                        Text(if (state.prefs.showFuriganaInExamples) "후리가나 끄기" else "후리가나 켜기")
+                    }
+                    TextButton(onClick = { showAddExampleDialog = true }) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(2.dp))
+                        Text("예문 추가")
+                    }
+                }
+            }
+
+            if (state.examples.isEmpty()) {
+                OutlinedCard(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        "등록된 예문이 없습니다.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            } else {
+                state.examples.forEach { ex ->
+                    ElevatedCard(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                FuriganaText(
+                                    sentenceRuby = ex.sentenceRuby,
+                                    showFurigana = state.prefs.showFuriganaInExamples,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Row {
+                                    IconButton(
+                                        onClick = { viewModel.speakExample(ex.sentenceRuby) },
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "예문 듣기", modifier = Modifier.size(18.dp))
+                                    }
+                                    if (ex.source == "USER") {
+                                        IconButton(
+                                            onClick = { viewModel.deleteUserExample(ex.id) },
+                                            modifier = Modifier.size(34.dp)
+                                        ) {
+                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "예문 삭제", modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = ex.translation,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+
+    if (showEditDialog && word != null) {
+        WordEditorDialog(
+            editingWord = word,
+            wordbooks = state.wordbooks,
+            onDismiss = { showEditDialog = false },
+            onSave = { payload ->
+                viewModel.saveWordEdits(payload)
+                showEditDialog = false
+            }
+        )
+    }
+
+    if (showWordbookDialog) {
+        WordbookPickerDialog(
+            wordbooks = state.wordbooks,
+            selectedIds = state.belongingWordbookIds,
+            onToggle = viewModel::toggleWordbook,
+            onCreateWordbook = viewModel::createWordbookAndAdd,
+            onDismiss = { showWordbookDialog = false }
+        )
+    }
+
+    if (showAddExampleDialog) {
+        var exJa by remember { mutableStateOf("") }
+        var exKo by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddExampleDialog = false },
+            title = { Text("나만의 예문 추가") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = exJa,
+                        onValueChange = { exJa = it },
+                        label = { Text("일본어 예문 ({한자|가나} 지원)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = exKo,
+                        onValueChange = { exKo = it },
+                        label = { Text("한국어 해석") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = exJa.isNotBlank() && exKo.isNotBlank(),
+                    onClick = {
+                        viewModel.addUserExample(exJa, exKo)
+                        showAddExampleDialog = false
+                    }
+                ) { Text("추가") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddExampleDialog = false }) { Text("취소") }
+            }
+        )
+    }
+
+    if (showDeleteConfirm && word != null) {
+        val isUser = word.source == "USER"
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text(if (isUser) "내 단어 삭제" else "기본 단어 숨기기") },
+            text = {
+                Text(
+                    if (isUser) "'${word.expression}' 단어를 완전히 삭제할까요?"
+                    else "'${word.expression}' 단어를 학습 목록에서 숨길까요? 설정에서 언제든 다시 복원할 수 있습니다."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteConfirm = false
+                    viewModel.deleteOrHideWord()
+                }) { Text(if (isUser) "삭제" else "숨기기") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text("취소") }
+            }
+        )
+    }
+}

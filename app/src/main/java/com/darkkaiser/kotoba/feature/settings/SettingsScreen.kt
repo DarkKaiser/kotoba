@@ -1,0 +1,465 @@
+package com.darkkaiser.kotoba.feature.settings
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.darkkaiser.kotoba.BuildConfig
+import com.darkkaiser.kotoba.R
+import com.darkkaiser.kotoba.core.model.FontStyle
+import com.darkkaiser.kotoba.core.model.MemorizeOrder
+import com.darkkaiser.kotoba.core.model.MemorizeTarget
+import com.darkkaiser.kotoba.core.model.ThemeMode
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(
+    onBack: () -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
+    var showHiddenDialog by remember { mutableStateOf(false) }
+    var showLicenseDialog by remember { mutableStateOf(false) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) viewModel.exportBackupToUri(uri)
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) pendingImportUri = uri
+    }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.updateReminder(true, state.prefs.reminderHour, state.prefs.reminderMinute)
+        }
+    }
+
+    LaunchedEffect(state.snackbarMessage) {
+        state.snackbarMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearSnackbar()
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = { Text("환경설정", fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "뒤로")
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // 1. 암기 설정
+            SettingsSectionCard(title = "단어 암기 설정") {
+                Text("암기 표시 문자", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MemorizeTarget.entries.forEach { t ->
+                        FilterChip(
+                            selected = state.prefs.memorizeTarget == t,
+                            onClick = { viewModel.setMemorizeTarget(t) },
+                            label = { Text(t.label) }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(6.dp))
+                Text("기본 암기 순서", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MemorizeOrder.entries.forEach { o ->
+                        FilterChip(
+                            selected = state.prefs.memorizeOrder == o,
+                            onClick = { viewModel.setMemorizeOrder(o) },
+                            label = { Text(o.label) }
+                        )
+                    }
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                SwitchSettingRow("뜻 상시 보이기", "카드를 탭하지 않아도 뜻을 바로 표시합니다.", state.prefs.showMeaningByDefault, viewModel::setShowMeaning)
+                SwitchSettingRow("SRS 4단계 평가 버튼 사용", "망각 곡선 간격 반복(다시/어려움/알아요/완벽해요) 버튼을 표시합니다.", state.prefs.useSrsButtons, viewModel::setUseSrsButtons)
+                SwitchSettingRow("예문 후리가나 표시", "예문의 한자 위에 히라가나 읽기를 표시합니다.", state.prefs.showFuriganaInExamples, viewModel::setShowFurigana)
+                SwitchSettingRow("카드 전환 페이드 효과", "다음 단어로 넘어갈 때 부드러운 전환 효과를 적용합니다.", state.prefs.enableFadeAnimation, viewModel::setFadeAnimation)
+                SwitchSettingRow("전환 시 진동 피드백", "이전/다음 전환 및 암기완료 시 가벼운 진동을 울립니다.", state.prefs.enableVibration, viewModel::setVibration)
+
+                Spacer(Modifier.height(6.dp))
+                Text("일일 학습 목표: ${state.prefs.dailyGoal}단어", style = MaterialTheme.typography.labelMedium)
+                Slider(
+                    value = state.prefs.dailyGoal.toFloat(),
+                    onValueChange = { viewModel.setDailyGoal((it.toInt() / 5) * 5) },
+                    valueRange = 10f..100f
+                )
+            }
+
+            // 2. 발음(TTS) 설정
+            SettingsSectionCard(title = "일본어 발음 (TTS)") {
+                SwitchSettingRow("단어 전환 시 자동 발음 재생", "카드가 바뀔 때 일본어 발음을 자동으로 들려줍니다.", state.prefs.autoPlayTts, viewModel::setAutoPlayTts)
+                Spacer(Modifier.height(6.dp))
+                Text(String.format("재생 속도: %.1fx", state.prefs.ttsSpeed), style = MaterialTheme.typography.labelMedium)
+                Slider(
+                    value = state.prefs.ttsSpeed,
+                    onValueChange = viewModel::setTtsSpeed,
+                    valueRange = 0.6f..1.4f
+                )
+                FilledTonalButton(onClick = viewModel::testTts) {
+                    Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("일본어 음성 테스트")
+                }
+            }
+
+            // 3. 화면 및 글꼴
+            SettingsSectionCard(title = "화면 · 글꼴") {
+                Text("화면 테마", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ThemeMode.entries.forEach { m ->
+                        FilterChip(
+                            selected = state.prefs.themeMode == m,
+                            onClick = { viewModel.setThemeMode(m) },
+                            label = { Text(m.label) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text("일본어 글꼴", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FontStyle.entries.forEach { f ->
+                        FilterChip(
+                            selected = state.prefs.fontStyle == f,
+                            onClick = { viewModel.setFontStyle(f) },
+                            label = { Text(f.label) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(String.format("플래시카드 글자 크기: %.0f%%", state.prefs.cardFontScale * 100), style = MaterialTheme.typography.labelMedium)
+                Slider(
+                    value = state.prefs.cardFontScale,
+                    onValueChange = viewModel::setCardFontScale,
+                    valueRange = 0.8f..1.3f
+                )
+            }
+
+            // 4. SRS 일일 복습 알림
+            SettingsSectionCard(title = "SRS 일일 복습 알림") {
+                SwitchSettingRow(
+                    title = "매일 복습 리마인더 받기",
+                    subtitle = String.format("매일 %02d:%02d에 복습 예정 단어가 있으면 알려드립니다.", state.prefs.reminderHour, state.prefs.reminderMinute),
+                    checked = state.prefs.reminderEnabled,
+                    onCheckedChange = { enable ->
+                        if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            viewModel.updateReminder(enable, state.prefs.reminderHour, state.prefs.reminderMinute)
+                        }
+                    }
+                )
+                if (state.prefs.reminderEnabled) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("알림 시각 선택", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(8 to 0, 12 to 30, 19 to 0, 21 to 0, 22 to 30).forEach { (h, m) ->
+                            FilterChip(
+                                selected = state.prefs.reminderHour == h && state.prefs.reminderMinute == m,
+                                onClick = { viewModel.updateReminder(true, h, m) },
+                                label = { Text(String.format("%02d:%02d", h, m)) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 5. 로컬 데이터 백업 · 복원 · 숨김 단어
+            SettingsSectionCard(title = "데이터 백업 · 관리") {
+                Text(
+                    "내 등록 단어, 암기 기록(SRS), 개인 메모, 나만의 단어장을 JSON 파일로 백업하거나 복원합니다.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    FilledTonalButton(
+                        onClick = {
+                            val stamp = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
+                            exportLauncher.launch("kotoba_backup_$stamp.json")
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Outlined.CloudUpload, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("JSON 백업")
+                    }
+                    OutlinedButton(
+                        onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Outlined.CloudDownload, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("JSON 복원")
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { showHiddenDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("숨긴 기본 단어 관리 (${state.hiddenWords.size}개)")
+                }
+            }
+
+            // 6. 앱 및 마스터 DB 정보
+            SettingsSectionCard(title = "앱 · 데이터 정보") {
+                Text("앱 버전: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "마스터 단어 DB: v${state.prefs.appliedMasterVersion} (${state.masterMeta.wordCount}단어 · 한자 ${state.masterMeta.hanjaCount}자)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { showLicenseDialog = true }, modifier = Modifier.weight(1f)) {
+                        Text("데이터 라이선스")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val email = context.getString(R.string.developer_email)
+                            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email")).apply {
+                                putExtra(Intent.EXTRA_SUBJECT, "[코토바] 문의 및 의견")
+                            }
+                            runCatching { context.startActivity(intent) }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Outlined.Email, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("개발자 문의")
+                    }
+                }
+            }
+        }
+    }
+
+    pendingImportUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingImportUri = null },
+            title = { Text("백업 복원 방식 선택") },
+            text = {
+                Text(
+                    "선택한 JSON 백업을 어떻게 복원할까요?\n\n" +
+                        "• [병합 복원]: 현재 기기의 데이터를 유지하면서 백업 데이터를 합칩니다.\n" +
+                        "• [덮어쓰기]: 현재 학습 기록·단어장을 비우고 백업 파일 상태로 되돌립니다."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingImportUri = null
+                    viewModel.importBackupFromUri(uri, overwriteExisting = false)
+                }) { Text("병합 복원") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    pendingImportUri = null
+                    viewModel.importBackupFromUri(uri, overwriteExisting = true)
+                }) { Text("덮어쓰기") }
+            }
+        )
+    }
+
+    if (showHiddenDialog) {
+        AlertDialog(
+            onDismissRequest = { showHiddenDialog = false },
+            title = { Text("숨긴 기본 단어 (${state.hiddenWords.size}개)") },
+            text = {
+                if (state.hiddenWords.isEmpty()) {
+                    Text("숨긴 기본 단어가 없습니다.")
+                } else {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        state.hiddenWords.forEach { w ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { viewModel.unhideWord(w.id) }
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("${w.expression} (${w.reading}) - ${w.meaning}", modifier = Modifier.weight(1f))
+                                Text("복원", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (state.hiddenWords.isNotEmpty()) {
+                    TextButton(onClick = {
+                        viewModel.unhideAllWords()
+                        showHiddenDialog = false
+                    }) { Text("모두 복원") }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showHiddenDialog = false }) { Text("닫기") }
+            }
+        )
+    }
+
+    if (showLicenseDialog) {
+        AlertDialog(
+            onDismissRequest = { showLicenseDialog = false },
+            title = { Text("사전 데이터 및 오픈소스 라이선스") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "1. JLPT 한자 사전 데이터 (orme-jp/jlpt-kanji)\n" +
+                            "- 원천: KANJIDIC2 & JMdict (EDRDG), Jonathan Waller's JLPT Lists (tanos.co.uk)\n" +
+                            "- 라이선스: CC BY-SA 4.0",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "2. JLPT 어휘 목록 (jamsinclair/open-anki-jlpt-decks)\n" +
+                            "- 원천: Jonathan Waller's JLPT Vocabulary Lists (tanos.co.uk)\n" +
+                            "- 라이선스: MIT / CC BY",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "3. 한국어 뜻 · 품사 · 후리가나 예문\n" +
+                            "- Kotoba 프로젝트 자체 정제 및 작성 데이터",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLicenseDialog = false }) { Text("확인") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SettingsSectionCard(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    ElevatedCard(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(2.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SwitchSettingRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}

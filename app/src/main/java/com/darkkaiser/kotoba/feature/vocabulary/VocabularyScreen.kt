@@ -1,0 +1,669 @@
+package com.darkkaiser.kotoba.feature.vocabulary
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.darkkaiser.kotoba.core.model.JlptLevel
+import com.darkkaiser.kotoba.core.model.PartOfSpeech
+import com.darkkaiser.kotoba.core.model.WordSort
+import com.darkkaiser.kotoba.data.local.dao.WordWithState
+import com.darkkaiser.kotoba.data.local.dao.WordbookSummary
+import com.darkkaiser.kotoba.ui.components.EmptyStateView
+import com.darkkaiser.kotoba.ui.components.JlptBadge
+import com.darkkaiser.kotoba.ui.components.SourceBadge
+import com.darkkaiser.kotoba.ui.components.WordEditorDialog
+import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
+import com.darkkaiser.kotoba.ui.theme.SuccessLight
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun VocabularyScreen(
+    onOpenDetail: (Long) -> Unit,
+    viewModel: VocabularyViewModel = hiltViewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    var selectedTab by remember { mutableIntStateOf(0) } // 0: 전체 검색, 1: 나만의 단어장
+    var showFilterDialog by remember { mutableStateOf(false) }
+    var showBulkMenu by remember { mutableStateOf(false) }
+    var showTargetChoiceDialog by remember { mutableStateOf(false) }
+    var showBulkWordbookDialog by remember { mutableStateOf(false) }
+    var showAddWordDialog by remember { mutableStateOf(false) }
+    var editingWordbook by remember { mutableStateOf<WordbookSummary?>(null) }
+    var showCreateWordbookDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.snackbarMessage) {
+        state.snackbarMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearSnackbar()
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("단어장 · 검색", fontWeight = FontWeight.Bold)
+                        Text(
+                            "전체 ${state.totalAllWords} · 완료 ${state.totalMemorized} · 대상 ${state.totalTargets}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                actions = {
+                    if (selectedTab == 0) {
+                        IconButton(onClick = { showFilterDialog = true }) {
+                            Icon(Icons.Outlined.FilterList, contentDescription = "필터 및 정렬")
+                        }
+                        Box {
+                            IconButton(onClick = { showBulkMenu = true }) {
+                                Icon(Icons.Outlined.MoreVert, contentDescription = "일괄 작업")
+                            }
+                            DropdownMenu(expanded = showBulkMenu, onDismissRequest = { showBulkMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("검색 결과 모두 재암기") },
+                                    onClick = {
+                                        showBulkMenu = false
+                                        viewModel.bulkRememorizeFiltered()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("검색 결과 모두 암기완료") },
+                                    onClick = {
+                                        showBulkMenu = false
+                                        viewModel.bulkMemorizeCompletedFiltered()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("검색 결과 암기대상 설정") },
+                                    onClick = {
+                                        showBulkMenu = false
+                                        showTargetChoiceDialog = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("검색 결과 암기대상 해제") },
+                                    onClick = {
+                                        showBulkMenu = false
+                                        viewModel.bulkSetTargetFiltered(isTarget = false)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("검색 결과 단어장에 담기") },
+                                    onClick = {
+                                        showBulkMenu = false
+                                        showBulkWordbookDialog = true
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = {
+                    if (selectedTab == 0) showAddWordDialog = true
+                    else showCreateWordbookDialog = true
+                },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = if (selectedTab == 0) "단어 등록" else "단어장 생성")
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            ) {
+                SegmentedButton(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    shape = SegmentedButtonDefaults.itemShape(0, 2),
+                    label = { Text("전체 단어 (${state.words.size})") }
+                )
+                SegmentedButton(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    shape = SegmentedButtonDefaults.itemShape(1, 2),
+                    label = { Text("나만의 단어장 (${state.wordbooks.size})") }
+                )
+            }
+
+            if (selectedTab == 0) {
+                // 검색 입력창
+                OutlinedTextField(
+                    value = state.filter.query,
+                    onValueChange = viewModel::updateQuery,
+                    placeholder = { Text("한자, 히라가나, 한국어 뜻, 메모 검색...") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (state.filter.query.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.updateQuery("") }) {
+                                Icon(Icons.Outlined.Clear, contentDescription = "지우기")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+
+                // 활성 필터 요약 칩
+                if (state.activeWordbookName != null ||
+                    state.filter.selectedJlpt.size < JlptLevel.entries.size ||
+                    state.filter.selectedPos != null ||
+                    state.filter.targetFilter != TargetFilter.ALL ||
+                    state.filter.memorizedFilter != MemorizedFilter.ALL ||
+                    state.filter.sourceFilter != SourceFilter.ALL
+                ) {
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        state.activeWordbookName?.let { wbName ->
+                            FilterChip(
+                                selected = true,
+                                onClick = { viewModel.selectWordbookFilter(null) },
+                                label = { Text("단어장: $wbName ✕") }
+                            )
+                        }
+                        if (state.filter.sourceFilter != SourceFilter.ALL) {
+                            FilterChip(
+                                selected = true,
+                                onClick = { viewModel.updateFilter { it.copy(sourceFilter = SourceFilter.ALL) } },
+                                label = { Text("${state.filter.sourceFilter.label} ✕") }
+                            )
+                        }
+                        TextButton(onClick = viewModel::resetFilters) {
+                            Text("필터 초기화")
+                        }
+                    }
+                }
+
+                if (state.words.isEmpty()) {
+                    EmptyStateView(
+                        title = "조건에 맞는 단어가 없습니다",
+                        subtitle = "검색어나 필터를 완화하거나 우측 하단 + 버튼으로 새 단어를 등록해 보세요.",
+                        actionLabel = "필터 초기화",
+                        onAction = viewModel::resetFilters,
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 88.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        items(state.words, key = { it.id }) { word ->
+                            WordListRow(
+                                word = word,
+                                onClick = { onOpenDetail(viewModel.prepareDetailNavigation(word.id)) },
+                                onSpeak = { viewModel.speak(word) },
+                                onToggleTarget = { viewModel.toggleTarget(word) },
+                                onToggleMemorized = { viewModel.toggleMemorized(word) }
+                            )
+                        }
+                    }
+                }
+            } else {
+                // 나만의 단어장 탭
+                if (state.wordbooks.isEmpty()) {
+                    EmptyStateView(
+                        title = "나만의 단어장이 아직 없습니다",
+                        subtitle = "우측 하단 + 버튼을 눌러 '시험 직전 복습', '여행 회화' 같은 주제별 단어장을 만들어 보세요.",
+                        actionLabel = "첫 단어장 만들기",
+                        onAction = { showCreateWordbookDialog = true },
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        items(state.wordbooks, key = { it.id }) { wb ->
+                            ElevatedCard(
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        viewModel.selectWordbookFilter(wb.id)
+                                        selectedTab = 0
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        modifier = Modifier.size(44.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Outlined.Book, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                        }
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(wb.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                        if (wb.description.isNotBlank()) {
+                                            Text(wb.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        Text("${wb.wordCount}단어", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                    IconButton(onClick = { editingWordbook = wb }) {
+                                        Icon(Icons.Outlined.Edit, contentDescription = "수정")
+                                    }
+                                    IconButton(onClick = { viewModel.deleteWordbook(wb.id) }) {
+                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "삭제")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showFilterDialog) {
+        VocabularyFilterDialog(
+            filter = state.filter,
+            onDismiss = { showFilterDialog = false },
+            onApply = { newFilter ->
+                viewModel.updateFilter { newFilter }
+                showFilterDialog = false
+            }
+        )
+    }
+
+    if (showTargetChoiceDialog) {
+        AlertDialog(
+            onDismissRequest = { showTargetChoiceDialog = false },
+            title = { Text("검색 결과 암기대상 설정") },
+            text = {
+                Text(
+                    "검색 결과에 포함되지 않은 나머지 단어들의 암기대상을 해제할까요?\n\n" +
+                        "• [나머지 해제 후 설정]: 검색된 ${state.words.size}개 단어만 암기대상으로 집중 학습합니다.\n" +
+                        "• [기존 유지하고 추가]: 기존 암기대상을 유지하면서 검색된 단어를 추가합니다."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showTargetChoiceDialog = false
+                    viewModel.bulkSetTargetFiltered(isTarget = true, clearOthersFirst = true)
+                }) { Text("나머지 해제 후 설정") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showTargetChoiceDialog = false
+                    viewModel.bulkSetTargetFiltered(isTarget = true, clearOthersFirst = false)
+                }) { Text("기존 유지하고 추가") }
+            }
+        )
+    }
+
+    if (showBulkWordbookDialog) {
+        AlertDialog(
+            onDismissRequest = { showBulkWordbookDialog = false },
+            title = { Text("검색 결과 (${state.words.size}개) 단어장에 담기") },
+            text = {
+                if (state.wordbooks.isEmpty()) {
+                    Text("먼저 '나만의 단어장' 탭에서 단어장을 생성해 주세요.")
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        state.wordbooks.forEach { wb ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        viewModel.bulkAddFilteredToWordbook(wb.id, wb.name)
+                                        showBulkWordbookDialog = false
+                                    }
+                            ) {
+                                Text("${wb.name} (${wb.wordCount}단어)", modifier = Modifier.padding(12.dp), fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showBulkWordbookDialog = false }) { Text("닫기") }
+            }
+        )
+    }
+
+    if (showAddWordDialog) {
+        WordEditorDialog(
+            editingWord = null,
+            wordbooks = state.wordbooks,
+            onDismiss = { showAddWordDialog = false },
+            onSave = { payload ->
+                viewModel.addUserWord(payload)
+                showAddWordDialog = false
+            }
+        )
+    }
+
+    if (showCreateWordbookDialog || editingWordbook != null) {
+        val target = editingWordbook
+        var name by remember(target) { mutableStateOf(target?.name.orEmpty()) }
+        var desc by remember(target) { mutableStateOf(target?.description.orEmpty()) }
+
+        AlertDialog(
+            onDismissRequest = {
+                showCreateWordbookDialog = false
+                editingWordbook = null
+            },
+            title = { Text(if (target == null) "새 단어장 만들기" else "단어장 수정") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("단어장 이름 *") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = desc,
+                        onValueChange = { desc = it },
+                        label = { Text("설명 (선택)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = name.isNotBlank(),
+                    onClick = {
+                        if (target == null) viewModel.createWordbook(name, desc)
+                        else viewModel.renameWordbook(target.id, name, desc)
+                        showCreateWordbookDialog = false
+                        editingWordbook = null
+                    }
+                ) { Text("저장") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showCreateWordbookDialog = false
+                    editingWordbook = null
+                }) { Text("취소") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun WordListRow(
+    word: WordWithState,
+    onClick: () -> Unit,
+    onSpeak: () -> Unit,
+    onToggleTarget: () -> Unit,
+    onToggleMemorized: () -> Unit
+) {
+    val jpFont = LocalJapaneseFontFamily.current
+
+    ElevatedCard(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = word.expression,
+                        fontSize = 18.sp,
+                        fontFamily = jpFont,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = word.reading,
+                        fontSize = 13.sp,
+                        fontFamily = jpFont,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = word.meaning,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    JlptBadge(word.jlptLevel)
+                    SourceBadge(word.source)
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (word.isTarget) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.clickable(onClick = onToggleTarget)
+                    ) {
+                        Text(
+                            text = if (word.isTarget) "대상" else "비대상",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (word.isTarget) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (word.isMemorized) SuccessLight.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.clickable(onClick = onToggleMemorized)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            if (word.isMemorized) {
+                                Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = SuccessLight, modifier = Modifier.size(12.dp))
+                                Spacer(Modifier.width(3.dp))
+                            }
+                            Text(
+                                text = if (word.isMemorized) "완료 ${word.memorizedCount}" else "미암기",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (word.isMemorized) SuccessLight else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+            IconButton(onClick = onSpeak) {
+                Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "발음 듣기", tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VocabularyFilterDialog(
+    filter: VocabularyFilter,
+    onDismiss: () -> Unit,
+    onApply: (VocabularyFilter) -> Unit
+) {
+    var jlptSet by remember { mutableStateOf(filter.selectedJlpt) }
+    var pos by remember { mutableStateOf(filter.selectedPos) }
+    var target by remember { mutableStateOf(filter.targetFilter) }
+    var mem by remember { mutableStateOf(filter.memorizedFilter) }
+    var src by remember { mutableStateOf(filter.sourceFilter) }
+    var sort by remember { mutableStateOf(filter.sort) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("검색 필터 및 정렬", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("JLPT 급수", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    JlptLevel.entries.forEach { lv ->
+                        val selected = lv in jlptSet
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                jlptSet = if (selected && jlptSet.size > 1) jlptSet - lv else jlptSet + lv
+                            },
+                            label = { Text(lv.label) }
+                        )
+                    }
+                }
+
+                Text("암기대상 여부", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TargetFilter.entries.forEach { t ->
+                        FilterChip(selected = target == t, onClick = { target = t }, label = { Text(t.label) })
+                    }
+                }
+
+                Text("암기완료 여부", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MemorizedFilter.entries.forEach { m ->
+                        FilterChip(selected = mem == m, onClick = { mem = m }, label = { Text(m.label) })
+                    }
+                }
+
+                Text("단어 출처", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SourceFilter.entries.forEach { s ->
+                        FilterChip(selected = src == s, onClick = { src = s }, label = { Text(s.label) })
+                    }
+                }
+
+                Text("품사", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = pos == null, onClick = { pos = null }, label = { Text("전체") })
+                    listOf(PartOfSpeech.NOUN, PartOfSpeech.VERB, PartOfSpeech.ADJ_I, PartOfSpeech.ADJ_NA, PartOfSpeech.ADV, PartOfSpeech.EXPR).forEach { p ->
+                        FilterChip(selected = pos == p, onClick = { pos = p }, label = { Text(p.labelKo) })
+                    }
+                }
+
+                Text("정렬", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    WordSort.entries.forEach { s ->
+                        FilterChip(selected = sort == s, onClick = { sort = s }, label = { Text(s.label) })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onApply(
+                    filter.copy(
+                        selectedJlpt = jlptSet,
+                        selectedPos = pos,
+                        targetFilter = target,
+                        memorizedFilter = mem,
+                        sourceFilter = src,
+                        sort = sort
+                    )
+                )
+            }) { Text("적용") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("취소") }
+        }
+    )
+}

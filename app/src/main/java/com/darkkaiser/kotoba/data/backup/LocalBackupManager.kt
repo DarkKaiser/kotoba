@@ -1,0 +1,333 @@
+package com.darkkaiser.kotoba.data.backup
+
+import androidx.room.withTransaction
+import com.darkkaiser.kotoba.data.local.KotobaDatabase
+import com.darkkaiser.kotoba.data.local.entity.StudyLogEntity
+import com.darkkaiser.kotoba.data.local.entity.UserStudyStateEntity
+import com.darkkaiser.kotoba.data.local.entity.WordEntity
+import com.darkkaiser.kotoba.data.local.entity.WordExampleEntity
+import com.darkkaiser.kotoba.data.local.entity.WordbookEntity
+import com.darkkaiser.kotoba.data.local.entity.WordbookItemEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Serializable
+data class KotobaBackupPayload(
+    val schemaVersion: Int = 1,
+    val exportedAt: Long,
+    val customWords: List<BackupCustomWord> = emptyList(),
+    val studyStates: List<BackupStudyState> = emptyList(),
+    val userExamples: List<BackupUserExample> = emptyList(),
+    val wordbooks: List<BackupWordbook> = emptyList(),
+    val studyLogs: List<BackupStudyLog> = emptyList()
+)
+
+@Serializable
+data class BackupCustomWord(
+    val key: String, // "USER:<expression>|<reading>"
+    val expression: String,
+    val reading: String,
+    val meaning: String,
+    val jlptLevel: String,
+    val posCodes: String,
+    val pitchHint: String = "",
+    val createdAt: Long,
+    val updatedAt: Long
+)
+
+@Serializable
+data class BackupStudyState(
+    val wordKey: String, // "MASTER:<master_id>" or "USER:<expression>|<reading>"
+    val isTarget: Boolean,
+    val isMemorized: Boolean,
+    val memorizedCount: Int,
+    val isHidden: Boolean,
+    val personalMemo: String,
+    val srsRepetition: Int,
+    val srsIntervalDays: Int,
+    val srsEaseFactor: Float,
+    val nextReviewAt: Long,
+    val lastStudiedAt: Long
+)
+
+@Serializable
+data class BackupUserExample(
+    val wordKey: String,
+    val sentenceRuby: String,
+    val translation: String,
+    val sortOrder: Int
+)
+
+@Serializable
+data class BackupWordbook(
+    val name: String,
+    val description: String,
+    val colorHex: Long,
+    val createdAt: Long,
+    val wordKeys: List<String>
+)
+
+@Serializable
+data class BackupStudyLog(
+    val studyDate: String,
+    val wordKey: String,
+    val mode: String,
+    val isCorrect: Boolean,
+    val studiedAt: Long
+)
+
+data class BackupRestoreSummary(
+    val customWordsRestored: Int,
+    val studyStatesRestored: Int,
+    val wordbooksRestored: Int,
+    val logsRestored: Int
+)
+
+object BackupCodec {
+    private val json = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    fun encode(payload: KotobaBackupPayload): String =
+        json.encodeToString(KotobaBackupPayload.serializer(), payload)
+
+    fun decode(raw: String): KotobaBackupPayload =
+        json.decodeFromString(KotobaBackupPayload.serializer(), raw)
+
+    fun makeWordKey(word: WordEntity): String =
+        if (word.source == "MASTER" && !word.masterId.isNullOrBlank()) {
+            "MASTER:${word.masterId}"
+        } else {
+            "USER:${word.expression}|${word.reading}"
+        }
+}
+
+@Singleton
+class LocalBackupManager @Inject constructor(
+    private val database: KotobaDatabase
+) {
+    suspend fun exportToJson(): String = withContext(Dispatchers.IO) {
+        val wordDao = database.wordDao()
+        val stateDao = database.studyStateDao()
+        val wordbookDao = database.wordbookDao()
+        val logDao = database.studyLogDao()
+
+        val allMasters = wordDao.getAllMasterWords()
+        val allUsers = wordDao.getAllUserWords()
+        val wordById = (allMasters + allUsers).associateBy { it.id }
+
+        val customWords = allUsers.map { w ->
+            BackupCustomWord(
+                key = BackupCodec.makeWordKey(w),
+                expression = w.expression,
+                reading = w.reading,
+                meaning = w.meaning,
+                jlptLevel = w.jlptLevel,
+                posCodes = w.posCodes,
+                pitchHint = w.pitchHint,
+                createdAt = w.createdAt,
+                updatedAt = w.updatedAt
+            )
+        }
+
+        val studyStates = stateDao.getAll().mapNotNull { s ->
+            val word = wordById[s.wordId] ?: return@mapNotNull null
+            BackupStudyState(
+                wordKey = BackupCodec.makeWordKey(word),
+                isTarget = s.isTarget,
+                isMemorized = s.isMemorized,
+                memorizedCount = s.memorizedCount,
+                isHidden = s.isHidden,
+                personalMemo = s.personalMemo,
+                srsRepetition = s.srsRepetition,
+                srsIntervalDays = s.srsIntervalDays,
+                srsEaseFactor = s.srsEaseFactor,
+                nextReviewAt = s.nextReviewAt,
+                lastStudiedAt = s.lastStudiedAt
+            )
+        }
+
+        val userExamples = wordDao.getAllUserExamples().mapNotNull { ex ->
+            val word = wordById[ex.wordId] ?: return@mapNotNull null
+            BackupUserExample(
+                wordKey = BackupCodec.makeWordKey(word),
+                sentenceRuby = ex.sentenceRuby,
+                translation = ex.translation,
+                sortOrder = ex.sortOrder
+            )
+        }
+
+        val itemsByWb = wordbookDao.getAllWordbookItems().groupBy { it.wordbookId }
+        val wordbooks = wordbookDao.getAllWordbooks().map { wb ->
+            val keys = itemsByWb[wb.id].orEmpty().mapNotNull { item ->
+                wordById[item.wordId]?.let(BackupCodec::makeWordKey)
+            }
+            BackupWordbook(
+                name = wb.name,
+                description = wb.description,
+                colorHex = wb.colorHex,
+                createdAt = wb.createdAt,
+                wordKeys = keys
+            )
+        }
+
+        val logs = logDao.getAll().mapNotNull { log ->
+            val word = wordById[log.wordId] ?: return@mapNotNull null
+            BackupStudyLog(
+                studyDate = log.studyDate,
+                wordKey = BackupCodec.makeWordKey(word),
+                mode = log.mode,
+                isCorrect = log.isCorrect,
+                studiedAt = log.studiedAt
+            )
+        }
+
+        BackupCodec.encode(
+            KotobaBackupPayload(
+                schemaVersion = 1,
+                exportedAt = System.currentTimeMillis(),
+                customWords = customWords,
+                studyStates = studyStates,
+                userExamples = userExamples,
+                wordbooks = wordbooks,
+                studyLogs = logs
+            )
+        )
+    }
+
+    suspend fun importFromJson(rawJson: String, overwriteExisting: Boolean): BackupRestoreSummary =
+        withContext(Dispatchers.IO) {
+            val payload = BackupCodec.decode(rawJson)
+            var customRestored = 0
+            var statesRestored = 0
+            var wordbooksRestored = 0
+            var logsRestored = 0
+
+            database.withTransaction {
+                val wordDao = database.wordDao()
+                val stateDao = database.studyStateDao()
+                val wordbookDao = database.wordbookDao()
+                val logDao = database.studyLogDao()
+
+                if (overwriteExisting) {
+                    wordbookDao.deleteAllWordbooks()
+                    logDao.deleteAll()
+                    wordDao.deleteAllUserWords()
+                    stateDao.deleteAll()
+                }
+
+                // 기존 key -> wordId 맵 구성
+                val keyToId = HashMap<String, Long>()
+                (wordDao.getAllMasterWords() + wordDao.getAllUserWords()).forEach { w ->
+                    keyToId[BackupCodec.makeWordKey(w)] = w.id
+                }
+
+                // 1. 사용자 단어 복원
+                for (cw in payload.customWords) {
+                    val existingId = keyToId[cw.key]
+                    if (existingId == null) {
+                        val id = wordDao.insertWord(
+                            WordEntity(
+                                masterId = null,
+                                source = "USER",
+                                expression = cw.expression,
+                                reading = cw.reading,
+                                meaning = cw.meaning,
+                                jlptLevel = cw.jlptLevel,
+                                posCodes = cw.posCodes,
+                                pitchHint = cw.pitchHint,
+                                isActive = true,
+                                createdAt = cw.createdAt,
+                                updatedAt = cw.updatedAt
+                            )
+                        )
+                        keyToId[cw.key] = id
+                        customRestored++
+                    }
+                }
+
+                // 2. 학습 상태 복원
+                for (st in payload.studyStates) {
+                    val wordId = keyToId[st.wordKey] ?: continue
+                    stateDao.upsert(
+                        UserStudyStateEntity(
+                            wordId = wordId,
+                            isTarget = st.isTarget,
+                            isMemorized = st.isMemorized,
+                            memorizedCount = st.memorizedCount,
+                            isHidden = st.isHidden,
+                            personalMemo = st.personalMemo,
+                            srsRepetition = st.srsRepetition,
+                            srsIntervalDays = st.srsIntervalDays,
+                            srsEaseFactor = st.srsEaseFactor,
+                            nextReviewAt = st.nextReviewAt,
+                            lastStudiedAt = st.lastStudiedAt
+                        )
+                    )
+                    statesRestored++
+                }
+
+                // 누락된 마스터 단어의 기본 학습상태 보장
+                val defaultStates = wordDao.getAllMasterWords().map { UserStudyStateEntity(wordId = it.id, isTarget = true) }
+                defaultStates.chunked(500).forEach { stateDao.insertIgnoreAll(it) }
+
+                // 3. 사용자 예문 복원
+                for (ex in payload.userExamples) {
+                    val wordId = keyToId[ex.wordKey] ?: continue
+                    wordDao.insertExample(
+                        WordExampleEntity(
+                            wordId = wordId,
+                            masterExampleId = null,
+                            sentenceRuby = ex.sentenceRuby,
+                            translation = ex.translation,
+                            source = "USER",
+                            sortOrder = ex.sortOrder
+                        )
+                    )
+                }
+
+                // 4. 나만의 단어장 복원
+                val existingWbByName = wordbookDao.getAllWordbooks().associateBy { it.name }
+                for (wb in payload.wordbooks) {
+                    val wbId = existingWbByName[wb.name]?.id ?: wordbookDao.insertWordbook(
+                        WordbookEntity(
+                            name = wb.name,
+                            description = wb.description,
+                            colorHex = wb.colorHex,
+                            createdAt = wb.createdAt
+                        )
+                    )
+                    val items = wb.wordKeys.mapNotNull { k ->
+                        keyToId[k]?.let { wid -> WordbookItemEntity(wordbookId = wbId, wordId = wid, addedAt = wb.createdAt) }
+                    }
+                    if (items.isNotEmpty()) wordbookDao.addWordsToWordbook(items)
+                    wordbooksRestored++
+                }
+
+                // 5. 학습 로그 복원
+                val logEntities = payload.studyLogs.mapNotNull { l ->
+                    keyToId[l.wordKey]?.let { wid ->
+                        StudyLogEntity(
+                            studyDate = l.studyDate,
+                            wordId = wid,
+                            mode = l.mode,
+                            isCorrect = l.isCorrect,
+                            studiedAt = l.studiedAt
+                        )
+                    }
+                }
+                if (logEntities.isNotEmpty()) {
+                    logEntities.chunked(500).forEach { logDao.insertAll(it) }
+                    logsRestored = logEntities.size
+                }
+            }
+
+            BackupRestoreSummary(customRestored, statesRestored, wordbooksRestored, logsRestored)
+        }
+}

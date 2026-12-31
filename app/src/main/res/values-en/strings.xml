@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kotoba - Japanese Vocabulary</string>
+    <string name="app_short_name">Kotoba</string>
+    <string name="tab_study">Study</string>
+    <string name="tab_vocabulary">Words</string>
+    <string name="tab_quiz">Quiz</string>
+    <string name="tab_stats">Stats</string>
+    <string name="settings_title">Settings</string>
+    <string name="detail_title">Word Detail</string>
+    <string name="notification_channel_review_name">Daily Review Reminder</string>
+    <string name="notification_channel_review_desc">Spaced repetition daily Japanese vocabulary review reminder</string>
+</resources>
