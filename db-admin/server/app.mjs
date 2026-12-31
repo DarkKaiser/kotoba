@@ -797,11 +797,13 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const now = Date.now();
         let inserted = 0;
         let updated = 0;
+        let unchanged = 0;
         let replacedExampleWordCount = 0;
         const skippedWords = [];
         const skippedExamples = [];
         const warnings = [];
-        const findStmt = db.prepare('SELECT master_id FROM words WHERE master_id = ?');
+        const findStmt = db.prepare('SELECT * FROM words WHERE master_id = ?');
+        const findExStmt = db.prepare('SELECT example_id, sentence_ruby, translation, sort_order FROM word_examples WHERE master_id = ? ORDER BY sort_order, example_id');
         const findPairStmt = db.prepare('SELECT master_id, is_active FROM words WHERE expression = ? AND reading = ?');
         const validPosCodes = new Set(db.prepare('SELECT code FROM pos_codes').all().map(r => r.code));
         const simulatedNewIds = new Set();
@@ -857,26 +859,12 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           const active = raw.is_active === 0 ? 0 : 1;
           const masterId = rawId || (dryRun ? `__AUTO_${jlpt}_${idx}` : generateNextMasterId(db, jlpt));
 
-          const exists = Boolean(rawId && (findStmt.get(rawId) || simulatedNewIds.has(rawId)));
-          if (exists) {
-            updated++;
-          } else {
-            inserted++;
-            if (rawId) simulatedNewIds.add(rawId);
-            const dupPairs = findPairStmt.all(expr, read).filter(d => !rawId || d.master_id !== rawId);
-            if (dupPairs.length > 0) {
-              warnings.push({
-                index: idx,
-                master_id: rawId || '(자동 채번)',
-                expression: expr,
-                reason: `동일한 표기·읽기 단어가 이미 DB에 있습니다: ${dupPairs.map(d => d.master_id).join(', ')}`,
-              });
-            }
-          }
+          const existingRow = rawId ? findStmt.get(rawId) : null;
+          const existsInSimulated = Boolean(rawId && simulatedNewIds.has(rawId));
+          const exists = Boolean(existingRow || existsInSimulated);
 
           let validExamples = null;
           if (Array.isArray(raw.examples)) {
-            if (exists) replacedExampleWordCount++;
             validExamples = [];
             raw.examples.forEach((ex, exIdx) => {
               const sentenceRuby = String(ex?.sentence_ruby || '').trim();
@@ -903,6 +891,72 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             });
           }
 
+          if (exists && existingRow) {
+            const wordChanged = existingRow.expression !== expr
+              || existingRow.reading !== read
+              || existingRow.meaning !== mean
+              || existingRow.jlpt_level !== jlpt
+              || String(existingRow.pos_codes || '') !== pos
+              || String(existingRow.pitch_hint || '') !== pitch
+              || Number(existingRow.is_active) !== active;
+
+            let examplesChanged = false;
+            if (validExamples !== null) {
+              const existingExamples = findExStmt.all(rawId);
+              if (existingExamples.length !== validExamples.length) {
+                examplesChanged = true;
+              } else {
+                for (let i = 0; i < existingExamples.length; i++) {
+                  if (
+                    existingExamples[i].sentence_ruby !== validExamples[i].sentence_ruby
+                    || existingExamples[i].translation !== validExamples[i].translation
+                  ) {
+                    examplesChanged = true;
+                    break;
+                  }
+                }
+              }
+            }
+
+            if (!wordChanged && !examplesChanged) {
+              unchanged++;
+              continue;
+            }
+            updated++;
+            if (examplesChanged) replacedExampleWordCount++;
+            plan.push({
+              masterId,
+              rawId,
+              expr,
+              read,
+              mean,
+              jlpt,
+              pos,
+              pitch,
+              active,
+              validExamples,
+              examplesChanged,
+            });
+            continue;
+          }
+
+          if (exists) {
+            updated++;
+            if (validExamples !== null) replacedExampleWordCount++;
+          } else {
+            inserted++;
+            if (rawId) simulatedNewIds.add(rawId);
+            const dupPairs = findPairStmt.all(expr, read).filter(d => !rawId || d.master_id !== rawId);
+            if (dupPairs.length > 0) {
+              warnings.push({
+                index: idx,
+                master_id: rawId || '(자동 채번)',
+                expression: expr,
+                reason: `동일한 표기·읽기 단어가 이미 DB에 있습니다: ${dupPairs.map(d => d.master_id).join(', ')}`,
+              });
+            }
+          }
+
           plan.push({
             masterId,
             rawId,
@@ -914,6 +968,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             pitch,
             active,
             validExamples,
+            examplesChanged: validExamples !== null,
           });
         }
 
@@ -924,6 +979,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             total: items.length,
             inserted,
             updated,
+            unchanged,
             replacedExampleWordCount,
             skippedWords,
             skippedExamples,
@@ -952,7 +1008,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
               insWord.run(actualId, row.expr, row.read, row.mean, row.jlpt, row.pos, row.pitch, row.active, now, now);
             }
 
-            if (row.validExamples !== null) {
+            if (row.validExamples !== null && row.examplesChanged) {
               delEx.run(actualId);
               row.validExamples.forEach((ex, i) => {
                 insEx.run(ex.example_id || `EX_${actualId}_${i + 1}`, actualId, ex.sentence_ruby, ex.translation, i);
@@ -971,6 +1027,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           total: items.length,
           inserted,
           updated,
+          unchanged,
           replacedExampleWordCount,
           skippedWords,
           skippedExamples,

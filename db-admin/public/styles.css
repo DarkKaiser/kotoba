@@ -129,6 +129,19 @@ body {
   padding: 12px; border-radius: var(--radius); margin-bottom: 12px;
 }
 .filter-bar input[type="text"] { flex: 1; min-width: 220px; }
+.sort-control-group { display: inline-flex; align-items: stretch; gap: 4px; }
+.btn-sort-dir { min-width: 32px; padding: 4px 8px; }
+.is-filter-active {
+  border-color: var(--primary) !important;
+  background: #eef4fc !important;
+  color: var(--primary) !important;
+  font-weight: 600;
+}
+.checkbox-inline.is-filter-active {
+  padding: 5px 8px;
+  border: 1px solid var(--primary);
+  border-radius: 7px;
+}
 
 input[type="text"], input[type="number"], select, textarea {
   padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px;
@@ -175,6 +188,20 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary-sof
 }
 .bulk-summary-wrap { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .bulk-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.bulk-pos-picker { position: relative; }
+.bulk-pos-picker summary { list-style: none; user-select: none; }
+.bulk-pos-picker summary::-webkit-details-marker { display: none; }
+.bulk-pos-popover {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 30;
+  width: 340px; max-width: 90vw; padding: 10px;
+  background: var(--surface); border: 1px solid #bfd3f2; border-radius: 9px;
+  box-shadow: 0 8px 24px rgba(15, 22, 36, 0.14);
+}
+.bulk-pos-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+.bulk-pos-popover-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding-top: 8px; border-top: 1px dashed var(--border);
+}
 .bulk-chip-list {
   display: flex; flex-wrap: wrap; gap: 6px; max-height: 110px; overflow-y: auto;
   padding-top: 8px; border-top: 1px dashed #bfd3f2;
@@ -341,6 +368,24 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary-sof
 }
 .inline-form-footer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .form-error-hint { font-size: 12px; color: var(--danger); }
+.form-warn-hint { font-size: 11.5px; color: #8c5a00; font-weight: 500; }
+.ruby-missing-warn {
+  margin-top: 5px; font-size: 11.5px; color: #8c5a00;
+  background: #fff4e5; border: 1px solid #f0c078; border-radius: 5px;
+  padding: 2px 7px; display: inline-block;
+}
+.import-schema-hint { margin-top: 12px; font-size: 12px; color: var(--muted); }
+.import-schema-hint summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+.import-schema-pre {
+  margin: 8px 0 0; padding: 10px; border-radius: 7px;
+  background: #f6f4ef; border: 1px solid var(--border);
+  font-size: 11.5px; line-height: 1.45; overflow-x: auto; color: var(--text);
+}
+.build-diff-summary {
+  background: var(--success-soft); border: 1px solid #8cc9b0; color: #196348;
+  border-radius: 7px; padding: 8px 10px; margin-top: 10px; font-size: 12.5px; font-weight: 600;
+}
+.row-updated-sub { display: block; font-size: 10.5px; color: var(--muted); margin-top: 1px; font-weight: 400; }
 .example-edit-form { display: flex; flex-direction: column; gap: 8px; }
 .ruby-preview-box {
   background: #fff; border: 1px solid var(--border); border-radius: 7px;

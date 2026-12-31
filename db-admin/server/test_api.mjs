@@ -339,7 +339,44 @@ try {
   assert.equal(missingStroke.status, 200);
   assert.ok(missingStroke.json.total > 0);
 
-  console.log('ALL 25 db-admin API tests passed!');
+  // 26. Import JSON diff check (unchanged word skips UPDATE & preserves updated_at)
+  const sampleWordRes = await req('/api/words?jlpt=N5&pageSize=10');
+  const sampleId = sampleWordRes.json.items[0].master_id;
+  const sampleDetail = await req(`/api/words/${sampleId}`);
+  const origUpdatedAt = sampleDetail.json.updated_at;
+  await new Promise(r => setTimeout(r, 15));
+  const unchangedImport = await req('/api/import/json', {
+    method: 'POST',
+    body: JSON.stringify({
+      dryRun: false,
+      items: [
+        {
+          master_id: sampleDetail.json.master_id,
+          expression: sampleDetail.json.expression,
+          reading: sampleDetail.json.reading,
+          meaning: sampleDetail.json.meaning,
+          jlpt_level: sampleDetail.json.jlpt_level,
+          pos_codes: sampleDetail.json.pos_codes,
+          pitch_hint: sampleDetail.json.pitch_hint || '',
+          is_active: sampleDetail.json.is_active,
+          examples: sampleDetail.json.examples.map(e => ({
+            sentence_ruby: e.sentence_ruby,
+            translation: e.translation,
+          })),
+        },
+      ],
+    }),
+  });
+  assert.equal(unchangedImport.status, 200);
+  assert.equal(unchangedImport.json.inserted, 0);
+  assert.equal(unchangedImport.json.updated, 0);
+  assert.equal(unchangedImport.json.unchanged, 1);
+  assert.equal(unchangedImport.json.replacedExampleWordCount, 0);
+
+  const afterSampleDetail = await req(`/api/words/${sampleId}`);
+  assert.equal(afterSampleDetail.json.updated_at, origUpdatedAt);
+
+  console.log('ALL 26 db-admin API tests passed!');
 } finally {
   await close();
   fs.rmSync(tmpDir, { recursive: true, force: true });

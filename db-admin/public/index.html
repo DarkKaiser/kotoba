@@ -45,6 +45,7 @@
           <li><kbd>Ctrl+S</kbd> 현재 폼 저장</li>
           <li><kbd>Esc</kbd> 드로어/모달 닫기</li>
           <li><kbd>Alt+←/→</kbd> 이전/다음 단어</li>
+          <li><kbd>Alt+N</kbd> 새 단어/한자 등록</li>
           <li><kbd>?</kbd> 단축키 안내 토글</li>
         </ul>
       </details>
@@ -80,14 +81,17 @@
             <option value="all">전체 (비활성 포함)</option>
             <option value="0">비활성만</option>
           </select>
-          <select id="wordSortSelect">
-            <option value="id">ID순</option>
-            <option value="jlpt">급수순</option>
-            <option value="expression">표기순</option>
-            <option value="reading">가나순</option>
-            <option value="example_count">예문수순</option>
-            <option value="updated">최근 수정순</option>
-          </select>
+          <div class="sort-control-group">
+            <select id="wordSortSelect">
+              <option value="id">ID순</option>
+              <option value="jlpt">급수순</option>
+              <option value="expression">표기순</option>
+              <option value="reading">가나순</option>
+              <option value="example_count">예문수순</option>
+              <option value="updated">최근 수정순</option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm btn-sort-dir" id="btnWordSortDir" title="정렬 방향 전환 (오름/내림차순)">▲</button>
+          </div>
           <label class="checkbox-inline">
             <input type="checkbox" id="wordNoExampleCheck" />
             예문 누락만
@@ -120,8 +124,16 @@
                 <option value="NONE">미분류</option>
               </select>
               <button type="button" class="btn btn-secondary btn-sm" id="btnBulkSetJlpt">급수 일괄 변경</button>
-              <select id="bulkPosSelect" title="변경할 품사 선택"></select>
-              <button type="button" class="btn btn-secondary btn-sm" id="btnBulkSetPos">품사 일괄 변경</button>
+              <details class="bulk-pos-picker" id="bulkPosPicker">
+                <summary class="btn btn-secondary btn-sm" id="bulkPosSummary">품사 선택</summary>
+                <div class="bulk-pos-popover">
+                  <div class="bulk-pos-chips" id="bulkPosChips"></div>
+                  <div class="bulk-pos-popover-foot">
+                    <span class="hint">복수 선택 가능 · 기존 품사 전체 덮어쓰기</span>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnBulkSetPos">품사 일괄 변경</button>
+                  </div>
+                </div>
+              </details>
               <button type="button" class="btn btn-secondary btn-sm" id="btnBulkExportJson" title="선택한 단어만 JSON으로 내보내기">선택 JSON</button>
               <button type="button" class="btn btn-secondary btn-sm" id="btnBulkActivate">일괄 활성화</button>
               <button type="button" class="btn btn-danger btn-sm" id="btnBulkDeactivate">일괄 비활성화</button>
@@ -267,6 +279,24 @@
               <button type="button" class="btn btn-primary hidden" id="btnConfirmImportJson">가져오기 실행</button>
             </div>
             <div id="importPreviewBox" class="import-report hidden"></div>
+            <details class="import-schema-hint">
+              <summary>지원 JSON 형식 예시 보기</summary>
+              <pre class="import-schema-pre">[
+  {
+    "master_id": "N5_0001",        // 선택 (생략 시 자동 채번)
+    "expression": "会う",           // 필수
+    "reading": "あう",              // 필수
+    "meaning": "만나다",            // 필수
+    "jlpt_level": "N5",            // N5~N1, NONE
+    "pos_codes": "VERB",           // 복수 품사는 쉼표 구분 (예: NOUN,SURU_VERB)
+    "pitch_hint": "",              // 선택
+    "is_active": 1,                // 선택 (0=비활성, 기본 1)
+    "examples": [                  // 선택 (생략 시 기존 예문 유지)
+      { "sentence_ruby": "{友達|ともだち}に{会|あ}う。", "translation": "친구를 만나다." }
+    ]
+  }
+]</pre>
+            </details>
           </div>
         </div>
       </section>
@@ -325,6 +355,7 @@
               <input type="text" id="fReading" required placeholder="예: きょう" />
               <button type="button" class="btn btn-secondary btn-sm btn-tts" id="btnSpeakReading" title="일본어 발음 듣기">🔊 듣기</button>
             </div>
+            <span class="form-warn-hint hidden" id="fReadingWarnHint"></span>
           </div>
         </div>
 
