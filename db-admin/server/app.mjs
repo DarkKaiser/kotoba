@@ -252,6 +252,7 @@ function buildWordFilter(url, baseDir, db, { defaultActive = '1' } = {}) {
   const active = (url.searchParams.get('active') ?? defaultActive).trim();
   const noExample = url.searchParams.get('noExample') === '1';
   const unmarkedRuby = url.searchParams.get('unmarkedRuby') === '1';
+  const rubyError = url.searchParams.get('rubyError') === '1';
   const changedSinceBuild = url.searchParams.get('changedSinceBuild') === '1';
   const includeExamples = url.searchParams.get('includeExamples') === '1';
   const idsParam = (url.searchParams.get('ids') || '').trim();
@@ -299,6 +300,22 @@ function buildWordFilter(url, baseDir, db, { defaultActive = '1' } = {}) {
     const matchedIds = new Set();
     for (const r of exRows) {
       if (!validateRubySyntax(r.sentence_ruby) && extractUnmarkedKanji(r.sentence_ruby).length > 0) {
+        matchedIds.add(r.master_id);
+      }
+    }
+    if (matchedIds.size > 0) {
+      const list = Array.from(matchedIds);
+      where.push(`w.master_id IN (${list.map(() => '?').join(',')})`);
+      params.push(...list);
+    } else {
+      where.push('1 = 0');
+    }
+  }
+  if (rubyError && db) {
+    const exRows = db.prepare('SELECT master_id, sentence_ruby FROM word_examples').all();
+    const matchedIds = new Set();
+    for (const r of exRows) {
+      if (validateRubySyntax(r.sentence_ruby)) {
         matchedIds.add(r.master_id);
       }
     }
@@ -387,6 +404,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
 
   const backupDir = path.join(path.dirname(resolvedDbPath), '.backups');
   const MAX_BACKUPS = 10;
+  const backupMetaCache = new Map();
 
   let db = new DatabaseSync(resolvedDbPath);
   db.exec('PRAGMA foreign_keys = ON');
@@ -396,10 +414,46 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
     return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}_${pad(date.getMilliseconds(), 3)}`;
   }
 
+  function inspectBackupSummary(fullPath, filename, stat) {
+    const cacheKey = `${filename}:${stat.size}:${stat.mtimeMs}`;
+    if (backupMetaCache.has(cacheKey)) return backupMetaCache.get(cacheKey);
+    let summary = null;
+    let snapDb = null;
+    try {
+      snapDb = new DatabaseSync(fullPath, { readOnly: true });
+      const verRow = snapDb.prepare("SELECT value FROM master_meta WHERE key = 'version'").get();
+      const activeWords = snapDb.prepare('SELECT COUNT(*) as c FROM words WHERE is_active = 1').get().c;
+      const activeExamples = snapDb.prepare(`
+        SELECT COUNT(*) as c
+        FROM word_examples e
+        INNER JOIN words w ON w.master_id = e.master_id
+        WHERE w.is_active = 1
+      `).get().c;
+      const hanja = snapDb.prepare('SELECT COUNT(*) as c FROM hanja').get().c;
+      summary = {
+        version: Number(verRow?.value || 1),
+        activeWords,
+        activeExamples,
+        hanja,
+      };
+    } catch {
+      summary = null;
+    } finally {
+      try { snapDb?.close(); } catch {}
+    }
+    backupMetaCache.set(cacheKey, summary);
+    return summary;
+  }
+
   function listDbBackups() {
     if (!fs.existsSync(backupDir)) return [];
     const files = fs.readdirSync(backupDir)
       .filter(f => /^master_source_[\w-]+\.db$/.test(f));
+    const aliveNames = new Set(files);
+    for (const key of backupMetaCache.keys()) {
+      const name = key.split(':')[0];
+      if (!aliveNames.has(name)) backupMetaCache.delete(key);
+    }
     return files
       .map(filename => {
         const fullPath = path.join(backupDir, filename);
@@ -408,6 +462,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           filename,
           sizeBytes: stat.size,
           createdAt: stat.mtimeMs,
+          summary: inspectBackupSummary(fullPath, filename, stat),
         };
       })
       .sort((a, b) => b.createdAt - a.createdAt || b.filename.localeCompare(a.filename));
@@ -750,12 +805,17 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           const existsStmt = db.prepare('SELECT master_id, jlpt_level FROM words WHERE master_id = ?');
           const updStmt = db.prepare('UPDATE words SET jlpt_level = ?, updated_at = ? WHERE master_id = ?');
           const previous = [];
+          let unchanged = 0;
           db.exec('BEGIN TRANSACTION');
           try {
             for (const id of masterIds) {
               const row = existsStmt.get(id);
               if (!row) {
                 failed.push({ masterId: id, reason: '단어를 찾을 수 없음' });
+                continue;
+              }
+              if (row.jlpt_level === jlptLevel) {
+                unchanged++;
                 continue;
               }
               previous.push({ masterId: id, jlpt_level: row.jlpt_level });
@@ -768,7 +828,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             db.exec('ROLLBACK');
             throw err;
           }
-          return sendJson(res, 200, { ok: true, action, jlptLevel, updated, failed, previous });
+          return sendJson(res, 200, { ok: true, action, jlptLevel, updated, unchanged, failed, previous });
         }
 
         if (action === 'activate' || action === 'deactivate') {
@@ -776,12 +836,17 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           const existsStmt = db.prepare('SELECT master_id, is_active FROM words WHERE master_id = ?');
           const updStmt = db.prepare('UPDATE words SET is_active = ?, updated_at = ? WHERE master_id = ?');
           const previous = [];
+          let unchanged = 0;
           db.exec('BEGIN TRANSACTION');
           try {
             for (const id of masterIds) {
               const row = existsStmt.get(id);
               if (!row) {
                 failed.push({ masterId: id, reason: '단어를 찾을 수 없음' });
+                continue;
+              }
+              if (Number(row.is_active) === nextActive) {
+                unchanged++;
                 continue;
               }
               previous.push({ masterId: id, is_active: Number(row.is_active) });
@@ -794,7 +859,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             db.exec('ROLLBACK');
             throw err;
           }
-          return sendJson(res, 200, { ok: true, action, updated, failed, previous });
+          return sendJson(res, 200, { ok: true, action, updated, unchanged, failed, previous });
         }
 
         if (action === 'set_pos') {
@@ -811,12 +876,17 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           const existsStmt = db.prepare('SELECT master_id, pos_codes FROM words WHERE master_id = ?');
           const updStmt = db.prepare('UPDATE words SET pos_codes = ?, updated_at = ? WHERE master_id = ?');
           const previous = [];
+          let unchanged = 0;
           db.exec('BEGIN TRANSACTION');
           try {
             for (const id of masterIds) {
               const row = existsStmt.get(id);
               if (!row) {
                 failed.push({ masterId: id, reason: '단어를 찾을 수 없음' });
+                continue;
+              }
+              if (String(row.pos_codes || '') === normalizedPos) {
+                unchanged++;
                 continue;
               }
               previous.push({ masterId: id, pos_codes: row.pos_codes });
@@ -829,7 +899,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             db.exec('ROLLBACK');
             throw err;
           }
-          return sendJson(res, 200, { ok: true, action, posCodes: normalizedPos, updated, failed, previous });
+          return sendJson(res, 200, { ok: true, action, posCodes: normalizedPos, updated, unchanged, failed, previous });
         }
 
         return sendError(res, 400, `지원하지 않는 일괄 작업입니다: ${action}`);
@@ -861,6 +931,19 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           }
           if (!VALID_JLPT.has(jlpt)) return sendError(res, 400, `유효하지 않은 JLPT 급수: ${jlpt}`);
 
+          const unchanged = existing.expression === expression
+            && existing.reading === reading
+            && existing.meaning === meaning
+            && existing.jlpt_level === jlpt
+            && String(existing.pos_codes || '') === posCodes
+            && String(existing.pitch_hint || '') === pitchHint
+            && Number(existing.is_active) === Number(isActive);
+
+          if (unchanged) {
+            const examples = db.prepare('SELECT * FROM word_examples WHERE master_id = ? ORDER BY sort_order, example_id').all(masterId);
+            return sendJson(res, 200, { ...existing, examples, hanja: lookupHanjaForText(existing.expression), unchanged: true });
+          }
+
           const now = Date.now();
           db.prepare(`
             UPDATE words
@@ -871,7 +954,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
 
           const updated = db.prepare('SELECT * FROM words WHERE master_id = ?').get(masterId);
           const examples = db.prepare('SELECT * FROM word_examples WHERE master_id = ? ORDER BY sort_order, example_id').all(masterId);
-          return sendJson(res, 200, { ...updated, examples, hanja: lookupHanjaForText(updated.expression) });
+          return sendJson(res, 200, { ...updated, examples, hanja: lookupHanjaForText(updated.expression), unchanged: false });
         }
         if (method === 'DELETE') {
           const existing = db.prepare('SELECT * FROM words WHERE master_id = ?').get(masterId);
@@ -932,12 +1015,19 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           if (rubyErr) return sendError(res, 400, `후리가나 문법 오류: ${rubyErr}`);
           if (!translation) return sendError(res, 400, '예문 한국어 번역은 비어 있을 수 없습니다.');
 
+          const unchanged = existing.sentence_ruby === sentenceRuby
+            && existing.translation === translation
+            && Number(existing.sort_order) === sortOrder;
+          if (unchanged) {
+            return sendJson(res, 200, { ...existing, unchanged: true });
+          }
+
           const now = Date.now();
           db.prepare('UPDATE word_examples SET sentence_ruby = ?, translation = ?, sort_order = ? WHERE example_id = ?')
             .run(sentenceRuby, translation, sortOrder, exampleId);
           db.prepare('UPDATE words SET updated_at = ? WHERE master_id = ?').run(now, existing.master_id);
           touchLastModified(db, now);
-          return sendJson(res, 200, db.prepare('SELECT * FROM word_examples WHERE example_id = ?').get(exampleId));
+          return sendJson(res, 200, { ...db.prepare('SELECT * FROM word_examples WHERE example_id = ?').get(exampleId), unchanged: false });
         }
         if (method === 'DELETE') {
           const now = Date.now();
@@ -1050,20 +1140,28 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           const existing = db.prepare('SELECT * FROM hanja WHERE character = ?').get(character);
           if (!existing) return sendError(res, 404, '한자를 찾을 수 없습니다.');
           const body = await readJsonBody(req);
-          const jlpt = (body.jlpt_level ?? existing.jlpt_level).trim().toUpperCase();
+          const rawJlpt = (body.jlpt_level ?? existing.jlpt_level).trim().toUpperCase();
+          const jlpt = VALID_JLPT.has(rawJlpt) ? rawJlpt : 'NONE';
+          const onReading = (body.on_reading ?? existing.on_reading).trim();
+          const kunReading = (body.kun_reading ?? existing.kun_reading).trim();
+          const koreanMeaning = (body.korean_meaning ?? existing.korean_meaning).trim();
+          const strokeCount = Number(body.stroke_count ?? existing.stroke_count);
+
+          const unchanged = String(existing.on_reading || '') === onReading
+            && String(existing.kun_reading || '') === kunReading
+            && String(existing.korean_meaning || '') === koreanMeaning
+            && Number(existing.stroke_count || 0) === strokeCount
+            && String(existing.jlpt_level || 'NONE') === jlpt;
+          if (unchanged) {
+            return sendJson(res, 200, { ...existing, unchanged: true });
+          }
+
           db.prepare(`
             UPDATE hanja SET on_reading = ?, kun_reading = ?, korean_meaning = ?, stroke_count = ?, jlpt_level = ?
             WHERE character = ?
-          `).run(
-            (body.on_reading ?? existing.on_reading).trim(),
-            (body.kun_reading ?? existing.kun_reading).trim(),
-            (body.korean_meaning ?? existing.korean_meaning).trim(),
-            Number(body.stroke_count ?? existing.stroke_count),
-            VALID_JLPT.has(jlpt) ? jlpt : 'NONE',
-            character
-          );
+          `).run(onReading, kunReading, koreanMeaning, strokeCount, jlpt, character);
           touchLastModified(db);
-          return sendJson(res, 200, db.prepare('SELECT * FROM hanja WHERE character = ?').get(character));
+          return sendJson(res, 200, { ...db.prepare('SELECT * FROM hanja WHERE character = ?').get(character), unchanged: false });
         }
         if (method === 'DELETE') {
           db.prepare('DELETE FROM hanja WHERE character = ?').run(character);
@@ -1292,7 +1390,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
       }
 
       if (pathname === '/api/export/json' && method === 'GET') {
-        const hasFilter = ['q', 'jlpt', 'pos', 'active', 'noExample', 'unmarkedRuby', 'changedSinceBuild', 'includeExamples', 'ids'].some(k => url.searchParams.has(k));
+        const hasFilter = ['q', 'jlpt', 'pos', 'active', 'noExample', 'unmarkedRuby', 'rubyError', 'changedSinceBuild', 'includeExamples', 'ids'].some(k => url.searchParams.has(k));
         const { whereSql, params } = hasFilter
           ? buildWordFilter(url, baseDir, db, { defaultActive: 'all' })
           : { whereSql: '', params: [] };
@@ -1314,7 +1412,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
       }
 
       if (pathname === '/api/export/csv' && method === 'GET') {
-        const hasFilter = ['q', 'jlpt', 'pos', 'active', 'noExample', 'unmarkedRuby', 'changedSinceBuild', 'includeExamples', 'ids'].some(k => url.searchParams.has(k));
+        const hasFilter = ['q', 'jlpt', 'pos', 'active', 'noExample', 'unmarkedRuby', 'rubyError', 'changedSinceBuild', 'includeExamples', 'ids'].some(k => url.searchParams.has(k));
         const { whereSql, params } = hasFilter
           ? buildWordFilter(url, baseDir, db, { defaultActive: 'all' })
           : { whereSql: '', params: [] };
@@ -1342,6 +1440,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const body = await readJsonBody(req);
         const items = Array.isArray(body) ? body : body.items;
         const dryRun = !Array.isArray(body) && Boolean(body.dryRun);
+        const skipDuplicatePairs = !Array.isArray(body) && Boolean(body.skipDuplicatePairs);
         if (!Array.isArray(items) || items.length === 0) {
           return sendError(res, 400, '가져올 단어 배열이 비어 있습니다.');
         }
@@ -1363,6 +1462,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const findPairStmt = db.prepare('SELECT master_id, is_active FROM words WHERE expression = ? AND reading = ?');
         const validPosCodes = new Set(db.prepare('SELECT code FROM pos_codes').all().map(r => r.code));
         const simulatedNewIds = new Set();
+        const simulatedNewPairs = new Map();
 
         const plan = [];
         for (let idx = 0; idx < items.length; idx++) {
@@ -1522,6 +1622,20 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             updated++;
             if (validExamples !== null) replacedExampleWordCount++;
           } else {
+            const pairKey = `${expr}||${read}`;
+            const dupPairs = findPairStmt.all(expr, read).filter(d => !rawId || d.master_id !== rawId);
+            const batchDupId = simulatedNewPairs.get(pairKey);
+            if (skipDuplicatePairs && !rawId && (dupPairs.length > 0 || batchDupId)) {
+              const dupLabels = dupPairs.map(d => d.master_id);
+              if (batchDupId) dupLabels.push(batchDupId);
+              skippedWords.push({
+                index: idx,
+                master_id: '(자동 채번)',
+                expression: expr,
+                reason: `중복 자동 스킵: 동일한 표기·읽기 단어(${dupLabels.join(', ')})가 이미 존재합니다.`,
+              });
+              continue;
+            }
             inserted++;
             insertedItemsTotal++;
             if (insertedItems.length < 50) {
@@ -1536,7 +1650,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
               });
             }
             if (rawId) simulatedNewIds.add(rawId);
-            const dupPairs = findPairStmt.all(expr, read).filter(d => !rawId || d.master_id !== rawId);
+            simulatedNewPairs.set(pairKey, rawId || `배치 #${idx + 1}`);
             if (dupPairs.length > 0) {
               warnings.push({
                 index: idx,
@@ -1643,6 +1757,25 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const filename = createDbBackup('manual');
         const created = listDbBackups().find(b => b.filename === filename) || { filename };
         return sendJson(res, 201, { ok: true, filename, backup: created });
+      }
+
+      const backupFileMatch = pathname.match(/^\/api\/backups\/([^/]+)$/);
+      if (backupFileMatch && method === 'GET' && backupFileMatch[1] !== 'restore') {
+        const filename = backupFileMatch[1];
+        if (!/^master_source_[\w-]+\.db$/.test(filename)) {
+          return sendError(res, 400, '유효하지 않은 백업 파일명입니다.');
+        }
+        const sourcePath = path.resolve(backupDir, filename);
+        if (!sourcePath.startsWith(path.resolve(backupDir)) || !fs.existsSync(sourcePath)) {
+          return sendError(res, 404, '백업 파일을 찾을 수 없습니다.');
+        }
+        const data = fs.readFileSync(sourcePath);
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'Content-Disposition': `attachment; filename="${filename}"`,
+          'Content-Length': data.length,
+        });
+        return res.end(data);
       }
 
       if (pathname === '/api/backups/restore' && method === 'POST') {

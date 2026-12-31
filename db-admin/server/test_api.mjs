@@ -190,18 +190,35 @@ try {
   assert.ok(usage.json.count > 0);
   assert.ok(Array.isArray(usage.json.samples) && usage.json.samples.length > 0);
 
-  // 16. Hanja update touches last_modified_at & hasUnbuiltChanges
+  // 16. Hanja update skips unchanged PUT & touches last_modified_at on real change
   const beforeMeta = await req('/api/meta');
   const firstHanja = hanjaList.json.items[0];
   await new Promise(r => setTimeout(r, 15));
-  const updHanja = await req('/api/hanja/' + encodeURIComponent(firstHanja.character), {
+  const unchangedHanjaPut = await req('/api/hanja/' + encodeURIComponent(firstHanja.character), {
     method: 'PUT',
     body: JSON.stringify({ korean_meaning: firstHanja.korean_meaning }),
   });
+  assert.equal(unchangedHanjaPut.status, 200);
+  assert.equal(unchangedHanjaPut.json.unchanged, true);
+  const afterUnchangedMeta = await req('/api/meta');
+  assert.equal(afterUnchangedMeta.json.lastUpdatedAt, beforeMeta.json.lastUpdatedAt);
+
+  await new Promise(r => setTimeout(r, 15));
+  const updHanja = await req('/api/hanja/' + encodeURIComponent(firstHanja.character), {
+    method: 'PUT',
+    body: JSON.stringify({ korean_meaning: `${firstHanja.korean_meaning} (검증)` }),
+  });
   assert.equal(updHanja.status, 200);
+  assert.equal(updHanja.json.unchanged, false);
   const afterMeta = await req('/api/meta');
   assert.ok(afterMeta.json.lastUpdatedAt > beforeMeta.json.lastUpdatedAt);
   assert.equal(afterMeta.json.hasUnbuiltChanges, true);
+
+  // 원복
+  await req('/api/hanja/' + encodeURIComponent(firstHanja.character), {
+    method: 'PUT',
+    body: JSON.stringify({ korean_meaning: firstHanja.korean_meaning }),
+  });
 
   // 17. Hanja GET single & POST duplicate returns 409 (no silent overwrite)
   const oneHanja = await req('/api/hanja/' + encodeURIComponent(firstHanja.character));
@@ -484,14 +501,17 @@ try {
     body: JSON.stringify({ masterIds: [activeId, inactiveId], action: 'deactivate' }),
   });
   assert.equal(mixedDeact.status, 200);
-  assert.ok(Array.isArray(mixedDeact.json.previous) && mixedDeact.json.previous.length === 2);
+  assert.equal(mixedDeact.json.updated, 1);
+  assert.equal(mixedDeact.json.unchanged, 1);
+  assert.ok(Array.isArray(mixedDeact.json.previous) && mixedDeact.json.previous.length === 1);
+  assert.equal(mixedDeact.json.previous[0].masterId, activeId);
 
   const restoreActive = await req('/api/words/bulk', {
     method: 'POST',
     body: JSON.stringify({ action: 'restore_fields', previous: mixedDeact.json.previous }),
   });
   assert.equal(restoreActive.status, 200);
-  assert.equal(restoreActive.json.updated, 2);
+  assert.equal(restoreActive.json.updated, 1);
 
   const checkActive = await req(`/api/words/${activeId}`);
   const checkInactive = await req(`/api/words/${inactiveId}`);
@@ -743,7 +763,85 @@ try {
 
   await req(`/api/words/${exSearchId}?hard=1`, { method: 'DELETE' });
 
-  console.log('ALL 42 db-admin API tests passed!');
+  // 43. Unchanged PUT on word/example skips updated_at & bulk counts unchanged rows
+  const sameWordBefore = await req(`/api/words/${sampleId}`);
+  await new Promise(r => setTimeout(r, 15));
+  const sameWordPut = await req(`/api/words/${sampleId}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      expression: sameWordBefore.json.expression,
+      reading: sameWordBefore.json.reading,
+      meaning: sameWordBefore.json.meaning,
+      jlpt_level: sameWordBefore.json.jlpt_level,
+      pos_codes: sameWordBefore.json.pos_codes,
+      pitch_hint: sameWordBefore.json.pitch_hint || '',
+      is_active: sameWordBefore.json.is_active,
+    }),
+  });
+  assert.equal(sameWordPut.status, 200);
+  assert.equal(sameWordPut.json.unchanged, true);
+  assert.equal(sameWordPut.json.updated_at, sameWordBefore.json.updated_at);
+
+  if (sameWordBefore.json.examples.length > 0) {
+    const ex0 = sameWordBefore.json.examples[0];
+    const sameExPut = await req(`/api/examples/${encodeURIComponent(ex0.example_id)}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        sentence_ruby: ex0.sentence_ruby,
+        translation: ex0.translation,
+        sort_order: ex0.sort_order,
+      }),
+    });
+    assert.equal(sameExPut.status, 200);
+    assert.equal(sameExPut.json.unchanged, true);
+  }
+
+  const sameBulkRes = await req('/api/words/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ masterIds: [sampleId], action: 'set_jlpt', jlptLevel: sameWordBefore.json.jlpt_level }),
+  });
+  assert.equal(sameBulkRes.status, 200);
+  assert.equal(sameBulkRes.json.updated, 0);
+  assert.equal(sameBulkRes.json.unchanged, 1);
+  assert.equal(sameBulkRes.json.previous.length, 0);
+
+  // 44. Backups list includes summary & GET /api/backups/:filename downloads file
+  const backupsWithSummary = await req('/api/backups');
+  assert.equal(backupsWithSummary.status, 200);
+  const manualItem = backupsWithSummary.json.items.find(b => b.filename === manualBackup.json.filename);
+  assert.ok(manualItem && manualItem.summary);
+  assert.equal(typeof manualItem.summary.version, 'number');
+  assert.ok(manualItem.summary.activeWords > 0);
+  assert.ok(manualItem.summary.hanja > 0);
+
+  const dlRes = await fetch(`${base}/api/backups/${encodeURIComponent(manualBackup.json.filename)}`);
+  assert.equal(dlRes.status, 200);
+  assert.ok((dlRes.headers.get('content-disposition') || '').includes(manualBackup.json.filename));
+
+  // 45. Word filter supports rubyError=1
+  const rubyErrFilter = await req('/api/words?rubyError=1&active=1');
+  assert.equal(rubyErrFilter.status, 200);
+  assert.equal(rubyErrFilter.json.total, 0);
+
+  // 46. Import JSON skipDuplicatePairs skips existing & in-batch duplicates without master_id
+  const skipDupImport = await req('/api/import/json', {
+    method: 'POST',
+    body: JSON.stringify({
+      dryRun: true,
+      skipDuplicatePairs: true,
+      items: [
+        { expression: '会う', reading: 'あう', meaning: '중복 기존 단어', jlpt_level: 'N5', pos_codes: 'VERB' },
+        { expression: '重複新規語', reading: 'ちょうふくしんきご', meaning: '신규 첫 번째', jlpt_level: 'N2', pos_codes: 'NOUN' },
+        { expression: '重複新規語', reading: 'ちょうふくしんきご', meaning: '신규 배치 중복', jlpt_level: 'N2', pos_codes: 'NOUN' },
+      ],
+    }),
+  });
+  assert.equal(skipDupImport.status, 200);
+  assert.equal(skipDupImport.json.inserted, 1);
+  assert.equal(skipDupImport.json.skippedWords.length, 2);
+  assert.ok(skipDupImport.json.skippedWords.every(s => s.reason.includes('중복 자동 스킵')));
+
+  console.log('ALL 46 db-admin API tests passed!');
 } finally {
   await close();
   fs.rmSync(tmpDir, { recursive: true, force: true });
