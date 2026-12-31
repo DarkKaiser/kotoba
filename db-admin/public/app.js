@@ -21,6 +21,7 @@ const state = {
   drawerNavIds: [],
   drawerNavIndex: -1,
   drawerNavSource: null,
+  drawerFocusExamples: false,
   drawerVisitedIds: new Set(),
   currentWordDuplicates: [],
   currentWordDupKey: '',
@@ -1658,9 +1659,17 @@ async function checkDuplicateWord() {
   }
 }
 
+function hasActiveExampleAuditFilter() {
+  return Boolean(
+    document.getElementById('wordNoExampleCheck')?.checked
+    || document.getElementById('wordUnmarkedRubyCheck')?.checked
+    || document.getElementById('wordRubyErrorCheck')?.checked
+  );
+}
+
 async function openWordDrawer(
   masterId = null,
-  { skipDirtyCheck = false, presetJlpt = null, navIds = null, navSource = null, keepNavContext = false, focusExamples = false } = {}
+  { skipDirtyCheck = false, presetJlpt = null, navIds = null, navSource = null, keepNavContext = false, focusExamples = null } = {}
 ) {
   if (!skipDirtyCheck && !(await confirmDiscardIfDirty())) return;
 
@@ -1670,18 +1679,26 @@ async function openWordDrawer(
       state.drawerNavSource = 'custom';
       state.drawerNavIds = Array.from(new Set(navIds));
       state.drawerNavIndex = masterId ? state.drawerNavIds.indexOf(masterId) : -1;
+      state.drawerFocusExamples = Boolean(focusExamples);
     } else if (navSource === 'words' || (navSource === null && state.activeTab === 'words')) {
       state.drawerNavSource = 'words';
       state.drawerNavIds = state.wordItems.map(w => w.master_id);
       state.drawerNavIndex = masterId ? state.drawerNavIds.indexOf(masterId) : -1;
+      state.drawerFocusExamples = focusExamples !== null ? Boolean(focusExamples) : hasActiveExampleAuditFilter();
     } else {
       state.drawerNavSource = null;
       state.drawerNavIds = [];
       state.drawerNavIndex = -1;
+      state.drawerFocusExamples = Boolean(focusExamples);
     }
-  } else if (masterId && state.drawerNavIds.length > 0) {
-    const foundIdx = state.drawerNavIds.indexOf(masterId);
-    if (foundIdx !== -1) state.drawerNavIndex = foundIdx;
+  } else {
+    if (masterId && state.drawerNavIds.length > 0) {
+      const foundIdx = state.drawerNavIds.indexOf(masterId);
+      if (foundIdx !== -1) state.drawerNavIndex = foundIdx;
+    }
+    if (focusExamples !== null) {
+      state.drawerFocusExamples = Boolean(focusExamples);
+    }
   }
   if (masterId) state.drawerVisitedIds.add(masterId);
 
@@ -1733,6 +1750,8 @@ async function openWordDrawer(
     updateDirtyBadge();
     updateSelectedRowHighlight();
     updateDrawerNav();
+    const drawerBody = document.querySelector('#wordDrawer .drawer-body');
+    if (drawerBody) drawerBody.scrollTop = 0;
     requestAnimationFrame(() => document.getElementById('fExpression').focus());
     return;
   }
@@ -1774,10 +1793,14 @@ async function openWordDrawer(
     updateSelectedRowHighlight({ scroll: true });
     updateDrawerNav();
     scheduleDuplicateCheck();
-    if (focusExamples) {
+    const shouldFocusExamples = focusExamples !== null ? Boolean(focusExamples) : state.drawerFocusExamples;
+    if (shouldFocusExamples) {
       requestAnimationFrame(() => {
         document.getElementById('examplesSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
+    } else {
+      const drawerBody = document.querySelector('#wordDrawer .drawer-body');
+      if (drawerBody) drawerBody.scrollTop = 0;
     }
   } catch (err) {
     if (reqSeq !== state.seq.drawer) return;
@@ -2126,7 +2149,12 @@ function renderExamples(examples) {
           if (exRes.unchanged && !wordSaved) {
             showToast('변경된 내용이 없습니다.');
           } else {
-            showToast(wordSaved ? '단어와 예문을 함께 저장했습니다.' : '예문을 수정했습니다.');
+            const msg = wordSaved
+              ? '단어와 예문을 함께 저장했습니다.'
+              : (!shouldMoveNext && isWordFormDirty()
+                ? '예문을 수정했습니다. 상단 단어 본문 변경사항도 저장하세요.'
+                : '예문을 수정했습니다.');
+            showToast(msg);
             await refreshExamplesOnly();
             await loadWords();
             await loadMeta();
@@ -2962,7 +2990,7 @@ function renderImportReport(res, modeLabel, sourceItemsSnapshot = null) {
         <div class="import-skip-head">
           <strong style="color:#8c5a00">사전 검증 주의 (${warnings.length}건)</strong>
         </div>
-        ${warnings.slice(0, 30).map(w => `<div class="import-skip-item">#${w.index + 1} <code>${escapeHtml(w.master_id || w.character || '-')}</code>${w.expression ? ` (${escapeHtml(w.expression)})` : ''} — ${escapeHtml(w.reason)}</div>`).join('')}
+        ${warnings.slice(0, 30).map(w => `<div class="import-skip-item">#${w.index + 1} <code>${escapeHtml(w.master_id || w.character || '-')}</code>${w.expression ? ` (${escapeHtml(w.expression)})` : ''} — ${isHanja ? escapeHtml(w.reason) : linkifyMasterIds(w.reason)}</div>`).join('')}
         ${warnings.length > 30 ? `<div class="muted">... 외 ${warnings.length - 30}건</div>` : ''}
       </div>
     ` : ''}
@@ -2972,7 +3000,7 @@ function renderImportReport(res, modeLabel, sourceItemsSnapshot = null) {
           <strong>스킵된 ${isHanja ? '한자' : '단어'} (${skipWords.length}건)</strong>
           <button type="button" class="btn btn-secondary btn-sm" id="btnCopySkippedWordsJson">스킵 항목 JSON 복사</button>
         </div>
-        ${skipWords.slice(0, 30).map(s => `<div class="import-skip-item">#${s.index + 1} <code>${escapeHtml(s.master_id || s.character || '-')}</code>${s.expression ? ` (${escapeHtml(s.expression)})` : ''} — ${escapeHtml(s.reason)}</div>`).join('')}
+        ${skipWords.slice(0, 30).map(s => `<div class="import-skip-item">#${s.index + 1} <code>${escapeHtml(s.master_id || s.character || '-')}</code>${s.expression ? ` (${escapeHtml(s.expression)})` : ''} — ${isHanja ? escapeHtml(s.reason) : linkifyMasterIds(s.reason)}</div>`).join('')}
         ${skipWords.length > 30 ? `<div class="muted">... 외 ${skipWords.length - 30}건</div>` : ''}
       </div>
     ` : ''}
@@ -3008,9 +3036,17 @@ function renderImportReport(res, modeLabel, sourceItemsSnapshot = null) {
       showToast(`복사 실패: ${err.message}`, true);
     }
   });
-  const diffWordIds = changedItems.map(i => i.master_id);
+  const diffWordIds = changedItems.map(i => i.master_id).filter(Boolean);
+  const diffWordIdSet = new Set(diffWordIds);
   box.querySelectorAll('[data-open-word]').forEach(btn => {
-    btn.addEventListener('click', () => openWordDrawer(btn.dataset.openWord, { navIds: diffWordIds }));
+    btn.addEventListener('click', () => {
+      const targetId = btn.dataset.openWord;
+      if (diffWordIdSet.has(targetId)) {
+        openWordDrawer(targetId, { navIds: diffWordIds });
+      } else {
+        openWordDrawer(targetId);
+      }
+    });
   });
 }
 
@@ -3426,6 +3462,94 @@ function collectCurrentWordPayload() {
   };
 }
 
+function validatePendingExampleDraft() {
+  if (isEditingExampleDirty()) {
+    const form = document.querySelector(`.example-edit-form[data-ex-id="${CSS.escape(state.editingExampleId)}"]`);
+    if (form) {
+      const jaInput = form.querySelector('.edit-ex-ja');
+      const koInput = form.querySelector('.edit-ex-ko');
+      const errEl = form.querySelector('.edit-ex-err');
+      const sentence_ruby = normalizeSingleLineRuby(jaInput?.value || '');
+      const translation = (koInput?.value || '').trim();
+      const rubyErr = getRubyValidationError(sentence_ruby);
+      if (rubyErr) {
+        if (errEl) errEl.textContent = rubyErr;
+        jaInput?.focus();
+        showToast(`수정 중인 예문 오류: ${rubyErr}`, true);
+        return { ok: false };
+      }
+      if (!translation) {
+        if (errEl) errEl.textContent = '한국어 번역을 입력하세요.';
+        koInput?.focus();
+        showToast('수정 중인 예문의 한국어 번역을 입력하세요.', true);
+        return { ok: false };
+      }
+      return {
+        ok: true,
+        type: 'edit',
+        exampleId: state.editingExampleId,
+        sentence_ruby,
+        translation,
+      };
+    }
+  }
+
+  const jaEl = document.getElementById('fNewExJa');
+  const koEl = document.getElementById('fNewExKo');
+  const rawJa = jaEl?.value || '';
+  const rawKo = koEl?.value || '';
+  if (rawJa.trim() || rawKo.trim()) {
+    const sentence_ruby = normalizeSingleLineRuby(rawJa);
+    const translation = rawKo.trim();
+    const rubyErr = getRubyValidationError(sentence_ruby);
+    if (rubyErr) {
+      updateNewExampleValidation();
+      jaEl?.focus();
+      showToast(`새 예문 오류: ${rubyErr}`, true);
+      return { ok: false };
+    }
+    if (!translation) {
+      updateNewExampleValidation();
+      koEl?.focus();
+      showToast('새 예문의 한국어 번역을 입력하세요.', true);
+      return { ok: false };
+    }
+    return {
+      ok: true,
+      type: 'new',
+      sentence_ruby,
+      translation,
+    };
+  }
+
+  return { ok: true, type: 'none' };
+}
+
+async function commitPendingExampleDraft(draft) {
+  if (!draft || draft.type === 'none' || !state.editingWordId) return false;
+  if (draft.type === 'edit') {
+    await api(`/api/examples/${encodeURIComponent(draft.exampleId)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ sentence_ruby: draft.sentence_ruby, translation: draft.translation }),
+    });
+    state.editingExampleId = null;
+    updateDirtyBadge();
+    return true;
+  }
+  if (draft.type === 'new') {
+    await api(`/api/words/${encodeURIComponent(state.editingWordId)}/examples`, {
+      method: 'POST',
+      body: JSON.stringify({ sentence_ruby: draft.sentence_ruby, translation: draft.translation }),
+    });
+    document.getElementById('fNewExJa').value = '';
+    document.getElementById('fNewExKo').value = '';
+    updateNewExampleValidation();
+    updateDirtyBadge();
+    return true;
+  }
+  return false;
+}
+
 let keepCreatingNewWord = false;
 let keepMovingNextWord = false;
 document.getElementById('btnSaveAndNewWord').addEventListener('click', () => {
@@ -3435,13 +3559,28 @@ document.getElementById('btnSaveAndNewWord').addEventListener('click', () => {
 document.getElementById('btnSaveAndNextWord').addEventListener('click', async () => {
   if (state.editingWordId && !isWordFormDirty()) {
     if (hasUnsavedExampleDraft()) {
-      const discardEx = await openConfirmModal({
-        title: '미저장 예문 확인',
-        message: '작성/수정 중인 예문은 아직 저장되지 않았습니다.\n버리고 다음 단어로 이동할까요?',
-        confirmLabel: '버리고 이동',
-        danger: true,
-      });
-      if (!discardEx) return;
+      const draft = validatePendingExampleDraft();
+      if (!draft.ok) return;
+      if (draft.type !== 'none') {
+        if (state.isSavingExample) return;
+        const btn = document.getElementById('btnSaveAndNextWord');
+        state.isSavingExample = true;
+        if (btn) btn.disabled = true;
+        try {
+          await commitPendingExampleDraft(draft);
+          showToast(draft.type === 'edit' ? '예문을 수정하고 다음으로 이동합니다.' : '예문을 추가하고 다음으로 이동합니다.');
+          await loadWords();
+          await loadMeta();
+          if (state.activeTab === 'audit') await loadAudit();
+          await moveDrawerWord(1, { skipDirtyCheck: true });
+        } catch (err) {
+          showToast(`예문 저장 실패: ${err.message}`, true);
+        } finally {
+          state.isSavingExample = false;
+          updateDrawerNav();
+        }
+        return;
+      }
     }
     await moveDrawerWord(1, { skipDirtyCheck: true });
     return;
@@ -3473,6 +3612,12 @@ document.getElementById('wordForm').addEventListener('submit', async e => {
   if (!state.editingWordId && !updateCreateExampleValidation()) {
     showToast('대표 예문 입력 내용을 확인하세요.', true);
     return;
+  }
+
+  let pendingExampleDraft = { ok: true, type: 'none' };
+  if (state.editingWordId && shouldMoveNext && hasUnsavedExampleDraft()) {
+    pendingExampleDraft = validatePendingExampleDraft();
+    if (!pendingExampleDraft.ok) return;
   }
 
   const payload = collectCurrentWordPayload();
@@ -3516,8 +3661,24 @@ document.getElementById('wordForm').addEventListener('submit', async e => {
       state.wordFormSnapshot = captureWordFormSnapshot();
       updateDirtyBadge();
       if (shouldMoveNext) {
-        if (!updated.unchanged) {
-          showToast('단어를 수정했습니다.');
+        let exampleSaved = false;
+        if (pendingExampleDraft.type !== 'none') {
+          try {
+            exampleSaved = await commitPendingExampleDraft(pendingExampleDraft);
+          } catch (exErr) {
+            showToast(`단어 본문은 저장되었으나 예문 저장 실패: ${exErr.message}`, true);
+            await loadWords();
+            await loadMeta();
+            if (state.activeTab === 'audit') await loadAudit();
+            return;
+          }
+        }
+        if (!updated.unchanged || exampleSaved) {
+          showToast(
+            !updated.unchanged && exampleSaved
+              ? '단어와 예문을 함께 저장했습니다.'
+              : (exampleSaved ? '예문을 저장했습니다.' : '단어를 수정했습니다.')
+          );
           await loadWords();
           await loadMeta();
           if (state.activeTab === 'audit') await loadAudit();
@@ -3684,7 +3845,12 @@ document.getElementById('newExampleForm').addEventListener('submit', async e => 
         wordSaved = true;
       }
     }
-    showToast(wordSaved ? '단어와 새 예문을 함께 저장했습니다.' : '예문을 추가했습니다.');
+    const toastMsg = wordSaved
+      ? '단어와 새 예문을 함께 저장했습니다.'
+      : (!shouldMoveNext && isWordFormDirty()
+        ? '예문을 추가했습니다. 상단 단어 본문 변경사항도 저장하세요.'
+        : '예문을 추가했습니다.');
+    showToast(toastMsg);
     jaInput.value = '';
     koInput.value = '';
     updateNewExampleValidation();
@@ -4085,6 +4251,12 @@ async function runImportPreviewFromRawText(text, sourceLabel = '') {
     state.pendingImportData = null;
     state.pendingImportReport = null;
     document.getElementById('btnConfirmImportJson').classList.add('hidden');
+    const box = document.getElementById('importPreviewBox');
+    if (box) {
+      box.className = 'import-report has-warn';
+      box.innerHTML = `<div class="import-stale-banner">미리보기 실패${sourceLabel ? ` (${escapeHtml(sourceLabel)})` : ''}: ${escapeHtml(err.message)}</div>`;
+      box.classList.remove('hidden');
+    }
     showToast(`미리보기 실패: ${err.message}`, true);
   } finally {
     previewBtn.disabled = false;
@@ -4316,10 +4488,18 @@ document.addEventListener('keydown', e => {
         return;
       }
       if (e.shiftKey) {
-        const nextBtn = document.getElementById('btnSaveAndNextWord');
-        if (nextBtn && !nextBtn.classList.contains('hidden') && !nextBtn.disabled) {
-          nextBtn.click();
-          return;
+        if (!state.editingWordId) {
+          const saveAndNewBtn = document.getElementById('btnSaveAndNewWord');
+          if (saveAndNewBtn && !saveAndNewBtn.classList.contains('hidden') && !saveAndNewBtn.disabled) {
+            saveAndNewBtn.click();
+            return;
+          }
+        } else {
+          const nextBtn = document.getElementById('btnSaveAndNextWord');
+          if (nextBtn && !nextBtn.classList.contains('hidden') && !nextBtn.disabled) {
+            nextBtn.click();
+            return;
+          }
         }
       }
       document.getElementById('wordForm').requestSubmit();
