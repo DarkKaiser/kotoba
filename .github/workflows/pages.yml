@@ -5,6 +5,8 @@ on:
     branches: ["main"]
     paths:
       - "docs/**"
+      - "app/src/main/assets/master_vocab.db"
+      - "app/src/main/assets/master_meta.json"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -32,10 +34,17 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload docs artifact
+      - name: Prepare Pages artifact (docs + master DB)
+        run: |
+          mkdir -p _site/db
+          cp -r docs/. _site/
+          cp app/src/main/assets/master_vocab.db _site/db/master_vocab.db
+          cp app/src/main/assets/master_meta.json _site/db/master_meta.json
+
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "./docs"
+          path: "./_site"
 
       - name: Deploy to GitHub Pages
         id: deployment

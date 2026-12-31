@@ -85,12 +85,17 @@
     <div class="box">
       <strong>핵심 요약</strong><br />
       「일본어 단어 암기 - 코토바 (Kotoba)」(이하 "본 앱")는 회원가입이나 로그인을 요구하지 않으며,
-      인터넷 권한 없이 100% 오프라인으로 동작합니다. 어떠한 개인정보도 수집·전송·공유하지 않습니다.
+      오프라인으로 모든 학습 기능을 이용할 수 있습니다. 어떠한 개인정보도 수집·전송·공유하지 않으며,
+      네트워크 연결은 사용자가 최신 마스터 단어장 DB 업데이트를 내려받는 용도로만 단방향(읽기 전용) 사용됩니다.
     </div>
 
     <h2>1. 수집하는 개인정보 및 권한 사용 안내</h2>
-    <p>본 앱은 사용자의 개인정보를 수집하지 않으며, 네트워크(인터넷) 권한을 사용하지 않습니다. 학습 편의를 위해 아래의 최소 기기 기능만 로컬에서 사용합니다.</p>
+    <p>본 앱은 사용자의 개인정보를 수집하지 않으며, 학습 데이터나 기기 정보를 외부로 전송하지 않습니다. 학습 편의와 단어장 최신화를 위해 아래의 최소 권한만 사용합니다.</p>
     <ul>
+      <li>
+        <strong>인터넷 권한 (<code>INTERNET</code>)</strong><br />
+        최신 마스터 단어장 DB(<code>master_meta.json</code>, <code>master_vocab.db</code>) 업데이트 여부를 확인하고 내려받기 위한 읽기 전용 용도로만 사용합니다. 오프라인 상태에서도 앱의 모든 학습 기능은 정상 동작합니다.
+      </li>
       <li>
         <strong>진동 권한 (<code>VIBRATE</code>)</strong><br />
         플래시카드 전환 및 암기 완료 시 가벼운 햅틱 피드백을 제공하기 위해 사용합니다. 앱 설정에서 끌 수 있습니다.
@@ -139,13 +144,14 @@
 
     <div class="box">
       <strong>Summary</strong><br />
-      Kotoba is a 100% offline app with no sign-in, no ads, and no internet permission.
-      We do not collect, transmit, or share any personal data.
+      Kotoba requires no sign-in, contains no ads, and works fully offline.
+      We do not collect, transmit, or share any personal data. Network access is used solely to download read-only vocabulary database updates.
     </div>
 
     <h2>1. Information Collection &amp; Permissions</h2>
-    <p>Kotoba does not collect personal information and does not request internet access. It only uses minimal on-device capabilities:</p>
+    <p>Kotoba does not collect personal information or upload any user data. It only uses minimal permissions:</p>
     <ul>
+      <li><strong>Internet (<code>INTERNET</code>)</strong>: Used solely to check and download read-only master vocabulary database updates. All study features continue to work offline.</li>
       <li><strong>Vibration (<code>VIBRATE</code>)</strong>: Optional haptic feedback while studying flashcards.</li>
       <li><strong>Notifications (<code>POST_NOTIFICATIONS</code>, Optional)</strong>: Local daily SRS review reminders only when enabled by the user.</li>
       <li><strong>Android Text-to-Speech (TTS)</strong>: Local on-device Japanese pronunciation playback.</li>

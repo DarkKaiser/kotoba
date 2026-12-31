@@ -11,7 +11,7 @@ trigger: always_on
 ## 사전 승인 필수 항목
 - **외부 의존성 추가·메이저 업그레이드**: `gradle/libs.versions.toml`, `app/build.gradle.kts`, `db-admin/package.json`에 새 라이브러리를 추가하기 전 반드시 승인을 받습니다. (`db-admin/`은 제로 의존성 유지가 기본 원칙)
 - **DB 스키마 변경**: `KotobaDatabase` 엔티티/버전·마이그레이션 또는 `data/schema/master_schema.sql` 구조 변경 전 반드시 승인을 받습니다.
-- **권한·네트워크·수익화 정책 변경**: 본 앱은 **광고 없는 100% 오프라인 앱**입니다. `INTERNET` 권한이나 광고·분석 SDK를 임의로 추가하지 않습니다. (현재 허용 권한: `VIBRATE`, 선택적 `POST_NOTIFICATIONS`)
+- **권한·네트워크·수익화 정책 변경**: 본 앱은 **광고 없는 오프라인 우선 앱**입니다. 광고·분석 SDK나 사용자 데이터 업로드 기능을 임의로 추가하지 않습니다. (현재 허용 권한: `INTERNET`(읽기 전용 마스터 DB 업데이트 다운로드 전용), `VIBRATE`, 선택적 `POST_NOTIFICATIONS`)
 
 ## 보안 및 `secrets/` 민감 파일 보호
 - `secrets/android/local.secrets.properties`, `secrets/android/release.jks`, `local.properties` 등 민감 파일의 실제 비밀번호·키·토큰 값은 **절대 채팅에 출력하거나 소스 코드에 하드코딩하지 않으며**, 메인 저장소(`kotoba`)에 직접 커밋하지 않습니다.

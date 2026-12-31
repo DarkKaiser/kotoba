@@ -41,6 +41,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.darkkaiser.kotoba.data.local.sync.MasterDbSyncManager
 import com.darkkaiser.kotoba.data.local.sync.MasterSyncResult
+import com.darkkaiser.kotoba.data.local.sync.RemoteSyncResult
 import com.darkkaiser.kotoba.feature.detail.WordDetailScreen
 import com.darkkaiser.kotoba.feature.quiz.QuizScreen
 import com.darkkaiser.kotoba.feature.settings.SettingsScreen
@@ -80,6 +81,17 @@ class AppBootstrapViewModel @Inject constructor(
                         result
                     } else null
                     _state.value = AppBootstrapState(isReady = true, updateNotice = notice)
+
+                    // 앱 준비 완료 후 백그라운드에서 원격 DB 업데이트를 비차단으로 조용히 확인
+                    launch {
+                        val remote = runCatching { syncManager.syncFromRemoteIfNeeded() }.getOrNull()
+                        if (remote is RemoteSyncResult.Updated) {
+                            val r = remote.syncResult
+                            if (r.addedWords > 0 || r.updatedWords > 0 || r.deactivatedWords > 0) {
+                                _state.value = _state.value.copy(updateNotice = r)
+                            }
+                        }
+                    }
                 }
                 .onFailure { err ->
                     _state.value = AppBootstrapState(isReady = false, errorMessage = err.message ?: "단어 DB 초기화 오류")

@@ -2,7 +2,10 @@ package com.darkkaiser.kotoba.data.local.sync
 
 import com.darkkaiser.kotoba.data.local.entity.WordEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class MasterDbMergePlannerTest {
 
@@ -25,5 +28,48 @@ class MasterDbMergePlannerTest {
         assertEquals(listOf(11L), plan.toUpdate.map { it.first.id })
         assertEquals("내일, 명일", plan.toUpdate.first().second.meaning)
         assertEquals(listOf("N5_0003"), plan.toDeactivateMasterIds)
+    }
+
+    @Test
+    fun evaluatesRemoteUpdateDecisionByVersionAndSchema() {
+        assertEquals(
+            RemoteUpdateDecision.PROCEED,
+            RemoteDbUpdatePolicy.evaluate(
+                currentAppliedVersion = 1,
+                remoteMeta = MasterMetaInfo(version = 2, schemaVersion = 1)
+            )
+        )
+        assertEquals(
+            RemoteUpdateDecision.ALREADY_UP_TO_DATE,
+            RemoteDbUpdatePolicy.evaluate(
+                currentAppliedVersion = 2,
+                remoteMeta = MasterMetaInfo(version = 2, schemaVersion = 1)
+            )
+        )
+        assertEquals(
+            RemoteUpdateDecision.INCOMPATIBLE_SCHEMA,
+            RemoteDbUpdatePolicy.evaluate(
+                currentAppliedVersion = 1,
+                remoteMeta = MasterMetaInfo(version = 3, schemaVersion = 2),
+                supportedSchemaVersion = 1
+            )
+        )
+    }
+
+    @Test
+    fun verifiesSha256IntegrityOfDownloadedFile() {
+        val tempFile = File.createTempFile("kotoba_sha_test", ".bin")
+        try {
+            val payload = "kotoba-master-db-test".toByteArray(Charsets.UTF_8)
+            tempFile.writeBytes(payload)
+            val expected = RemoteDbUpdatePolicy.sha256Hex(payload)
+
+            assertTrue(RemoteDbUpdatePolicy.verifySha256(tempFile, expected))
+            assertTrue(RemoteDbUpdatePolicy.verifySha256(tempFile, expected.uppercase()))
+            assertFalse(RemoteDbUpdatePolicy.verifySha256(tempFile, "0000deadbeef"))
+            assertFalse(RemoteDbUpdatePolicy.verifySha256(tempFile, ""))
+        } finally {
+            tempFile.delete()
+        }
     }
 }

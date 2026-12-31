@@ -14,6 +14,7 @@ import com.darkkaiser.kotoba.data.backup.LocalBackupManager
 import com.darkkaiser.kotoba.data.local.dao.WordWithState
 import com.darkkaiser.kotoba.data.local.sync.MasterDbSyncManager
 import com.darkkaiser.kotoba.data.local.sync.MasterMetaInfo
+import com.darkkaiser.kotoba.data.local.sync.RemoteSyncResult
 import com.darkkaiser.kotoba.data.preferences.UserPreferences
 import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
 import com.darkkaiser.kotoba.data.repository.KotobaRepository
@@ -33,6 +34,7 @@ data class SettingsUiState(
     val prefs: UserPreferences = UserPreferences(),
     val hiddenWords: List<WordWithState> = emptyList(),
     val masterMeta: MasterMetaInfo = MasterMetaInfo(),
+    val isCheckingDbUpdate: Boolean = false,
     val snackbarMessage: String? = null
 )
 
@@ -44,24 +46,30 @@ class SettingsViewModel @Inject constructor(
     private val ttsManager: JapaneseTtsManager,
     private val reminderScheduler: ReviewReminderScheduler,
     private val backupManager: LocalBackupManager,
-    syncManager: MasterDbSyncManager
+    private val syncManager: MasterDbSyncManager
 ) : ViewModel() {
 
     private val snackbarMessage = MutableStateFlow<String?>(null)
-    private val bundledMeta = runCatching { syncManager.readBundledMeta() }.getOrDefault(MasterMetaInfo())
+    private val isCheckingDbUpdate = MutableStateFlow(false)
+    private val masterMetaFlow = MutableStateFlow(
+        runCatching { syncManager.readBundledMeta() }.getOrDefault(MasterMetaInfo())
+    )
 
     val uiState: StateFlow<SettingsUiState> = combine(
         prefsRepo.preferencesFlow,
         repository.observeHiddenWords(),
+        masterMetaFlow,
+        isCheckingDbUpdate,
         snackbarMessage
-    ) { prefs, hidden, snack ->
+    ) { prefs, hidden, meta, checking, snack ->
         SettingsUiState(
             prefs = prefs,
             hiddenWords = hidden,
-            masterMeta = bundledMeta,
+            masterMeta = meta,
+            isCheckingDbUpdate = checking,
             snackbarMessage = snack
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsUiState(masterMeta = bundledMeta))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsUiState(masterMeta = masterMetaFlow.value))
 
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { prefsRepo.setThemeMode(mode) }
     fun setFontStyle(style: FontStyle) = viewModelScope.launch { prefsRepo.setFontStyle(style) }
@@ -135,6 +143,36 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             repository.unhideAllWords()
             snackbarMessage.value = "숨긴 기본 단어를 모두 복원했습니다."
+        }
+    }
+
+    fun checkRemoteDbUpdate() {
+        if (isCheckingDbUpdate.value) return
+        viewModelScope.launch {
+            isCheckingDbUpdate.value = true
+            try {
+                when (val result = syncManager.syncFromRemoteIfNeeded()) {
+                    is RemoteSyncResult.Updated -> {
+                        masterMetaFlow.value = result.meta
+                        val r = result.syncResult
+                        snackbarMessage.value = "단어 DB v${r.version} 업데이트 완료 (추가 ${r.addedWords}, 수정 ${r.updatedWords})"
+                    }
+                    is RemoteSyncResult.AlreadyUpToDate -> {
+                        snackbarMessage.value = "이미 최신 단어 DB입니다. (v${result.currentVersion})"
+                    }
+                    is RemoteSyncResult.IncompatibleSchema -> {
+                        snackbarMessage.value = "새 단어 DB는 앱을 최신 버전으로 업데이트한 뒤 적용할 수 있습니다."
+                    }
+                    is RemoteSyncResult.IntegrityMismatch -> {
+                        snackbarMessage.value = "다운로드한 DB 파일 검증에 실패했습니다. 잠시 후 다시 시도해 주세요."
+                    }
+                    is RemoteSyncResult.NetworkError -> {
+                        snackbarMessage.value = "업데이트 서버에 연결할 수 없습니다. 네트워크 상태를 확인해 주세요."
+                    }
+                }
+            } finally {
+                isCheckingDbUpdate.value = false
+            }
         }
     }
 
