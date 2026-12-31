@@ -227,6 +227,8 @@ function openConfirmModal({
       inputEl.addEventListener('input', onInput);
       inputEl.addEventListener('keydown', onInputKey);
       requestAnimationFrame(() => inputEl.focus());
+    } else if (danger) {
+      requestAnimationFrame(() => cancelBtn.focus());
     } else {
       requestAnimationFrame(() => okBtn.focus());
     }
@@ -2158,12 +2160,41 @@ function renderExamples(examples) {
         danger: true,
       });
       if (!confirmed) return;
+      const undoSnapshot = {
+        master_id: ex.master_id || state.editingWordId,
+        sentence_ruby: ex.sentence_ruby,
+        translation: ex.translation,
+        sort_order: Number(ex.sort_order ?? idx),
+      };
       const delBtn = e.currentTarget;
       delBtn.disabled = true;
       delBtn.textContent = '삭제 중...';
       try {
         await api(`/api/examples/${encodeURIComponent(ex.example_id)}`, { method: 'DELETE' });
-        showToast('예문을 삭제했습니다.');
+        showToast('예문을 삭제했습니다.', false, {
+          actionLabel: '되돌리기',
+          onAction: async () => {
+            try {
+              await api(`/api/words/${encodeURIComponent(undoSnapshot.master_id)}/examples`, {
+                method: 'POST',
+                body: JSON.stringify({
+                  sentence_ruby: undoSnapshot.sentence_ruby,
+                  translation: undoSnapshot.translation,
+                  sort_order: undoSnapshot.sort_order,
+                }),
+              });
+              showToast('예문을 복원했습니다.');
+              if (state.editingWordId === undoSnapshot.master_id && !document.getElementById('wordDrawer').classList.contains('hidden')) {
+                await refreshExamplesOnly();
+              }
+              await loadWords();
+              await loadMeta();
+              if (state.activeTab === 'audit') await loadAudit();
+            } catch (undoErr) {
+              showToast(`되돌리기 실패: ${undoErr.message}`, true);
+            }
+          },
+        });
         await refreshExamplesOnly();
         await loadWords();
         await loadMeta();
