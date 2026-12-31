@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">코토바 - 일본어 단어 암기</string>
+    <string name="app_name">일본어 단어 암기 - 코토바</string>
     <string name="app_short_name">코토바</string>
     <string name="tab_study">암기</string>
     <string name="tab_vocabulary">단어장</string>
