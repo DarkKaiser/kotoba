@@ -1,0 +1,4 @@
+[submodule "secrets"]
+	path = secrets
+	url = git@github.com:DarkKaiser/kotoba-secrets.git
+	branch = main

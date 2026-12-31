@@ -1,0 +1,29 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/app/build
+/captures
+.externalNativeBuild
+.cxx
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# db-admin (Node.js / Vite)
+db-admin/**/node_modules/
+db-admin/web/dist/
+db-admin/.env
+
+# SQLite runtime journals
+*.db-wal
+*.db-shm
+*.db-journal
