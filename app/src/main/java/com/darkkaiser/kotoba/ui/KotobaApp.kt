@@ -1,19 +1,28 @@
 package com.darkkaiser.kotoba.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -25,7 +34,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -39,6 +53,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.darkkaiser.kotoba.R
 import com.darkkaiser.kotoba.data.local.sync.MasterDbSyncManager
 import com.darkkaiser.kotoba.data.local.sync.MasterSyncResult
 import com.darkkaiser.kotoba.data.local.sync.RemoteSyncResult
@@ -56,6 +71,8 @@ import javax.inject.Inject
 
 data class AppBootstrapState(
     val isReady: Boolean = false,
+    val statusMessage: String = "일본어 단어장을 준비하고 있습니다...",
+    val subMessage: String = "",
     val errorMessage: String? = null,
     val updateNotice: MasterSyncResult? = null
 )
@@ -74,28 +91,58 @@ class AppBootstrapViewModel @Inject constructor(
 
     fun runSync() {
         viewModelScope.launch {
-            _state.value = AppBootstrapState(isReady = false)
-            runCatching { syncManager.syncIfNeeded() }
-                .onSuccess { result ->
-                    val notice = if (result.synced && !result.isInitialLoad && (result.addedWords > 0 || result.updatedWords > 0)) {
-                        result
-                    } else null
-                    _state.value = AppBootstrapState(isReady = true, updateNotice = notice)
+            _state.value = AppBootstrapState(
+                isReady = false,
+                statusMessage = "일본어 단어장을 준비하고 있습니다...",
+                subMessage = ""
+            )
 
-                    // 앱 준비 완료 후 백그라운드에서 원격 DB 업데이트를 비차단으로 조용히 확인
-                    launch {
-                        val remote = runCatching { syncManager.syncFromRemoteIfNeeded() }.getOrNull()
-                        if (remote is RemoteSyncResult.Updated) {
-                            val r = remote.syncResult
-                            if (r.addedWords > 0 || r.updatedWords > 0 || r.deactivatedWords > 0) {
-                                _state.value = _state.value.copy(updateNotice = r)
-                            }
+            val localResult = runCatching { syncManager.syncIfNeeded() }.getOrElse { err ->
+                _state.value = AppBootstrapState(
+                    isReady = false,
+                    errorMessage = err.message ?: "단어 DB 초기화 오류"
+                )
+                return@launch
+            }
+
+            var notice: MasterSyncResult? = if (
+                localResult.synced &&
+                !localResult.isInitialLoad &&
+                (localResult.addedWords > 0 || localResult.updatedWords > 0)
+            ) {
+                localResult
+            } else {
+                null
+            }
+
+            // 하이브리드 스플래시: 온라인일 때만 짧은 타임아웃(2초)으로 원격 최신 DB 확인
+            // 오프라인이거나 최신 버전/타임아웃이면 즉시 메인 화면으로 진입
+            if (syncManager.isNetworkAvailable()) {
+                _state.value = _state.value.copy(
+                    statusMessage = "최신 단어장 확인 중...",
+                    subMessage = ""
+                )
+                val remoteResult = runCatching {
+                    syncManager.syncFromRemoteIfNeeded(
+                        metaTimeoutMs = MasterDbSyncManager.STARTUP_META_TIMEOUT_MS,
+                        onDownloadStart = { meta ->
+                            _state.value = _state.value.copy(
+                                statusMessage = "최신 단어장 업데이트 중... (v${meta.version})",
+                                subMessage = "잠시만 기다려 주세요."
+                            )
                         }
+                    )
+                }.getOrNull()
+
+                if (remoteResult is RemoteSyncResult.Updated) {
+                    val r = remoteResult.syncResult
+                    if (r.addedWords > 0 || r.updatedWords > 0 || r.deactivatedWords > 0) {
+                        notice = r
                     }
                 }
-                .onFailure { err ->
-                    _state.value = AppBootstrapState(isReady = false, errorMessage = err.message ?: "단어 DB 초기화 오류")
-                }
+            }
+
+            _state.value = AppBootstrapState(isReady = true, updateNotice = notice)
         }
     }
 
@@ -122,23 +169,10 @@ fun KotobaApp(
     val bootState by bootstrapViewModel.state.collectAsStateWithLifecycle()
 
     if (!bootState.isReady) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                if (bootState.errorMessage == null) {
-                    CircularProgressIndicator()
-                    Spacer(Modifier.height(16.dp))
-                    Text("일본어 단어 DB를 준비하고 있습니다...", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    Text("최초 1회만 몇 초 소요됩니다.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Text("DB 초기화 실패", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    Text(bootState.errorMessage.orEmpty(), style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(12.dp))
-                    TextButton(onClick = bootstrapViewModel::runSync) { Text("다시 시도") }
-                }
-            }
-        }
+        KotobaSplashScreen(
+            state = bootState,
+            onRetry = bootstrapViewModel::runSync
+        )
         return
     }
 
@@ -224,5 +258,112 @@ fun KotobaApp(
                 TextButton(onClick = bootstrapViewModel::dismissUpdateNotice) { Text("확인") }
             }
         )
+    }
+}
+
+@Composable
+private fun KotobaSplashScreen(
+    state: AppBootstrapState,
+    onRetry: () -> Unit
+) {
+    val backgroundBrush = Brush.verticalGradient(
+        colors = listOf(
+            Color(0xFF2B4C7E),
+            Color(0xFF1B3358)
+        )
+    )
+    val warmWhite = Color(0xFFFAF8F5)
+    val softIce = Color(0xFFD9E6FA)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(backgroundBrush)
+            .navigationBarsPadding()
+            .padding(horizontal = 32.dp)
+    ) {
+        Column(
+            modifier = Modifier.align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                contentDescription = "코토바 앱 아이콘",
+                modifier = Modifier
+                    .size(112.dp)
+                    .shadow(elevation = 12.dp, shape = RoundedCornerShape(28.dp))
+                    .clip(RoundedCornerShape(28.dp))
+            )
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = "일본어 단어 암기",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = warmWhite
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "코토바 · Kotoba",
+                style = MaterialTheme.typography.bodyMedium,
+                color = softIce
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 48.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (state.errorMessage == null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = warmWhite
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = state.statusMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = warmWhite
+                    )
+                }
+                if (state.subMessage.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = state.subMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = softIce
+                    )
+                }
+            } else {
+                Text(
+                    text = "DB 초기화 실패",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = warmWhite
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = state.errorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = softIce
+                )
+                Spacer(Modifier.height(14.dp))
+                FilledTonalButton(
+                    onClick = onRetry,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = warmWhite,
+                        contentColor = Color(0xFF1B3358)
+                    )
+                ) {
+                    Text("다시 시도", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
     }
 }

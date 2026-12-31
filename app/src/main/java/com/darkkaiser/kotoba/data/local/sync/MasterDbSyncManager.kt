@@ -2,6 +2,8 @@ package com.darkkaiser.kotoba.data.local.sync
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.room.withTransaction
 import com.darkkaiser.kotoba.data.local.KotobaDatabase
 import com.darkkaiser.kotoba.data.local.entity.HanjaEntity
@@ -188,6 +190,13 @@ class MasterDbSyncManager @Inject constructor(
         return json.decodeFromString(MasterMetaInfo.serializer(), raw)
     }
 
+    fun isNetworkAvailable(): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
     suspend fun syncIfNeeded(): MasterSyncResult = syncMutex.withLock {
         withContext(Dispatchers.IO) {
             val meta = readBundledMeta()
@@ -224,15 +233,21 @@ class MasterDbSyncManager @Inject constructor(
      * 오프라인 또는 서버 오류 시 예외를 던지지 않고 [RemoteSyncResult.NetworkError]를 반환합니다.
      */
     suspend fun syncFromRemoteIfNeeded(
-        baseUrl: String = REMOTE_DB_BASE_URL
+        baseUrl: String = REMOTE_DB_BASE_URL,
+        metaTimeoutMs: Int = CONNECT_TIMEOUT_MS,
+        onDownloadStart: ((MasterMetaInfo) -> Unit)? = null
     ): RemoteSyncResult = syncMutex.withLock {
         withContext(Dispatchers.IO) {
+            if (!isNetworkAvailable()) {
+                return@withContext RemoteSyncResult.NetworkError("오프라인 상태")
+            }
+
             val prefs = prefsRepo.getSnapshot()
             val currentVersion = prefs.appliedMasterVersion
             val normalizedBase = baseUrl.trimEnd('/')
 
             val remoteMeta = try {
-                val metaRaw = downloadText("$normalizedBase/$ASSET_META_NAME")
+                val metaRaw = downloadText("$normalizedBase/$ASSET_META_NAME", metaTimeoutMs, metaTimeoutMs)
                 json.decodeFromString(MasterMetaInfo.serializer(), metaRaw)
             } catch (e: Exception) {
                 return@withContext RemoteSyncResult.NetworkError(e.message ?: "메타 정보 조회 실패")
@@ -247,6 +262,8 @@ class MasterDbSyncManager @Inject constructor(
                 }
                 RemoteUpdateDecision.PROCEED -> Unit
             }
+
+            onDownloadStart?.invoke(remoteMeta)
 
             val tempRemoteFile = File(context.cacheDir, "kotoba_master_remote_tmp.db")
             try {
@@ -375,19 +392,27 @@ class MasterDbSyncManager @Inject constructor(
         )
     }
 
-    private fun openHttpsConnection(url: String): HttpURLConnection {
+    private fun openHttpsConnection(
+        url: String,
+        connectTimeoutMs: Int = CONNECT_TIMEOUT_MS,
+        readTimeoutMs: Int = READ_TIMEOUT_MS
+    ): HttpURLConnection {
         val conn = URI.create(url).toURL().openConnection() as HttpURLConnection
         conn.requestMethod = "GET"
-        conn.connectTimeout = CONNECT_TIMEOUT_MS
-        conn.readTimeout = READ_TIMEOUT_MS
+        conn.connectTimeout = connectTimeoutMs
+        conn.readTimeout = readTimeoutMs
         conn.instanceFollowRedirects = true
         conn.useCaches = false
         conn.setRequestProperty("Cache-Control", "no-cache")
         return conn
     }
 
-    private fun downloadText(url: String): String {
-        val conn = openHttpsConnection(url)
+    private fun downloadText(
+        url: String,
+        connectTimeoutMs: Int = CONNECT_TIMEOUT_MS,
+        readTimeoutMs: Int = READ_TIMEOUT_MS
+    ): String {
+        val conn = openHttpsConnection(url, connectTimeoutMs, readTimeoutMs)
         return try {
             val code = conn.responseCode
             if (code != HttpURLConnection.HTTP_OK) {
@@ -496,6 +521,7 @@ class MasterDbSyncManager @Inject constructor(
         const val ASSET_DB_NAME = "master_vocab.db"
         const val ASSET_META_NAME = "master_meta.json"
         const val REMOTE_DB_BASE_URL = "https://darkkaiser.github.io/kotoba/db"
+        const val STARTUP_META_TIMEOUT_MS = 2_000
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val READ_TIMEOUT_MS = 15_000
         private const val MAX_DB_DOWNLOAD_BYTES = 20L * 1024L * 1024L
