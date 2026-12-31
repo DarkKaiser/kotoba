@@ -12,7 +12,7 @@ globs: app/src/**
 
 ## 마스터 DB 증분 동기화 및 사용자 데이터 보호 규칙
 - 단일 Room DB(`KotobaDatabase`)에서 기본 단어(`source = "MASTER"`, 불변 `master_id`)와 사용자 등록 단어(`source = "USER"`, `master_id = null`)를 엄격히 분리합니다.
-- `MasterDbSyncManager.syncIfNeeded()`는 앱 업데이트 시 `source = "MASTER"` 레코드만 트랜잭션 Upsert해야 합니다.
+- `MasterDbSyncManager.syncIfNeeded()`(로컬 assets) 및 `syncFromRemoteIfNeeded()`(GitHub Pages 원격 DB)는 `source = "MASTER"` 레코드만 `Mutex` 직렬화 + 트랜잭션 Upsert로 갱신합니다. 원격 업데이트는 `isNetworkAvailable()` 확인 후 스플래시에서 2초 타임아웃으로 비차단/하이브리드 체크하며, `schemaVersion` 호환성과 **SHA-256 무결성 검증** 통과 시에만 병합합니다.
   - 기존 마스터 단어의 로컬 `id`를 유지한 채 내용만 갱신해 `user_study_state`, `wordbook_items`, `study_logs` 외래키를 100% 보존합니다.
   - `source = "USER"` 단어와 사용자 예문(`word_examples.source = "USER"`)은 절대 수정·삭제하지 않습니다.
   - 마스터에서 제거된 단어는 물리 삭제 대신 `is_active = false`로 소프트 비활성화합니다.

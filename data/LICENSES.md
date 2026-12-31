@@ -1,6 +1,6 @@
 # 데이터 및 오픈소스 라이선스 고지 (Data & Open-Source Licenses)
 
-**코토바 - 일본어 단어 암기 (Kotoba)**의 기본 마스터 단어장 및 상용한자 사전 데이터는 아래의 오픈 라이선스 데이터셋을 기반으로 정제·재구성하였습니다.
+**일본어 단어 암기 - 코토바 (Kotoba)**의 기본 마스터 단어장 및 상용한자 사전 데이터는 아래의 오픈 라이선스 데이터셋을 기반으로 정제·재구성하였습니다.
 
 1. **JLPT Kanji Dataset (`orme-jp/jlpt-kanji`)**
    - 출처: https://github.com/orme-jp/jlpt-kanji

@@ -8,7 +8,7 @@ trigger: always_on
 JLPT N5~N1 핵심 어휘(3,596단어)·한자 풀이(2,443자)·후리가나 예문(3,596개)을 오프라인으로 암기하고, 사용자 단어장·SRS·퀴즈·통계·로컬 JSON 백업까지 지원하는 네이티브 Android 앱과 개발자용 마스터 DB 관리 도구입니다.
 
 - **프로젝트명 / 패키지**: `Kotoba` / `com.darkkaiser.kotoba`
-- **앱 표시명**: 한국어 `일본어 단어 암기 - 코토바` / 영어 `Japanese Vocabulary - Kotoba`
+- **앱 표시명**: 한국어 `일본어 단어 암기 - 코토바` / 영어 `Kotoba` (스토어 영문명 권장: `Japanese Vocabulary - Kotoba`)
 - **SDK**: `minSdk = 26` (Android 8.0+), `compileSdk = 36`, `targetSdk = 36`
 
 ## 기술 스택
@@ -23,10 +23,10 @@ JLPT N5~N1 핵심 어휘(3,596단어)·한자 풀이(2,443자)·후리가나 예
   - `feature/`: `study/`, `vocabulary/`, `detail/`, `quiz/`, `stats/`, `settings/`
   - `ui/`: `KotobaApp.kt`, `theme/`, `components/`
 - `app/src/main/assets/`: 자동 추출된 시드 DB(`master_vocab.db`) 및 메타(`master_meta.json`)
-- `app/src/main/res/`: 한국어 기본(`values/strings.xml`), 영어(`values-en/strings.xml`), Adaptive Icon(`mipmap-anydpi-v26/`, `drawable/ic_launcher_*.xml`)
+- `app/src/main/res/`: 한국어 기본(`values/strings.xml`), 영어(`values-en/strings.xml`), Adaptive Icon(`mipmap-anydpi-v26/`, `drawable/ic_launcher_background.xml`, 밀도별 `drawable-*/ic_launcher_foreground.png`, `mipmap-*/ic_launcher*.png`)
 - `data/`: 개발자 관리용 원본 마스터 SQLite(`master_source.db`), DDL(`schema/master_schema.sql`), 시드 JSON(`seeds/`), 데이터 출처(`LICENSES.md`)
 - `db-admin/`: 로컬 웹 어드민(`server/`, `public/`) 및 검증·추출 스크립트(`scripts/`)
-- `docs/` & `.github/workflows/pages.yml`: 개인정보처리방침(`privacy-policy.html`) 및 `main` 푸시 시 GitHub Pages 자동 배포 (`submodules: false`)
+- `docs/` & `.github/workflows/pages.yml`: 개인정보처리방침(`privacy-policy.html`), 스토어 그래픽(`store/`), `main` 푸시 시 `docs/`와 `app/src/main/assets/master_*`(`/db/`)를 합쳐 GitHub Pages 자동 배포 (`submodules: false`)
 - `secrets/`: Private Git 서브모듈 (`DarkKaiser/kotoba-secrets`, `branch = main`) — Android 릴리스 서명 키스토어(`android/release.jks`)와 서명 설정(`android/local.secrets.properties`) 관리
 - `local.properties`: 로컬 Android SDK 경로 (`.gitignore` 대상, 커밋 금지)
 
@@ -39,7 +39,7 @@ Gradle 9.6.0 실행 시 JDK 17+ 환경이 필요합니다. `base.archivesName` �
 .\gradlew.bat assembleDebug
 .\gradlew.bat bundleRelease
 
-# 로컬 웹 마스터 DB 관리 도구 실행 (http://127.0.0.1:4173)
+# 로컬 웹 마스터 DB 관리 도구 실행 (http://127.0.0.1:4173 · Windows는 start-kotoba-db-admin.bat 더블클릭 가능)
 npm --prefix db-admin start
 
 # 마스터 DB 무결성 검증 / API 테스트 / Android 시드 DB 추출

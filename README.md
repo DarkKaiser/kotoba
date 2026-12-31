@@ -4,7 +4,7 @@ JLPT N5~N1 표준 핵심 어휘 **3,596단어**, 상용·비상용 한자 풀이
 
 - **Package / Application ID**: `com.darkkaiser.kotoba`
 - **Min / Target SDK**: Android 8.0 (API 26) / Android 16 (API 36)
-- **오프라인 전용**: 광고 및 인터넷 권한 없이 100% 로컬로 동작
+- **오프라인 우선 · 무광고**: 모든 학습 기능은 오프라인으로 동작하며, 네트워크 권한(`INTERNET`, `ACCESS_NETWORK_STATE`)은 읽기 전용 마스터 단어장 DB 업데이트 확인·다운로드에만 사용
 
 ## 주요 기능
 
@@ -31,14 +31,16 @@ JLPT N5~N1 표준 핵심 어휘 **3,596단어**, 상용·비상용 한자 풀이
   - 라이트/다크(쪽빛 Indigo & 웜 페이퍼 팔레트), 일본어 글꼴(고딕/명조)·글자 크기
   - WorkManager 기반 매일 SRS 복습 리마인더 알림
   - Android SAF 기반 **로컬 JSON 백업/복원** (병합/덮어쓰기 선택)
+  - GitHub Pages 기반 **마스터 단어 DB 원격 업데이트** (스플래시 2초 하이브리드 자동 확인 + 설정 수동 확인, SHA-256 무결성 검증)
 
 ### 2. 개발자용 마스터 DB 관리 도구 (`db-admin/`, `data/`)
 - 외부 패키지 설치 없는 제로 의존성 Node.js 웹 어드민 (`node:http` + `node:sqlite`)
 - 단어·예문·한자 검색/등록/수정/삭제, 포함 한자 실시간 분해, `{漢字|かんじ}` → `<ruby>` 실시간 미리보기
-- 데이터 무결성 검수 대시보드, CSV/JSON 입출력, 원클릭 Android 시드 DB(`app/src/main/assets/master_vocab.db`) 추출
+- 데이터 무결성 검수 대시보드, CSV/JSON 입출력, 원클릭 Android 시드 DB(`app/src/main/assets/master_vocab.db`) 추출 (`main` 푸시 시 GitHub Pages `/db/` 경로로 자동 배포)
 
 ```powershell
 # 로컬 웹 DB 관리 도구 실행 (기본 http://127.0.0.1:4173 · 환경변수: HOST, PORT)
+# Windows 탐색기에서는 루트의 start-kotoba-db-admin.bat 더블클릭으로 바로 실행 가능
 npm --prefix db-admin start
 
 # 마스터 DB 전수 무결성 검증

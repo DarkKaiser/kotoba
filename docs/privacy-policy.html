@@ -93,8 +93,8 @@
     <p>본 앱은 사용자의 개인정보를 수집하지 않으며, 학습 데이터나 기기 정보를 외부로 전송하지 않습니다. 학습 편의와 단어장 최신화를 위해 아래의 최소 권한만 사용합니다.</p>
     <ul>
       <li>
-        <strong>인터넷 권한 (<code>INTERNET</code>)</strong><br />
-        최신 마스터 단어장 DB(<code>master_meta.json</code>, <code>master_vocab.db</code>) 업데이트 여부를 확인하고 내려받기 위한 읽기 전용 용도로만 사용합니다. 오프라인 상태에서도 앱의 모든 학습 기능은 정상 동작합니다.
+        <strong>인터넷 · 네트워크 상태 권한 (<code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>)</strong><br />
+        네트워크 연결 여부를 확인하고 최신 마스터 단어장 DB(<code>master_meta.json</code>, <code>master_vocab.db</code>) 업데이트를 내려받기 위한 읽기 전용 용도로만 사용합니다. 오프라인 상태에서도 앱의 모든 학습 기능은 정상 동작합니다.
       </li>
       <li>
         <strong>진동 권한 (<code>VIBRATE</code>)</strong><br />
@@ -151,7 +151,7 @@
     <h2>1. Information Collection &amp; Permissions</h2>
     <p>Kotoba does not collect personal information or upload any user data. It only uses minimal permissions:</p>
     <ul>
-      <li><strong>Internet (<code>INTERNET</code>)</strong>: Used solely to check and download read-only master vocabulary database updates. All study features continue to work offline.</li>
+      <li><strong>Internet &amp; Network State (<code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>)</strong>: Used solely to check connectivity and download read-only master vocabulary database updates. All study features continue to work offline.</li>
       <li><strong>Vibration (<code>VIBRATE</code>)</strong>: Optional haptic feedback while studying flashcards.</li>
       <li><strong>Notifications (<code>POST_NOTIFICATIONS</code>, Optional)</strong>: Local daily SRS review reminders only when enabled by the user.</li>
       <li><strong>Android Text-to-Speech (TTS)</strong>: Local on-device Japanese pronunciation playback.</li>
