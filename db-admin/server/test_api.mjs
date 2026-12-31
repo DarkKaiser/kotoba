@@ -629,7 +629,84 @@ try {
   assert.equal(backupsAfterManual.status, 200);
   assert.ok(backupsAfterManual.json.items.some(b => b.filename === manualBackup.json.filename));
 
-  console.log('ALL 35 db-admin API tests passed!');
+  // 36. GET /api/words/ids & POST /api/export/json
+  const filteredIds = await req('/api/words/ids?unmarkedRuby=1&active=1');
+  assert.equal(filteredIds.status, 200);
+  assert.equal(filteredIds.json.total, audit.json.unmarkedRubyCount);
+  assert.equal(filteredIds.json.ids.length, audit.json.unmarkedRubyCount);
+
+  const postExport = await req('/api/export/json', {
+    method: 'POST',
+    body: JSON.stringify({ ids: filteredIds.json.ids.slice(0, 3) }),
+  });
+  assert.equal(postExport.status, 200);
+  assert.equal(postExport.json.length, Math.min(3, filteredIds.json.ids.length));
+
+  // 37. GET /api/words includes ruby_status for unmarked examples
+  const unmarkedPage = await req('/api/words?unmarkedRuby=1&active=1&pageSize=10');
+  assert.equal(unmarkedPage.status, 200);
+  assert.ok(unmarkedPage.json.items.length > 0);
+  assert.equal(unmarkedPage.json.items[0].ruby_status, 'unmarked');
+  assert.ok(unmarkedPage.json.items[0].unmarked_ruby_count >= 1);
+
+  // 38. GET /api/hanja includes usage_count & supports sort=usage_desc
+  const hanjaByUsage = await req('/api/hanja?sort=usage_desc&pageSize=10');
+  assert.equal(hanjaByUsage.status, 200);
+  assert.equal(typeof hanjaByUsage.json.items[0].usage_count, 'number');
+  assert.ok(hanjaByUsage.json.items[0].usage_count >= hanjaByUsage.json.items[hanjaByUsage.json.items.length - 1].usage_count);
+  assert.ok(hanjaByUsage.json.items[0].usage_count > 0);
+
+  // 39. GET /api/export/hanja/json & POST /api/import/hanja/json (dryRun + apply + backup)
+  const exportHanja = await req('/api/export/hanja/json?jlpt=N5');
+  assert.equal(exportHanja.status, 200);
+  assert.ok(Array.isArray(exportHanja.json) && exportHanja.json.length > 0);
+  assert.equal(typeof exportHanja.json[0].usage_count, 'number');
+
+  const sampleHanja = exportHanja.json[0];
+  const hanjaDry = await req('/api/import/hanja/json', {
+    method: 'POST',
+    body: JSON.stringify({
+      dryRun: true,
+      items: [
+        { character: 'AB', korean_meaning: '오류 2글자' },
+        { character: sampleHanja.character, stroke_count: 99 },
+        { character: sampleHanja.character, stroke_count: 12 },
+        { character: '龍', korean_meaning: '용 용', on_reading: 'リュウ', kun_reading: 'たつ', stroke_count: 16, jlpt_level: 'N1' },
+      ],
+    }),
+  });
+  assert.equal(hanjaDry.status, 200);
+  assert.equal(hanjaDry.json.target, 'hanja');
+  assert.equal(hanjaDry.json.skippedWords.length, 2);
+  assert.ok(hanjaDry.json.updated + hanjaDry.json.unchanged >= 1);
+
+  const hanjaImportApply = await req('/api/import/hanja/json', {
+    method: 'POST',
+    body: JSON.stringify({
+      dryRun: false,
+      items: [{ character: sampleHanja.character, stroke_count: 12 }],
+    }),
+  });
+  assert.equal(hanjaImportApply.status, 200);
+  assert.equal(hanjaImportApply.json.updated, 1);
+  assert.ok(hanjaImportApply.json.backupFile);
+
+  const updatedHanjaCheck = await req('/api/hanja/' + encodeURIComponent(sampleHanja.character));
+  assert.equal(updatedHanjaCheck.json.stroke_count, 12);
+
+  // 40. POST /api/backups/restore touches last_modified_at so hasUnbuiltChanges becomes true
+  const beforeRestoreMeta = await req('/api/meta');
+  await new Promise(r => setTimeout(r, 15));
+  const restoreHanjaRes = await req('/api/backups/restore', {
+    method: 'POST',
+    body: JSON.stringify({ filename: hanjaImportApply.json.backupFile }),
+  });
+  assert.equal(restoreHanjaRes.status, 200);
+  const afterRestoreMeta = await req('/api/meta');
+  assert.ok(afterRestoreMeta.json.lastUpdatedAt > beforeRestoreMeta.json.lastUpdatedAt);
+  assert.equal(afterRestoreMeta.json.hasUnbuiltChanges, true);
+
+  console.log('ALL 40 db-admin API tests passed!');
 } finally {
   await close();
   fs.rmSync(tmpDir, { recursive: true, force: true });

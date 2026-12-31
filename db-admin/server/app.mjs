@@ -313,6 +313,52 @@ function buildWordFilter(url, baseDir, db, { defaultActive = '1' } = {}) {
   return { whereSql: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
 }
 
+function buildHanjaFilter(url) {
+  const q = (url.searchParams.get('q') || '').trim();
+  const jlpt = (url.searchParams.get('jlpt') || '').trim().toUpperCase();
+  const usage = (url.searchParams.get('usage') || '').trim().toLowerCase();
+  const missing = (url.searchParams.get('missing') || '').trim().toLowerCase();
+
+  const where = [];
+  const params = [];
+  if (jlpt && VALID_JLPT.has(jlpt)) {
+    where.push('jlpt_level = ?');
+    params.push(jlpt);
+  }
+  if (usage === 'used') {
+    where.push('EXISTS (SELECT 1 FROM words w WHERE w.is_active = 1 AND instr(w.expression, hanja.character) > 0)');
+  } else if (usage === 'unused') {
+    where.push('NOT EXISTS (SELECT 1 FROM words w WHERE w.is_active = 1 AND instr(w.expression, hanja.character) > 0)');
+  }
+  if (missing === 'on') {
+    where.push("TRIM(COALESCE(on_reading, '')) = ''");
+  } else if (missing === 'kun') {
+    where.push("TRIM(COALESCE(kun_reading, '')) = ''");
+  } else if (missing === 'meaning') {
+    where.push("TRIM(COALESCE(korean_meaning, '')) = ''");
+  } else if (missing === 'stroke') {
+    where.push('COALESCE(stroke_count, 0) <= 0');
+  }
+  if (q) {
+    where.push('(character LIKE ? OR on_reading LIKE ? OR kun_reading LIKE ? OR korean_meaning LIKE ?)');
+    const like = `%${q}%`;
+    params.push(like, like, like, like);
+  }
+  return { whereSql: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
+}
+
+function buildHanjaUsageCountMap(db) {
+  const map = new Map();
+  const rows = db.prepare('SELECT expression FROM words WHERE is_active = 1').all();
+  for (const r of rows) {
+    const chars = extractKanjiChars(r.expression);
+    for (const ch of chars) {
+      map.set(ch, (map.get(ch) || 0) + 1);
+    }
+  }
+  return map;
+}
+
 export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
   const baseDir = rootDir || path.resolve(import.meta.dirname, '../..');
   const resolvedDbPath = dbPath || path.join(baseDir, 'data/master_source.db');
@@ -404,6 +450,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const lastUpdatedAt = Math.max(lastWordUpdatedAt, Number.isFinite(lastMetaModifiedAt) ? lastMetaModifiedAt : 0);
         const { androidAssetsMeta, builtAtMs: validBuiltAtMs } = getAndroidBuiltAtMs(baseDir);
         const hasUnbuiltChanges = !androidAssetsMeta
+          || Number(metaMap.version || 1) !== Number(androidAssetsMeta.version || 0)
           || lastUpdatedAt > validBuiltAtMs
           || counts.activeWords !== androidAssetsMeta.wordCount
           || counts.activeExamples !== androidAssetsMeta.exampleCount
@@ -451,6 +498,13 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         });
       }
 
+      if (pathname === '/api/words/ids' && method === 'GET') {
+        const { whereSql, params } = buildWordFilter(url, baseDir, db, { defaultActive: '1' });
+        const rows = db.prepare(`SELECT w.master_id FROM words w ${whereSql} ORDER BY w.master_id ASC`).all(...params);
+        const ids = rows.map(r => r.master_id);
+        return sendJson(res, 200, { ids, total: ids.length });
+      }
+
       if (pathname === '/api/words' && method === 'GET') {
         const sort = (url.searchParams.get('sort') || 'id').trim();
         const rawDir = (url.searchParams.get('dir') || '').trim().toLowerCase();
@@ -477,7 +531,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const totalPages = Math.max(1, Math.ceil(total / pageSize));
         const safePage = Math.min(page, totalPages);
         const offset = (safePage - 1) * pageSize;
-        const items = db.prepare(`
+        const rawItems = db.prepare(`
           SELECT w.*,
                  (SELECT COUNT(*) FROM word_examples e WHERE e.master_id = w.master_id) AS example_count
           FROM words w
@@ -485,6 +539,39 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           ORDER BY ${orderSql}
           LIMIT ? OFFSET ?
         `).all(...params, pageSize, offset);
+
+        const pageIds = rawItems.map(w => w.master_id);
+        const rubyStatsMap = new Map();
+        if (pageIds.length > 0) {
+          const exRows = db.prepare(`
+            SELECT master_id, sentence_ruby
+            FROM word_examples
+            WHERE master_id IN (${pageIds.map(() => '?').join(',')})
+          `).all(...pageIds);
+          for (const ex of exRows) {
+            let st = rubyStatsMap.get(ex.master_id);
+            if (!st) {
+              st = { errorCount: 0, unmarkedCount: 0 };
+              rubyStatsMap.set(ex.master_id, st);
+            }
+            if (validateRubySyntax(ex.sentence_ruby)) {
+              st.errorCount++;
+            } else if (extractUnmarkedKanji(ex.sentence_ruby).length > 0) {
+              st.unmarkedCount++;
+            }
+          }
+        }
+
+        const items = rawItems.map(w => {
+          const st = rubyStatsMap.get(w.master_id) || { errorCount: 0, unmarkedCount: 0 };
+          const rubyStatus = st.errorCount > 0 ? 'error' : (st.unmarkedCount > 0 ? 'unmarked' : 'ok');
+          return {
+            ...w,
+            ruby_status: rubyStatus,
+            ruby_error_count: st.errorCount,
+            unmarked_ruby_count: st.unmarkedCount,
+          };
+        });
 
         return sendJson(res, 200, { items, total, page: safePage, pageSize, totalPages, sort, dir });
       }
@@ -850,58 +937,34 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
       }
 
       if (pathname === '/api/hanja' && method === 'GET') {
-        const q = (url.searchParams.get('q') || '').trim();
-        const jlpt = (url.searchParams.get('jlpt') || '').trim().toUpperCase();
-        const usage = (url.searchParams.get('usage') || '').trim().toLowerCase();
-        const missing = (url.searchParams.get('missing') || '').trim().toLowerCase();
+        const sort = (url.searchParams.get('sort') || 'jlpt').trim();
         const page = Math.max(1, Number(url.searchParams.get('page') || 1));
         const pageSize = Math.min(200, Math.max(10, Number(url.searchParams.get('pageSize') || 60)));
 
-        const where = [];
-        const params = [];
-        if (jlpt && VALID_JLPT.has(jlpt)) {
-          where.push('jlpt_level = ?');
-          params.push(jlpt);
+        const { whereSql, params } = buildHanjaFilter(url);
+        const usageMap = buildHanjaUsageCountMap(db);
+        const jlptRank = level => ({ N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 }[level] || 6);
+
+        const allRows = db.prepare(`SELECT * FROM hanja ${whereSql}`).all(...params)
+          .map(row => ({ ...row, usage_count: usageMap.get(row.character) || 0 }));
+
+        if (sort === 'usage_desc') {
+          allRows.sort((a, b) => (b.usage_count - a.usage_count) || (jlptRank(a.jlpt_level) - jlptRank(b.jlpt_level)) || a.character.localeCompare(b.character));
+        } else if (sort === 'stroke') {
+          allRows.sort((a, b) => ((Number(a.stroke_count) || 999) - (Number(b.stroke_count) || 999)) || (jlptRank(a.jlpt_level) - jlptRank(b.jlpt_level)) || a.character.localeCompare(b.character));
+        } else if (sort === 'char') {
+          allRows.sort((a, b) => a.character.localeCompare(b.character));
+        } else {
+          allRows.sort((a, b) => (jlptRank(a.jlpt_level) - jlptRank(b.jlpt_level)) || a.character.localeCompare(b.character));
         }
-        if (usage === 'used') {
-          where.push('EXISTS (SELECT 1 FROM words w WHERE w.is_active = 1 AND instr(w.expression, hanja.character) > 0)');
-        } else if (usage === 'unused') {
-          where.push('NOT EXISTS (SELECT 1 FROM words w WHERE w.is_active = 1 AND instr(w.expression, hanja.character) > 0)');
-        }
-        if (missing === 'on') {
-          where.push("TRIM(COALESCE(on_reading, '')) = ''");
-        } else if (missing === 'kun') {
-          where.push("TRIM(COALESCE(kun_reading, '')) = ''");
-        } else if (missing === 'meaning') {
-          where.push("TRIM(COALESCE(korean_meaning, '')) = ''");
-        } else if (missing === 'stroke') {
-          where.push('COALESCE(stroke_count, 0) <= 0');
-        }
-        if (q) {
-          where.push('(character LIKE ? OR on_reading LIKE ? OR kun_reading LIKE ? OR korean_meaning LIKE ?)');
-          const like = `%${q}%`;
-          params.push(like, like, like, like);
-        }
-        const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-        const total = db.prepare(`SELECT COUNT(*) as c FROM hanja ${whereSql}`).get(...params).c;
+
+        const total = allRows.length;
         const totalPages = Math.max(1, Math.ceil(total / pageSize));
         const safePage = Math.min(page, totalPages);
-        const items = db.prepare(`
-          SELECT * FROM hanja ${whereSql}
-          ORDER BY
-            CASE jlpt_level
-              WHEN 'N5' THEN 1
-              WHEN 'N4' THEN 2
-              WHEN 'N3' THEN 3
-              WHEN 'N2' THEN 4
-              WHEN 'N1' THEN 5
-              ELSE 6
-            END ASC,
-            character ASC
-          LIMIT ? OFFSET ?
-        `).all(...params, pageSize, (safePage - 1) * pageSize);
+        const start = (safePage - 1) * pageSize;
+        const items = allRows.slice(start, start + pageSize);
 
-        return sendJson(res, 200, { items, total, page: safePage, pageSize, totalPages });
+        return sendJson(res, 200, { items, total, page: safePage, pageSize, totalPages, sort });
       }
 
       if (pathname === '/api/hanja' && method === 'POST') {
@@ -1014,6 +1077,201 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           currentReading: body.currentReading || '',
         });
         return sendJson(res, 200, suggestion);
+      }
+
+      if (pathname === '/api/export/json' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const idList = Array.isArray(body.ids)
+          ? Array.from(new Set(body.ids.map(s => String(s || '').trim()).filter(Boolean)))
+          : [];
+        if (idList.length === 0) {
+          return sendError(res, 400, '내보낼 단어 ID 목록(ids)이 비어 있습니다.');
+        }
+        const words = db.prepare(`SELECT * FROM words WHERE master_id IN (${idList.map(() => '?').join(',')}) ORDER BY master_id`).all(...idList);
+        const examples = db.prepare(`SELECT * FROM word_examples WHERE master_id IN (${idList.map(() => '?').join(',')}) ORDER BY master_id, sort_order`).all(...idList);
+        const exByWord = new Map();
+        for (const ex of examples) {
+          if (!exByWord.has(ex.master_id)) exByWord.set(ex.master_id, []);
+          exByWord.get(ex.master_id).push(ex);
+        }
+        const payload = words.map(w => ({ ...w, examples: exByWord.get(w.master_id) || [] }));
+        const out = JSON.stringify(payload, null, 2);
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="kotoba_master_words_selected.json"',
+        });
+        return res.end(out);
+      }
+
+      if (pathname === '/api/export/hanja/json' && method === 'GET') {
+        const hasFilter = ['q', 'jlpt', 'usage', 'missing'].some(k => url.searchParams.has(k));
+        const { whereSql, params } = hasFilter ? buildHanjaFilter(url) : { whereSql: '', params: [] };
+        const usageMap = buildHanjaUsageCountMap(db);
+        const rows = db.prepare(`
+          SELECT * FROM hanja ${whereSql}
+          ORDER BY
+            CASE jlpt_level
+              WHEN 'N5' THEN 1
+              WHEN 'N4' THEN 2
+              WHEN 'N3' THEN 3
+              WHEN 'N2' THEN 4
+              WHEN 'N1' THEN 5
+              ELSE 6
+            END ASC,
+            character ASC
+        `).all(...params).map(r => ({ ...r, usage_count: usageMap.get(r.character) || 0 }));
+        const out = JSON.stringify(rows, null, 2);
+        const filename = hasFilter ? 'kotoba_hanja_filtered.json' : 'kotoba_hanja.json';
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': `attachment; filename="${filename}"`,
+        });
+        return res.end(out);
+      }
+
+      if (pathname === '/api/import/hanja/json' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const items = Array.isArray(body) ? body : body.items;
+        const dryRun = !Array.isArray(body) && Boolean(body.dryRun);
+        if (!Array.isArray(items) || items.length === 0) {
+          return sendError(res, 400, '가져올 한자 배열이 비어 있습니다.');
+        }
+
+        let inserted = 0;
+        let updated = 0;
+        let unchanged = 0;
+        const skipped = [];
+        const warnings = [];
+        const changedItems = [];
+        let changedItemsTotal = 0;
+        const insertedItems = [];
+        let insertedItemsTotal = 0;
+        const simulatedNew = new Set();
+        const findStmt = db.prepare('SELECT * FROM hanja WHERE character = ?');
+        const plan = [];
+
+        for (let idx = 0; idx < items.length; idx++) {
+          const raw = items[idx] || {};
+          const ch = String(raw.character || '').trim();
+          if ([...ch].length !== 1) {
+            skipped.push({ index: idx, character: ch || '-', reason: '한자는 정확히 1글자여야 합니다.' });
+            continue;
+          }
+
+          const rawStroke = raw.stroke_count === undefined || raw.stroke_count === null || raw.stroke_count === '' ? null : Number(raw.stroke_count);
+          if (rawStroke !== null && (!Number.isFinite(rawStroke) || rawStroke < 0 || rawStroke > 64)) {
+            skipped.push({ index: idx, character: ch, reason: `유효하지 않은 획수: ${raw.stroke_count}` });
+            continue;
+          }
+
+          const existing = findStmt.get(ch);
+          const hasJlpt = raw.jlpt_level !== undefined && raw.jlpt_level !== null && String(raw.jlpt_level).trim() !== '';
+          const rawJlpt = hasJlpt ? String(raw.jlpt_level).trim().toUpperCase() : (existing?.jlpt_level || 'NONE');
+          let jlpt = VALID_JLPT.has(rawJlpt) ? rawJlpt : (existing?.jlpt_level || 'NONE');
+          if (hasJlpt && !VALID_JLPT.has(rawJlpt)) {
+            warnings.push({ index: idx, character: ch, reason: `유효하지 않은 JLPT 급수('${rawJlpt}')를 '${jlpt}'로 보정합니다.` });
+          }
+
+          const onReading = raw.on_reading !== undefined ? String(raw.on_reading || '').trim() : (existing?.on_reading || '');
+          const kunReading = raw.kun_reading !== undefined ? String(raw.kun_reading || '').trim() : (existing?.kun_reading || '');
+          const koreanMeaning = raw.korean_meaning !== undefined ? String(raw.korean_meaning || '').trim() : (existing?.korean_meaning || '');
+          const strokeCount = rawStroke !== null ? Math.round(rawStroke) : Number(existing?.stroke_count || 0);
+
+          if (existing) {
+            const changes = [];
+            if (String(existing.korean_meaning || '') !== koreanMeaning) changes.push({ field: '한국어 뜻', before: existing.korean_meaning || '', after: koreanMeaning });
+            if (String(existing.on_reading || '') !== onReading) changes.push({ field: '음독', before: existing.on_reading || '', after: onReading });
+            if (String(existing.kun_reading || '') !== kunReading) changes.push({ field: '훈독', before: existing.kun_reading || '', after: kunReading });
+            if (Number(existing.stroke_count || 0) !== strokeCount) changes.push({ field: '획수', before: String(existing.stroke_count || 0), after: String(strokeCount) });
+            if (String(existing.jlpt_level || 'NONE') !== jlpt) changes.push({ field: '급수', before: existing.jlpt_level || 'NONE', after: jlpt });
+
+            if (changes.length === 0) {
+              unchanged++;
+              continue;
+            }
+            updated++;
+            changedItemsTotal++;
+            if (changedItems.length < 50) {
+              changedItems.push({ character: ch, changes });
+            }
+            plan.push({ character: ch, onReading, kunReading, koreanMeaning, strokeCount, jlpt });
+            continue;
+          }
+
+          if (simulatedNew.has(ch)) {
+            updated++;
+          } else {
+            inserted++;
+            insertedItemsTotal++;
+            if (insertedItems.length < 50) {
+              insertedItems.push({ character: ch, on_reading: onReading, kun_reading: kunReading, korean_meaning: koreanMeaning, stroke_count: strokeCount, jlpt_level: jlpt });
+            }
+            simulatedNew.add(ch);
+          }
+          plan.push({ character: ch, onReading, kunReading, koreanMeaning, strokeCount, jlpt });
+        }
+
+        if (dryRun) {
+          return sendJson(res, 200, {
+            ok: true,
+            dryRun: true,
+            target: 'hanja',
+            total: items.length,
+            inserted,
+            updated,
+            unchanged,
+            insertedItems,
+            insertedItemsTotal,
+            changedItems,
+            changedItemsTotal,
+            skippedWords: skipped,
+            skippedExamples: [],
+            warnings,
+          });
+        }
+
+        let backupFile = null;
+        if (plan.length > 0) {
+          backupFile = createDbBackup('import_hanja');
+        }
+
+        db.exec('BEGIN TRANSACTION');
+        try {
+          const insStmt = db.prepare(`
+            INSERT INTO hanja (character, on_reading, kun_reading, korean_meaning, stroke_count, jlpt_level)
+            VALUES (?, ?, ?, ?, ?, ?)
+          `);
+          const updStmt = db.prepare(`
+            UPDATE hanja SET on_reading = ?, kun_reading = ?, korean_meaning = ?, stroke_count = ?, jlpt_level = ?
+            WHERE character = ?
+          `);
+          for (const row of plan) {
+            if (findStmt.get(row.character)) {
+              updStmt.run(row.onReading, row.kunReading, row.koreanMeaning, row.strokeCount, row.jlpt, row.character);
+            } else {
+              insStmt.run(row.character, row.onReading, row.kunReading, row.koreanMeaning, row.strokeCount, row.jlpt);
+            }
+          }
+          if (plan.length > 0) touchLastModified(db);
+          db.exec('COMMIT');
+        } catch (err) {
+          db.exec('ROLLBACK');
+          throw err;
+        }
+
+        return sendJson(res, 200, {
+          ok: true,
+          dryRun: false,
+          target: 'hanja',
+          total: items.length,
+          inserted,
+          updated,
+          unchanged,
+          skippedWords: skipped,
+          skippedExamples: [],
+          warnings,
+          backupFile,
+        });
       }
 
       if (pathname === '/api/export/json' && method === 'GET') {
@@ -1386,6 +1644,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           fs.copyFileSync(sourcePath, resolvedDbPath);
           db = new DatabaseSync(resolvedDbPath);
           db.exec('PRAGMA foreign_keys = ON');
+          touchLastModified(db);
           return sendJson(res, 200, { ok: true, restoredFrom: filename, safetyBackup });
         } catch (err) {
           try {
