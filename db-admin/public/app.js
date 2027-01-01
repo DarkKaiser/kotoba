@@ -966,7 +966,12 @@ async function loadMeta() {
     state.posMap = Object.fromEntries(data.posCodes.map(p => [p.code, p.name_ko]));
 
     document.getElementById('statWords').textContent = `${data.counts.activeWords.toLocaleString()}개`;
-    document.getElementById('statExamples').textContent = `${data.counts.examples.toLocaleString()}개`;
+    const activeExamples = data.counts.activeExamples ?? data.counts.examples;
+    const statExamplesEl = document.getElementById('statExamples');
+    statExamplesEl.textContent = `${activeExamples.toLocaleString()}개`;
+    statExamplesEl.title = data.counts.examples !== activeExamples
+      ? `활성 단어 예문 ${activeExamples.toLocaleString()}개 (비활성 포함 전체 ${data.counts.examples.toLocaleString()}개)`
+      : '';
     document.getElementById('statHanja').textContent = `${data.counts.hanja.toLocaleString()}자`;
     document.getElementById('statVersion').textContent = `v${data.masterMeta.version || 1}`;
 
@@ -1782,6 +1787,17 @@ async function openWordDrawer(
     createExBlock.classList.add('hidden');
     examplesSection.classList.remove('hidden');
 
+    const shouldFocusExamples = focusExamples !== null ? Boolean(focusExamples) : state.drawerFocusExamples;
+    let autoEditExampleId = null;
+    if (shouldFocusExamples && Array.isArray(word.examples) && word.examples.length > 0) {
+      const targetEx = word.examples.find(ex => getRubyValidationError(ex.sentence_ruby) || !String(ex.translation || '').trim())
+        || word.examples.find(ex => extractUnmarkedKanji(ex.sentence_ruby).length > 0);
+      if (targetEx) {
+        autoEditExampleId = targetEx.example_id;
+        state.editingExampleId = autoEditExampleId;
+      }
+    }
+
     renderHanjaPreview(word.hanja);
     renderExamples(word.examples);
     document.getElementById('fNewExJa').value = '';
@@ -1793,10 +1809,14 @@ async function openWordDrawer(
     updateSelectedRowHighlight({ scroll: true });
     updateDrawerNav();
     scheduleDuplicateCheck();
-    const shouldFocusExamples = focusExamples !== null ? Boolean(focusExamples) : state.drawerFocusExamples;
     if (shouldFocusExamples) {
       requestAnimationFrame(() => {
         document.getElementById('examplesSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (autoEditExampleId) {
+          document.querySelector('.example-edit-form .edit-ex-ja')?.focus({ preventScroll: true });
+        } else if (!word.examples || word.examples.length === 0) {
+          document.getElementById('fNewExJa')?.focus({ preventScroll: true });
+        }
       });
     } else {
       const drawerBody = document.querySelector('#wordDrawer .drawer-body');
@@ -1867,13 +1887,22 @@ function renderHanjaPreview(items) {
     </div>
   `).join('');
 
+  const missingChars = items.filter(h => !h.found).map(h => h.character);
+  const allChars = items.map(h => h.character);
+
   box.querySelectorAll('[data-add-hanja]').forEach(el => {
-    el.addEventListener('click', () => openHanjaModal({ character: el.dataset.addHanja, isNew: true }));
+    el.addEventListener('click', () => openHanjaModal(
+      { character: el.dataset.addHanja, isNew: true },
+      missingChars.length > 1 ? { navChars: missingChars, navSource: 'custom' } : {}
+    ));
   });
   box.querySelectorAll('[data-edit-hanja]').forEach(el => {
     const item = items.find(h => h.character === el.dataset.editHanja);
     if (item) {
-      el.addEventListener('click', () => openHanjaModal({ ...item, isNew: false }));
+      el.addEventListener('click', () => openHanjaModal(
+        { ...item, isNew: false },
+        allChars.length > 1 ? { navChars: allChars, navSource: 'custom' } : {}
+      ));
     }
   });
 }
