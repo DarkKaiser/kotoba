@@ -570,11 +570,19 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
       .sort((a, b) => b.createdAt - a.createdAt || b.filename.localeCompare(a.filename));
   }
 
+  let backupSeq = 0;
+
   function createDbBackup(tag = 'import', { preserveFilename = null } = {}) {
     fs.mkdirSync(backupDir, { recursive: true });
     const safeTag = String(tag || 'import').replace(/[^a-zA-Z0-9_-]/g, '');
-    const filename = `master_source_${formatBackupTimestamp()}_${safeTag}.db`;
-    const targetPath = path.join(backupDir, filename);
+    const stamp = formatBackupTimestamp();
+    let filename = `master_source_${stamp}_${safeTag}.db`;
+    let targetPath = path.join(backupDir, filename);
+    while (fs.existsSync(targetPath)) {
+      backupSeq += 1;
+      filename = `master_source_${stamp}_${backupSeq}_${safeTag}.db`;
+      targetPath = path.join(backupDir, filename);
+    }
     const escapedTarget = targetPath.replace(/'/g, "''");
     db.exec(`VACUUM INTO '${escapedTarget}'`);
 
@@ -587,6 +595,32 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
       }
     }
     return filename;
+  }
+
+  function validateBackupFile(filePath) {
+    let checkDb = null;
+    try {
+      checkDb = new DatabaseSync(filePath, { readOnly: true });
+      checkDb.exec('PRAGMA busy_timeout = 5000');
+      const qc = checkDb.prepare('PRAGMA quick_check').get();
+      const qcVal = qc ? Object.values(qc)[0] : '';
+      if (String(qcVal).toLowerCase() !== 'ok') {
+        throw new HttpError(400, `손상된 백업 파일입니다 (quick_check: ${qcVal || 'unknown'}).`);
+      }
+      const tables = new Set(
+        checkDb.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(r => r.name)
+      );
+      const requiredTables = ['words', 'word_examples', 'hanja', 'master_meta', 'pos_codes'];
+      const missingTables = requiredTables.filter(t => !tables.has(t));
+      if (missingTables.length > 0) {
+        throw new HttpError(400, `백업 파일에 필수 테이블이 없습니다: ${missingTables.join(', ')}`);
+      }
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      throw new HttpError(400, `유효하지 않은 SQLite 백업 파일입니다: ${err.message}`);
+    } finally {
+      try { checkDb?.close(); } catch {}
+    }
   }
 
   function lookupHanjaForText(text) {
@@ -1721,7 +1755,18 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           }
 
           const pitch = String(raw.pitch_hint || '').trim();
-          const active = parseActiveFlag(raw.is_active, 1);
+          let active = 1;
+          try {
+            active = parseActiveFlag(raw.is_active, 1);
+          } catch (err) {
+            skippedWords.push({
+              index: idx,
+              master_id: rawId || '(자동 채번)',
+              expression: expr,
+              reason: err.message,
+            });
+            continue;
+          }
           const masterId = rawId || `__AUTO_${jlpt}_${idx}`;
 
           const existingRow = rawId ? (simulatedWords.get(rawId) || findStmt.get(rawId)) : null;
@@ -1963,8 +2008,18 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
 
             if (row.validExamples !== null && row.examplesChanged) {
               delEx.run(actualId);
+              const usedExIds = new Set(row.validExamples.map(e => e.example_id).filter(Boolean));
+              let seq = 1;
               row.validExamples.forEach((ex, i) => {
-                insEx.run(ex.example_id || `EX_${actualId}_${i + 1}`, actualId, ex.sentence_ruby, ex.translation, i);
+                let exId = ex.example_id;
+                if (!exId) {
+                  while (usedExIds.has(`EX_${actualId}_${seq}`) || findExByIdStmt.get(`EX_${actualId}_${seq}`)) {
+                    seq++;
+                  }
+                  exId = `EX_${actualId}_${seq++}`;
+                  usedExIds.add(exId);
+                }
+                insEx.run(exId, actualId, ex.sentence_ruby, ex.translation, i);
               });
             }
           }
@@ -2028,12 +2083,17 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         if (!isPathInsideDir(backupDir, sourcePath) || !fs.existsSync(sourcePath)) {
           return sendError(res, 404, '백업 파일을 찾을 수 없습니다.');
         }
+        validateBackupFile(sourcePath);
+        let safetyBackup = null;
+        let dbClosed = false;
+        let overwritten = false;
         try {
-          const safetyBackup = createDbBackup('before_restore', { preserveFilename: filename });
+          safetyBackup = createDbBackup('before_restore', { preserveFilename: filename });
           if (!fs.existsSync(sourcePath)) {
             return sendError(res, 404, '복원 대상 백업 파일을 찾을 수 없습니다.');
           }
           try { db.close(); } catch {}
+          dbClosed = true;
           for (const suffix of ['-wal', '-shm']) {
             const sidecar = `${resolvedDbPath}${suffix}`;
             if (fs.existsSync(sidecar)) {
@@ -2041,17 +2101,33 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             }
           }
           fs.copyFileSync(sourcePath, resolvedDbPath);
+          overwritten = true;
           db = new DatabaseSync(resolvedDbPath);
+          dbClosed = false;
           db.exec('PRAGMA foreign_keys = ON');
           db.exec('PRAGMA busy_timeout = 5000');
           touchAndInvalidate();
           return sendJson(res, 200, { ok: true, restoredFrom: filename, safetyBackup });
         } catch (err) {
-          try {
-            db = new DatabaseSync(resolvedDbPath);
-            db.exec('PRAGMA foreign_keys = ON');
-            db.exec('PRAGMA busy_timeout = 5000');
-          } catch {}
+          if (overwritten && safetyBackup) {
+            const safetyPath = path.join(backupDir, safetyBackup);
+            try {
+              if (!dbClosed) {
+                try { db.close(); } catch {}
+                dbClosed = true;
+              }
+              if (fs.existsSync(safetyPath)) {
+                fs.copyFileSync(safetyPath, resolvedDbPath);
+              }
+            } catch {}
+          }
+          if (dbClosed) {
+            try {
+              db = new DatabaseSync(resolvedDbPath);
+              db.exec('PRAGMA foreign_keys = ON');
+              db.exec('PRAGMA busy_timeout = 5000');
+            } catch {}
+          }
           throw err;
         }
       }

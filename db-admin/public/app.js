@@ -50,6 +50,8 @@ const state = {
   keepMovingNextAfterExample: false,
   lastMeta: null,
   seq: {
+    meta: 0,
+    audit: 0,
     words: 0,
     hanja: 0,
     drawer: 0,
@@ -961,8 +963,10 @@ function updateHanjaDirtyBadge() {
 
 // --- Meta ---
 async function loadMeta() {
+  const reqSeq = ++state.seq.meta;
   try {
     const data = await api('/api/meta');
+    if (reqSeq !== state.seq.meta) return;
     state.lastMeta = data;
     state.posCodes = data.posCodes;
     state.posMap = Object.fromEntries(data.posCodes.map(p => [p.code, p.name_ko]));
@@ -1142,6 +1146,7 @@ async function loadMeta() {
 
     syncBuildButtonsState();
   } catch (err) {
+    if (reqSeq !== state.seq.meta) return;
     showToast(`메타 정보 조회 실패: ${err.message}`, true);
   }
 }
@@ -2155,6 +2160,14 @@ function renderExamples(examples) {
           koInput.focus();
           return;
         }
+        let wordPayload = null;
+        if (shouldMoveNext && isWordFormDirty() && state.editingWordId) {
+          wordPayload = collectCurrentWordPayload();
+          if (!wordPayload || !wordPayload.expression || !wordPayload.reading || !wordPayload.meaning) {
+            if (wordPayload) showToast('상단 단어의 표기, 읽기, 뜻을 모두 입력하세요.', true);
+            return;
+          }
+        }
         state.isSavingExample = true;
         saveBtn.disabled = true;
         if (saveNextBtn) saveNextBtn.disabled = true;
@@ -2164,16 +2177,13 @@ function renderExamples(examples) {
             body: JSON.stringify({ sentence_ruby, translation }),
           });
           let wordSaved = false;
-          if (shouldMoveNext && isWordFormDirty() && state.editingWordId) {
-            const wordPayload = collectCurrentWordPayload();
-            if (wordPayload) {
-              await api(`/api/words/${encodeURIComponent(state.editingWordId)}`, {
-                method: 'PUT',
-                body: JSON.stringify(wordPayload),
-              });
-              state.wordFormSnapshot = captureWordFormSnapshot();
-              wordSaved = true;
-            }
+          if (wordPayload) {
+            await api(`/api/words/${encodeURIComponent(state.editingWordId)}`, {
+              method: 'PUT',
+              body: JSON.stringify(wordPayload),
+            });
+            state.wordFormSnapshot = captureWordFormSnapshot();
+            wordSaved = true;
           }
           state.editingExampleId = null;
           updateDirtyBadge();
@@ -2442,8 +2452,15 @@ async function moveHanjaModal(delta, { skipDirtyCheck = false } = {}) {
         openHanjaModal({ ...existing, isNew: false }, { keepNavContext: true });
         return;
       }
-    } catch {}
-    openHanjaModal({ character: targetChar, isNew: true }, { keepNavContext: true });
+      if (res.status === 404) {
+        openHanjaModal({ character: targetChar, isNew: true }, { keepNavContext: true });
+        return;
+      }
+      const errData = await res.json().catch(() => ({}));
+      showToast(`한자 조회 실패: ${errData.error || `HTTP ${res.status}`}`, true);
+    } catch (err) {
+      showToast(`한자 조회 실패: ${err.message}`, true);
+    }
     return;
   }
   if (state.hanjaNavSource !== 'hanja') return;
@@ -2640,6 +2657,7 @@ async function closeHanjaModal({ force = false } = {}) {
 
 // --- Audit Tab ---
 async function loadAudit() {
+  const reqSeq = ++state.seq.audit;
   const box = document.getElementById('auditContent');
   const refreshBtn = document.getElementById('btnRefreshAudit');
   const lastCheckedEl = document.getElementById('auditLastChecked');
@@ -2660,6 +2678,7 @@ async function loadAudit() {
   }
   try {
     const data = await api('/api/audit/summary');
+    if (reqSeq !== state.seq.audit) return;
     const maxJlpt = Math.max(1, ...data.jlptCounts.map(j => j.cnt));
     const jlptBars = data.jlptCounts.map(j => `
       <div class="bar-row clickable" data-filter-jlpt="${escapeHtml(j.jlpt_level)}" title="클릭하여 ${escapeHtml(j.jlpt_level)} 단어 보기">
@@ -2921,10 +2940,11 @@ async function loadAudit() {
       lastCheckedEl.classList.remove('hidden');
     }
   } catch (err) {
+    if (reqSeq !== state.seq.audit) return;
     box.innerHTML = `<div class="card">검수 실행 실패: ${escapeHtml(err.message)}</div>`;
     showToast(`품질 검수 실패: ${err.message}`, true);
   } finally {
-    if (refreshBtn) {
+    if (reqSeq === state.seq.audit && refreshBtn) {
       refreshBtn.disabled = false;
       refreshBtn.textContent = '검수 새로고침';
     }
@@ -3587,8 +3607,10 @@ async function commitPendingExampleDraft(draft) {
 let keepCreatingNewWord = false;
 let keepMovingNextWord = false;
 document.getElementById('btnSaveAndNewWord').addEventListener('click', () => {
+  const form = document.getElementById('wordForm');
+  if (!form.reportValidity()) return;
   keepCreatingNewWord = true;
-  document.getElementById('wordForm').requestSubmit();
+  form.requestSubmit();
 });
 document.getElementById('btnSaveAndNextWord').addEventListener('click', async () => {
   if (state.editingWordId && !isWordFormDirty()) {
@@ -3619,8 +3641,10 @@ document.getElementById('btnSaveAndNextWord').addEventListener('click', async ()
     await moveDrawerWord(1, { skipDirtyCheck: true });
     return;
   }
+  const form = document.getElementById('wordForm');
+  if (!form.reportValidity()) return;
   keepMovingNextWord = true;
-  document.getElementById('wordForm').requestSubmit();
+  form.requestSubmit();
 });
 
 document.getElementById('wordForm').addEventListener('submit', async e => {
@@ -3869,6 +3893,14 @@ document.getElementById('newExampleForm').addEventListener('submit', async e => 
     koInput.focus();
     return;
   }
+  let wordPayload = null;
+  if (shouldMoveNext && isWordFormDirty()) {
+    wordPayload = collectCurrentWordPayload();
+    if (!wordPayload || !wordPayload.expression || !wordPayload.reading || !wordPayload.meaning) {
+      if (wordPayload) showToast('상단 단어의 표기, 읽기, 뜻을 모두 입력하세요.', true);
+      return;
+    }
+  }
   const btn = document.getElementById('btnAddExample');
   const nextBtn = document.getElementById('btnAddExampleAndNext');
   state.isSavingExample = true;
@@ -3880,16 +3912,13 @@ document.getElementById('newExampleForm').addEventListener('submit', async e => 
       body: JSON.stringify({ sentence_ruby, translation }),
     });
     let wordSaved = false;
-    if (shouldMoveNext && isWordFormDirty()) {
-      const wordPayload = collectCurrentWordPayload();
-      if (wordPayload) {
-        await api(`/api/words/${encodeURIComponent(state.editingWordId)}`, {
-          method: 'PUT',
-          body: JSON.stringify(wordPayload),
-        });
-        state.wordFormSnapshot = captureWordFormSnapshot();
-        wordSaved = true;
-      }
+    if (wordPayload) {
+      await api(`/api/words/${encodeURIComponent(state.editingWordId)}`, {
+        method: 'PUT',
+        body: JSON.stringify(wordPayload),
+      });
+      state.wordFormSnapshot = captureWordFormSnapshot();
+      wordSaved = true;
     }
     const toastMsg = wordSaved
       ? '단어와 새 예문을 함께 저장했습니다.'
@@ -3929,8 +3958,10 @@ document.getElementById('btnSaveAndNextHanja').addEventListener('click', async (
     await moveHanjaModal(1, { skipDirtyCheck: true });
     return;
   }
+  const form = document.getElementById('hanjaForm');
+  if (!form.reportValidity()) return;
   keepMovingNextHanja = true;
-  document.getElementById('hanjaForm').requestSubmit();
+  form.requestSubmit();
 });
 
 document.getElementById('hanjaForm').addEventListener('submit', async e => {
@@ -4007,7 +4038,7 @@ document.getElementById('hanjaForm').addEventListener('submit', async e => {
 });
 
 document.getElementById('btnDeleteHanja').addEventListener('click', async e => {
-  if (!state.editingHanjaChar) return;
+  if (!state.editingHanjaChar || state.isSavingHanja) return;
   const ok = await openConfirmModal({
     title: '한자 삭제',
     message: `한자 '${state.editingHanjaChar}'를 삭제할까요?`,
@@ -4017,7 +4048,7 @@ document.getElementById('btnDeleteHanja').addEventListener('click', async e => {
     confirmLabel: '삭제',
     danger: true,
   });
-  if (!ok) return;
+  if (!ok || state.isSavingHanja) return;
   const delChar = state.editingHanjaChar;
   const undoSnapshot = {
     character: delChar,
@@ -4028,7 +4059,12 @@ document.getElementById('btnDeleteHanja').addEventListener('click', async e => {
     stroke_count: Number(document.getElementById('hStroke').value || 0),
   };
   const delBtn = e.currentTarget;
+  const saveBtn = document.getElementById('btnSaveHanja');
+  const saveNextBtn = document.getElementById('btnSaveAndNextHanja');
+  state.isSavingHanja = true;
   delBtn.disabled = true;
+  if (saveBtn) saveBtn.disabled = true;
+  if (saveNextBtn) saveNextBtn.disabled = true;
   delBtn.textContent = '삭제 중...';
   try {
     await api(`/api/hanja/${encodeURIComponent(delChar)}`, { method: 'DELETE' });
@@ -4066,8 +4102,11 @@ document.getElementById('btnDeleteHanja').addEventListener('click', async e => {
   } catch (err) {
     showToast(`한자 삭제 실패: ${err.message}`, true);
   } finally {
+    state.isSavingHanja = false;
     delBtn.disabled = false;
     delBtn.textContent = '삭제';
+    syncHanjaSaveButtonState();
+    updateHanjaModalNav();
   }
 });
 

@@ -1004,7 +1004,59 @@ try {
   });
   assert.equal(csrfRes.status, 403);
 
-  console.log('ALL 52 db-admin API tests passed!');
+  // 53. Import JSON avoids auto-generated example_id PK collision & skips invalid is_active
+  const exAutoSeqRes = await req('/api/import/json', {
+    method: 'POST',
+    body: JSON.stringify({
+      dryRun: false,
+      items: [
+        {
+          master_id: 'EX_AUTO_SEQ_0001',
+          expression: '自動採番',
+          reading: 'じどうさいばん',
+          meaning: '자동 채번 테스트',
+          jlpt_level: 'N2',
+          pos_codes: 'NOUN',
+          examples: [
+            { example_id: 'EX_EX_AUTO_SEQ_0001_2', sentence_ruby: '{最初|さいしょ}の{例|れい}。', translation: '첫 번째 예문.' },
+            { sentence_ruby: '{次|つぎ}の{例|れい}。', translation: '두 번째 예문.' },
+          ],
+        },
+        {
+          master_id: 'BAD_ACTIVE_0001',
+          expression: '不正状態',
+          reading: 'ふせいじょうたい',
+          meaning: '잘못된 활성 상태',
+          jlpt_level: 'N2',
+          pos_codes: 'NOUN',
+          is_active: 'invalid_flag',
+        },
+      ],
+    }),
+  });
+  assert.equal(exAutoSeqRes.status, 200);
+  assert.equal(exAutoSeqRes.json.inserted, 1);
+  assert.equal(exAutoSeqRes.json.skippedWords.length, 1);
+  const autoSeqWord = await req('/api/words/EX_AUTO_SEQ_0001');
+  assert.equal(autoSeqWord.status, 200);
+  assert.equal(autoSeqWord.json.examples.length, 2);
+  await req('/api/words/EX_AUTO_SEQ_0001?hard=1', { method: 'DELETE' });
+
+  // 54. Reject restoring corrupted backup file
+  const corruptBackupDir = path.join(path.dirname(tmpDbPath), '.backups');
+  fs.mkdirSync(corruptBackupDir, { recursive: true });
+  const corruptFilename = 'master_source_20990101_000000_000_corrupt.db';
+  fs.writeFileSync(path.join(corruptBackupDir, corruptFilename), 'not a sqlite db');
+  const corruptRestoreRes = await req('/api/backups/restore', {
+    method: 'POST',
+    body: JSON.stringify({ filename: corruptFilename }),
+  });
+  assert.equal(corruptRestoreRes.status, 400);
+  const afterCorruptMeta = await req('/api/meta');
+  assert.equal(afterCorruptMeta.status, 200);
+  fs.rmSync(path.join(corruptBackupDir, corruptFilename), { force: true });
+
+  console.log('ALL 54 db-admin API tests passed!');
 } finally {
   await close();
   fs.rmSync(tmpDir, { recursive: true, force: true });

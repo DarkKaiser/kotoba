@@ -15,6 +15,8 @@ export function exportAndroidAssets({ rootDir, sourceDbPath: customSourceDbPath,
   const targetMetaPath = path.join(assetsDir, 'master_meta.json');
   const targetDbTmpPath = `${targetDbPath}.tmp`;
   const targetMetaTmpPath = `${targetMetaPath}.tmp`;
+  const targetDbBakPath = `${targetDbPath}.bak`;
+  const targetMetaBakPath = `${targetMetaPath}.bak`;
 
   const report = validateMasterDb(sourceDbPath);
   if (!report.ok) {
@@ -32,6 +34,9 @@ export function exportAndroidAssets({ rootDir, sourceDbPath: customSourceDbPath,
   let dst = null;
   let dbBuf = null;
   let renamedDb = false;
+  let renamedMeta = false;
+  let hadDbBak = false;
+  let hadMetaBak = false;
   try {
     src = new DatabaseSync(sourceDbPath, { readOnly: true });
     src.exec('PRAGMA busy_timeout = 5000');
@@ -102,28 +107,49 @@ export function exportAndroidAssets({ rootDir, sourceDbPath: customSourceDbPath,
 
     fs.writeFileSync(targetMetaTmpPath, JSON.stringify(meta, null, 2), 'utf8');
 
-    // 모든 임시 산출물 생성이 성공한 뒤에만 원본 DB 버전 증가 및 산출물 원자적 교체
-    if (bumpVersion) {
-      const rwSrc = new DatabaseSync(sourceDbPath);
-      try {
-        rwSrc.exec('PRAGMA busy_timeout = 5000');
-        rwSrc.exec('BEGIN TRANSACTION');
-        try {
-          rwSrc.prepare("INSERT OR REPLACE INTO master_meta (key, value) VALUES ('version', ?)").run(String(version));
-          rwSrc.prepare("INSERT OR REPLACE INTO master_meta (key, value) VALUES ('built_at', ?)").run(nowIso);
-          rwSrc.exec('COMMIT');
-        } catch (err) {
-          try { rwSrc.exec('ROLLBACK'); } catch {}
-          throw err;
-        }
-      } finally {
-        try { rwSrc.close(); } catch {}
+    // 두 산출물(.db, .json)을 백업 후 교체하고, 모두 성공한 뒤에만 원본 DB 버전을 증가시킵니다.
+    if (fs.existsSync(targetDbBakPath)) fs.rmSync(targetDbBakPath, { force: true });
+    if (fs.existsSync(targetMetaBakPath)) fs.rmSync(targetMetaBakPath, { force: true });
+    try {
+      if (fs.existsSync(targetDbPath)) {
+        fs.copyFileSync(targetDbPath, targetDbBakPath);
+        hadDbBak = true;
       }
-    }
+      if (fs.existsSync(targetMetaPath)) {
+        fs.copyFileSync(targetMetaPath, targetMetaBakPath);
+        hadMetaBak = true;
+      }
+      fs.renameSync(targetDbTmpPath, targetDbPath);
+      renamedDb = true;
+      fs.renameSync(targetMetaTmpPath, targetMetaPath);
+      renamedMeta = true;
 
-    fs.renameSync(targetDbTmpPath, targetDbPath);
-    renamedDb = true;
-    fs.renameSync(targetMetaTmpPath, targetMetaPath);
+      if (bumpVersion) {
+        const rwSrc = new DatabaseSync(sourceDbPath);
+        try {
+          rwSrc.exec('PRAGMA busy_timeout = 5000');
+          rwSrc.exec('BEGIN TRANSACTION');
+          try {
+            rwSrc.prepare("INSERT OR REPLACE INTO master_meta (key, value) VALUES ('version', ?)").run(String(version));
+            rwSrc.prepare("INSERT OR REPLACE INTO master_meta (key, value) VALUES ('built_at', ?)").run(nowIso);
+            rwSrc.exec('COMMIT');
+          } catch (err) {
+            try { rwSrc.exec('ROLLBACK'); } catch {}
+            throw err;
+          }
+        } finally {
+          try { rwSrc.close(); } catch {}
+        }
+      }
+    } catch (swapErr) {
+      if (renamedDb && hadDbBak && fs.existsSync(targetDbBakPath)) {
+        try { fs.renameSync(targetDbBakPath, targetDbPath); } catch {}
+      }
+      if (renamedMeta && hadMetaBak && fs.existsSync(targetMetaBakPath)) {
+        try { fs.renameSync(targetMetaBakPath, targetMetaPath); } catch {}
+      }
+      throw swapErr;
+    }
 
     return { targetDbPath, targetMetaPath, meta };
   } finally {
@@ -136,8 +162,14 @@ export function exportAndroidAssets({ rootDir, sourceDbPath: customSourceDbPath,
     if (!renamedDb && fs.existsSync(targetDbTmpPath)) {
       try { fs.rmSync(targetDbTmpPath, { force: true }); } catch {}
     }
-    if (fs.existsSync(targetMetaTmpPath)) {
+    if (!renamedMeta && fs.existsSync(targetMetaTmpPath)) {
       try { fs.rmSync(targetMetaTmpPath, { force: true }); } catch {}
+    }
+    if (fs.existsSync(targetDbBakPath)) {
+      try { fs.rmSync(targetDbBakPath, { force: true }); } catch {}
+    }
+    if (fs.existsSync(targetMetaBakPath)) {
+      try { fs.rmSync(targetMetaBakPath, { force: true }); } catch {}
     }
   }
 }
