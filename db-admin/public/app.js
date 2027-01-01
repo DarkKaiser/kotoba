@@ -1770,7 +1770,7 @@ async function openWordDrawer(
 
   try {
     const word = await api(`/api/words/${encodeURIComponent(masterId)}`);
-    if (reqSeq !== state.seq.drawer) return;
+    if (reqSeq !== state.seq.drawer || document.getElementById('wordDrawer').classList.contains('hidden')) return;
     state.editingWordId = word.master_id;
     state.editingWordActive = Number(word.is_active);
 
@@ -1848,8 +1848,11 @@ async function refreshExamplesOnly() {
 
 async function closeWordDrawer({ force = false } = {}) {
   if (!force && !(await confirmDiscardIfDirty())) return;
+  state.seq.drawer++;
   document.getElementById('wordDrawerBackdrop').classList.add('hidden');
   document.getElementById('wordDrawer').classList.add('hidden');
+  state.editingWordId = null;
+  state.editingWordActive = null;
   state.wordFormSnapshot = null;
   state.editingExampleId = null;
   updateDirtyBadge();
@@ -2189,6 +2192,7 @@ function renderExamples(examples) {
           updateDirtyBadge();
           if (exRes.unchanged && !wordSaved) {
             showToast('변경된 내용이 없습니다.');
+            renderExamples(examples);
           } else {
             const msg = wordSaved
               ? '단어와 예문을 함께 저장했습니다.'

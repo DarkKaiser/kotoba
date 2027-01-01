@@ -1729,7 +1729,14 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             continue;
           }
 
-          const rawPos = String(raw.pos_codes || 'OTHER').trim().toUpperCase() || 'OTHER';
+          const existingRow = rawId ? (simulatedWords.get(rawId) || findStmt.get(rawId)) : null;
+          const existsInSimulated = Boolean(rawId && simulatedNewIds.has(rawId));
+          const exists = Boolean(existingRow || existsInSimulated);
+
+          const hasPos = raw.pos_codes !== undefined && raw.pos_codes !== null && String(raw.pos_codes).trim() !== '';
+          const rawPos = hasPos
+            ? String(raw.pos_codes).trim().toUpperCase()
+            : (String(existingRow?.pos_codes || 'OTHER').trim().toUpperCase() || 'OTHER');
           const posList = Array.from(new Set(rawPos.split(',').map(s => s.trim()).filter(Boolean)));
           const invalidPos = posList.filter(c => !validPosCodes.has(c));
           if (invalidPos.length > 0) {
@@ -1743,21 +1750,25 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           }
           const pos = posList.join(',') || 'OTHER';
 
-          const rawJlpt = String(raw.jlpt_level || '').trim().toUpperCase();
-          const jlpt = VALID_JLPT.has(rawJlpt) ? rawJlpt : 'NONE';
-          if (rawJlpt && !VALID_JLPT.has(rawJlpt)) {
+          const hasJlpt = raw.jlpt_level !== undefined && raw.jlpt_level !== null && String(raw.jlpt_level).trim() !== '';
+          const fallbackJlpt = existingRow?.jlpt_level && VALID_JLPT.has(existingRow.jlpt_level) ? existingRow.jlpt_level : 'NONE';
+          const rawJlpt = hasJlpt ? String(raw.jlpt_level).trim().toUpperCase() : fallbackJlpt;
+          const jlpt = VALID_JLPT.has(rawJlpt) ? rawJlpt : fallbackJlpt;
+          if (hasJlpt && !VALID_JLPT.has(rawJlpt)) {
             warnings.push({
               index: idx,
               master_id: rawId || '(자동 채번)',
               expression: expr,
-              reason: `유효하지 않은 JLPT 급수('${rawJlpt}')를 'NONE'으로 보정합니다.`,
+              reason: `유효하지 않은 JLPT 급수('${rawJlpt}')를 '${jlpt}'로 보정합니다.`,
             });
           }
 
-          const pitch = String(raw.pitch_hint || '').trim();
-          let active = 1;
+          const pitch = raw.pitch_hint !== undefined
+            ? String(raw.pitch_hint || '').trim()
+            : String(existingRow?.pitch_hint || '').trim();
+          let active = existingRow ? Number(existingRow.is_active) : 1;
           try {
-            active = parseActiveFlag(raw.is_active, 1);
+            active = parseActiveFlag(raw.is_active, existingRow ? Number(existingRow.is_active) : 1);
           } catch (err) {
             skippedWords.push({
               index: idx,
@@ -1769,37 +1780,39 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           }
           const masterId = rawId || `__AUTO_${jlpt}_${idx}`;
 
-          const existingRow = rawId ? (simulatedWords.get(rawId) || findStmt.get(rawId)) : null;
-          const existsInSimulated = Boolean(rawId && simulatedNewIds.has(rawId));
-          const exists = Boolean(existingRow || existsInSimulated);
-
           let validExamples = null;
+          let skippedExCountForWord = 0;
           if (Array.isArray(raw.examples)) {
             validExamples = [];
             raw.examples.forEach((ex, exIdx) => {
               const sentenceRuby = String(ex?.sentence_ruby || '').trim();
               const translation = String(ex?.translation || '').trim();
               if (!sentenceRuby) {
+                skippedExCountForWord++;
                 skippedExamples.push({ word_index: idx, master_id: rawId || '(자동 채번)', example_index: exIdx, reason: '예문(sentence_ruby) 누락' });
                 return;
               }
               const rubyErr = validateRubySyntax(sentenceRuby);
               if (rubyErr) {
+                skippedExCountForWord++;
                 skippedExamples.push({ word_index: idx, master_id: rawId || '(자동 채번)', example_index: exIdx, reason: `후리가나 오류: ${rubyErr}` });
                 return;
               }
               if (!translation) {
+                skippedExCountForWord++;
                 skippedExamples.push({ word_index: idx, master_id: rawId || '(자동 채번)', example_index: exIdx, reason: '번역(translation) 누락' });
                 return;
               }
               const reqExId = ex?.example_id ? String(ex.example_id).trim() : null;
               if (reqExId) {
                 if (claimedExampleIds.has(reqExId)) {
+                  skippedExCountForWord++;
                   skippedExamples.push({ word_index: idx, master_id: rawId || '(자동 채번)', example_index: exIdx, reason: `배치 내 중복 example_id: ${reqExId}` });
                   return;
                 }
                 const existingExOwner = findExByIdStmt.get(reqExId);
                 if (existingExOwner && (!rawId || existingExOwner.master_id !== rawId)) {
+                  skippedExCountForWord++;
                   skippedExamples.push({ word_index: idx, master_id: rawId || '(자동 채번)', example_index: exIdx, reason: `타 단어(${existingExOwner.master_id})가 이미 사용 중인 example_id: ${reqExId}` });
                   return;
                 }
@@ -1812,6 +1825,15 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
                 sort_order: exIdx,
               });
             });
+            if (existingRow && raw.examples.length > 0 && validExamples.length === 0 && skippedExCountForWord > 0) {
+              validExamples = null;
+              warnings.push({
+                index: idx,
+                master_id: rawId,
+                expression: expr,
+                reason: '예문 검증 오류로 모든 예문이 스킵되어 기존 예문을 유지합니다.',
+              });
+            }
           }
 
           if (exists && existingRow) {

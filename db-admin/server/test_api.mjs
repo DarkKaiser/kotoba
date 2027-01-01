@@ -1056,7 +1056,55 @@ try {
   assert.equal(afterCorruptMeta.status, 200);
   fs.rmSync(path.join(corruptBackupDir, corruptFilename), { force: true });
 
-  console.log('ALL 54 db-admin API tests passed!');
+  // 55. Import JSON preserves omitted optional fields and keeps existing examples when all incoming examples fail validation
+  const preserveWord = await req('/api/words', {
+    method: 'POST',
+    body: JSON.stringify({
+      expression: '保持確認',
+      reading: 'ほじかくにん',
+      meaning: '기존 필드 보존',
+      jlpt_level: 'N3',
+      pos_codes: 'VERB',
+      pitch_hint: '유지힌트',
+      is_active: 0,
+      examples: [{ sentence_ruby: '{保持|ほじ}する。', translation: '유지하다.' }],
+    }),
+  });
+  assert.equal(preserveWord.status, 201);
+  const pId = preserveWord.json.master_id;
+
+  const partialBadExImport = await req('/api/import/json', {
+    method: 'POST',
+    body: JSON.stringify({
+      dryRun: false,
+      items: [
+        {
+          master_id: pId,
+          expression: '保持確認',
+          reading: 'ほじかくにん',
+          meaning: '뜻만 변경',
+          examples: [{ sentence_ruby: '{壊れた', translation: '검증 실패 예문' }],
+        },
+      ],
+    }),
+  });
+  assert.equal(partialBadExImport.status, 200);
+  assert.equal(partialBadExImport.json.updated, 1);
+  assert.equal(partialBadExImport.json.skippedExamples.length, 1);
+  assert.ok(partialBadExImport.json.warnings.some(w => w.reason.includes('기존 예문을 유지')));
+
+  const afterPreserve = await req(`/api/words/${pId}`);
+  assert.equal(afterPreserve.status, 200);
+  assert.equal(afterPreserve.json.meaning, '뜻만 변경');
+  assert.equal(afterPreserve.json.jlpt_level, 'N3');
+  assert.equal(afterPreserve.json.pos_codes, 'VERB');
+  assert.equal(afterPreserve.json.pitch_hint, '유지힌트');
+  assert.equal(afterPreserve.json.is_active, 0);
+  assert.equal(afterPreserve.json.examples.length, 1);
+  assert.equal(afterPreserve.json.examples[0].sentence_ruby, '{保持|ほじ}する。');
+  await req(`/api/words/${pId}?hard=1`, { method: 'DELETE' });
+
+  console.log('ALL 55 db-admin API tests passed!');
 } finally {
   await close();
   fs.rmSync(tmpDir, { recursive: true, force: true });
