@@ -55,6 +55,8 @@ const state = {
     drawer: 0,
     dup: 0,
     hanjaDup: 0,
+    hanjaLookup: 0,
+    importPreview: 0,
   },
 };
 
@@ -1993,6 +1995,7 @@ function updateNewExampleValidation() {
 
 async function moveExampleOrder(examples, idx, delta, triggerBtn = null) {
   if (!(await confirmDiscardExampleEdit())) return;
+  if (!state.editingWordId) return;
   const targetIdx = idx + delta;
   if (targetIdx < 0 || targetIdx >= examples.length) return;
   const reordered = examples.slice();
@@ -2002,14 +2005,13 @@ async function moveExampleOrder(examples, idx, delta, triggerBtn = null) {
   allBtns.forEach(b => { b.disabled = true; });
   if (triggerBtn) triggerBtn.textContent = '이동 중...';
   try {
-    await Promise.all(reordered.map((item, i) =>
-      api(`/api/examples/${encodeURIComponent(item.example_id)}`, {
-        method: 'PUT',
-        body: JSON.stringify({ sort_order: i }),
-      })
-    ));
+    const res = await api(`/api/words/${encodeURIComponent(state.editingWordId)}/examples/reorder`, {
+      method: 'PUT',
+      body: JSON.stringify({ exampleIds: reordered.map(item => item.example_id) }),
+    });
     showToast('예문 순서를 변경했습니다.');
-    await refreshExamplesOnly();
+    if (Array.isArray(res.examples)) renderExamples(res.examples);
+    else await refreshExamplesOnly();
     await loadWords();
     await loadMeta();
     if (state.activeTab === 'audit') await loadAudit();
@@ -3445,9 +3447,12 @@ let hanjaLookupTimer;
 document.getElementById('fExpression').addEventListener('input', e => {
   clearTimeout(hanjaLookupTimer);
   const text = e.target.value;
+  const reqSeq = ++state.seq.hanjaLookup;
   hanjaLookupTimer = setTimeout(async () => {
     try {
       const res = await api(`/api/hanja/lookup?text=${encodeURIComponent(text)}`);
+      if (reqSeq !== state.seq.hanjaLookup) return;
+      if (document.getElementById('wordDrawer').classList.contains('hidden')) return;
       renderHanjaPreview(res.items);
     } catch {}
   }, 200);
@@ -3675,10 +3680,12 @@ document.getElementById('wordForm').addEventListener('submit', async e => {
     if (!proceed) return;
   }
 
+  const delWordBtn = document.getElementById('btnDeleteWord');
   state.isSavingWord = true;
   saveBtn.disabled = true;
   saveAndNewBtn.disabled = true;
   if (saveAndNextBtn) saveAndNextBtn.disabled = true;
+  if (delWordBtn) delWordBtn.disabled = true;
   try {
     if (state.editingWordId) {
       const updated = await api(`/api/words/${encodeURIComponent(state.editingWordId)}`, {
@@ -3755,6 +3762,7 @@ document.getElementById('wordForm').addEventListener('submit', async e => {
   } finally {
     state.isSavingWord = false;
     saveAndNewBtn.disabled = false;
+    if (delWordBtn) delWordBtn.disabled = false;
     syncWordSaveButtonState();
     updateDrawerNav();
   }
@@ -3788,7 +3796,13 @@ document.getElementById('btnDeleteWord').addEventListener('click', async e => {
     if (!ok) return;
   }
   const delBtn = e.currentTarget;
+  const saveBtn = document.getElementById('btnSaveWord');
+  const saveNextBtn = document.getElementById('btnSaveAndNextWord');
+  if (state.isSavingWord) return;
+  state.isSavingWord = true;
   delBtn.disabled = true;
+  if (saveBtn) saveBtn.disabled = true;
+  if (saveNextBtn) saveNextBtn.disabled = true;
   const prevText = delBtn.textContent;
   delBtn.textContent = '처리 중...';
   try {
@@ -3822,8 +3836,11 @@ document.getElementById('btnDeleteWord').addEventListener('click', async e => {
   } catch (err) {
     showToast(err.message, true);
   } finally {
+    state.isSavingWord = false;
     delBtn.disabled = false;
     delBtn.textContent = prevText;
+    syncWordSaveButtonState();
+    updateDrawerNav();
   }
 });
 
@@ -4237,6 +4254,11 @@ async function loadBackups() {
 }
 
 function invalidateImportPreview(reason = '') {
+  state.seq.importPreview++;
+  const previewBtn = document.getElementById('btnPreviewImportJson');
+  const pasteBtn = document.getElementById('btnPreviewPasteJson');
+  if (previewBtn) previewBtn.disabled = false;
+  if (pasteBtn) pasteBtn.disabled = false;
   const hadPreview = Boolean(state.pendingImportData || state.pendingImportReport);
   state.pendingImportData = null;
   state.pendingImportReport = null;
@@ -4254,6 +4276,7 @@ function invalidateImportPreview(reason = '') {
 }
 
 async function runImportPreviewFromRawText(text, sourceLabel = '') {
+  const reqSeq = ++state.seq.importPreview;
   const previewBtn = document.getElementById('btnPreviewImportJson');
   const pasteBtn = document.getElementById('btnPreviewPasteJson');
   previewBtn.disabled = true;
@@ -4268,6 +4291,7 @@ async function runImportPreviewFromRawText(text, sourceLabel = '') {
       method: 'POST',
       body: JSON.stringify({ items, dryRun: true, ...(isHanjaTarget ? {} : { skipDuplicatePairs }) }),
     });
+    if (reqSeq !== state.seq.importPreview) return;
     state.pendingImportData = items;
     state.pendingImportReport = res;
     if (sourceLabel) state.importSourceLabel = sourceLabel;
@@ -4277,6 +4301,7 @@ async function runImportPreviewFromRawText(text, sourceLabel = '') {
     confirmBtn.classList.toggle('hidden', validTotal === 0);
     confirmBtn.disabled = validTotal === 0;
   } catch (err) {
+    if (reqSeq !== state.seq.importPreview) return;
     state.pendingImportData = null;
     state.pendingImportReport = null;
     document.getElementById('btnConfirmImportJson').classList.add('hidden');
@@ -4288,8 +4313,10 @@ async function runImportPreviewFromRawText(text, sourceLabel = '') {
     }
     showToast(`미리보기 실패: ${err.message}`, true);
   } finally {
-    previewBtn.disabled = false;
-    if (pasteBtn) pasteBtn.disabled = false;
+    if (reqSeq === state.seq.importPreview) {
+      previewBtn.disabled = false;
+      if (pasteBtn) pasteBtn.disabled = false;
+    }
   }
 }
 

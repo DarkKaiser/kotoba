@@ -841,7 +841,170 @@ try {
   assert.equal(skipDupImport.json.skippedWords.length, 2);
   assert.ok(skipDupImport.json.skippedWords.every(s => s.reason.includes('중복 자동 스킵')));
 
-  console.log('ALL 46 db-admin API tests passed!');
+  // 47. Restore oldest (10th) backup without rotation deleting the restore target
+  const currentBackupList = await req('/api/backups');
+  const needed = Math.max(0, 10 - currentBackupList.json.items.length);
+  for (let i = 0; i < needed; i++) {
+    const bRes = await req('/api/backups', { method: 'POST' });
+    assert.equal(bRes.status, 201);
+    await new Promise(r => setTimeout(r, 5));
+  }
+  const fullBackups = await req('/api/backups');
+  assert.ok(fullBackups.json.items.length >= 10);
+  const oldestBackup = fullBackups.json.items[fullBackups.json.items.length - 1];
+  const restoreOldest = await req('/api/backups/restore', {
+    method: 'POST',
+    body: JSON.stringify({ filename: oldestBackup.filename }),
+  });
+  assert.equal(restoreOldest.status, 200);
+  assert.equal(restoreOldest.json.restoredFrom, oldestBackup.filename);
+
+  // 48. Strict validation on word/hanja CRUD (pos_codes, is_active="0", stroke_count, missing DELETE 404)
+  const badPosCreate = await req('/api/words', {
+    method: 'POST',
+    body: JSON.stringify({
+      expression: '品詞エラー',
+      reading: 'ひんしえらー',
+      meaning: '오류 품사',
+      jlpt_level: 'N3',
+      pos_codes: 'INVALID_CODE',
+    }),
+  });
+  assert.equal(badPosCreate.status, 400);
+
+  const strActiveWord = await req('/api/words', {
+    method: 'POST',
+    body: JSON.stringify({
+      expression: '文字列状態',
+      reading: 'もじれつじょうたい',
+      meaning: '문자열 상태',
+      jlpt_level: 'N3',
+      pos_codes: 'NOUN',
+      is_active: '1',
+    }),
+  });
+  assert.equal(strActiveWord.status, 201);
+  const strActiveId = strActiveWord.json.master_id;
+  const setStrInactive = await req(`/api/words/${strActiveId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ is_active: '0' }),
+  });
+  assert.equal(setStrInactive.status, 200);
+  assert.equal(setStrInactive.json.is_active, 0);
+  const badPosPut = await req(`/api/words/${strActiveId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ pos_codes: '' }),
+  });
+  assert.equal(badPosPut.status, 400);
+  await req(`/api/words/${strActiveId}?hard=1`, { method: 'DELETE' });
+
+  const badStrokeHanja = await req('/api/hanja', {
+    method: 'POST',
+    body: JSON.stringify({ character: '龘', stroke_count: 'abc' }),
+  });
+  assert.equal(badStrokeHanja.status, 400);
+  const negStrokeHanja = await req('/api/hanja', {
+    method: 'POST',
+    body: JSON.stringify({ character: '龘', stroke_count: -1 }),
+  });
+  assert.equal(negStrokeHanja.status, 400);
+  const delMissingHanja = await req('/api/hanja/' + encodeURIComponent('龘'), { method: 'DELETE' });
+  assert.equal(delMissingHanja.status, 404);
+
+  // 49. Atomic example reorder endpoint
+  const reorderWord = await req('/api/words', {
+    method: 'POST',
+    body: JSON.stringify({
+      expression: '順序確認',
+      reading: 'じゅんじょかくにん',
+      meaning: '순서 확인',
+      jlpt_level: 'N2',
+      pos_codes: 'NOUN',
+      examples: [
+        { sentence_ruby: '{一|いち}つ{目|め}。', translation: '첫 번째.' },
+        { sentence_ruby: '{二|に}つ{目|め}。', translation: '두 번째.' },
+      ],
+    }),
+  });
+  assert.equal(reorderWord.status, 201);
+  const rId = reorderWord.json.master_id;
+  const [exA, exB] = reorderWord.json.examples;
+  const badReorder = await req(`/api/words/${rId}/examples/reorder`, {
+    method: 'PUT',
+    body: JSON.stringify({ exampleIds: [exA.example_id] }),
+  });
+  assert.equal(badReorder.status, 400);
+  const okReorder = await req(`/api/words/${rId}/examples/reorder`, {
+    method: 'PUT',
+    body: JSON.stringify({ exampleIds: [exB.example_id, exA.example_id] }),
+  });
+  assert.equal(okReorder.status, 200);
+  assert.equal(okReorder.json.examples[0].example_id, exB.example_id);
+  assert.equal(okReorder.json.examples[1].example_id, exA.example_id);
+
+  // 50. Import JSON catches cross-word / duplicate example_id conflicts and tracks in-batch duplicate master_id
+  const exConflictImport = await req('/api/import/json', {
+    method: 'POST',
+    body: JSON.stringify({
+      dryRun: true,
+      items: [
+        {
+          master_id: 'EX_CONFLICT_TEST',
+          expression: '衝突確認',
+          reading: 'しょうとつかくにん',
+          meaning: '충돌 확인',
+          jlpt_level: 'N2',
+          pos_codes: 'NOUN',
+          examples: [
+            { example_id: exA.example_id, sentence_ruby: '{衝突|しょうとつ}。', translation: '타 단어 ID 충돌.' },
+            { example_id: 'DUP_EX_1', sentence_ruby: '{最初|さいしょ}。', translation: '첫번째.' },
+            { example_id: 'DUP_EX_1', sentence_ruby: '{重複|ちょうふく}。', translation: '배치 내 중복.' },
+          ],
+        },
+        {
+          master_id: 'EX_CONFLICT_TEST',
+          expression: '衝突確認',
+          reading: 'しょうとつかくにん',
+          meaning: '충돌 확인',
+          jlpt_level: 'N2',
+          pos_codes: 'NOUN',
+        },
+      ],
+    }),
+  });
+  assert.equal(exConflictImport.status, 200);
+  assert.equal(exConflictImport.json.skippedExamples.length, 2);
+  assert.equal(exConflictImport.json.inserted, 1);
+  assert.equal(exConflictImport.json.unchanged, 1);
+  await req(`/api/words/${rId}?hard=1`, { method: 'DELETE' });
+
+  // 51. LIKE wildcard escaping & hanja usage instr()
+  const wildSearch = await req('/api/words?q=' + encodeURIComponent('%'));
+  assert.equal(wildSearch.status, 200);
+  assert.equal(wildSearch.json.total, 0);
+  const underscoreUsage = await req('/api/hanja/' + encodeURIComponent('%') + '/usage');
+  assert.equal(underscoreUsage.status, 200);
+  assert.equal(underscoreUsage.json.count, 0);
+
+  // 52. Invalid JSON body -> 400 & foreign Origin on mutation -> 403
+  const badJsonRes = await fetch(`${base}/api/words`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{invalid json',
+  });
+  assert.equal(badJsonRes.status, 400);
+
+  const csrfRes = await fetch(`${base}/api/backups`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: 'https://evil.example',
+    },
+    body: '{}',
+  });
+  assert.equal(csrfRes.status, 403);
+
+  console.log('ALL 52 db-admin API tests passed!');
 } finally {
   await close();
   fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -10,7 +10,14 @@ server.listen(PORT, HOST, () => {
   console.log(`  → http://${HOST}:${PORT}\n`);
 });
 
-process.on('SIGINT', async () => {
+let shuttingDown = false;
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  server.closeIdleConnections?.();
   await close();
   process.exit(0);
-});
+}
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

@@ -1,7 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const batchDir = process.argv[2] || 'C:/Users/darkk/.gemini/antigravity/brain/79361525-e65c-4fef-ae8e-c7ad78d86156/scratch/batches';
+const batchDir = process.argv[2];
+if (!batchDir) {
+  console.error('Usage: node scripts/merge_batches.mjs <batch-dir>');
+  process.exit(1);
+}
 const outFile = path.resolve(process.cwd(), 'data/seeds/words.json');
 
 const manifest = JSON.parse(fs.readFileSync(path.join(batchDir, 'manifest.json'), 'utf8'));
