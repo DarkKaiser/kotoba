@@ -80,6 +80,7 @@ import com.darkkaiser.kotoba.core.furigana.FuriganaParser
 import com.darkkaiser.kotoba.core.model.PartOfSpeech
 import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
 import com.darkkaiser.kotoba.ui.components.DiscardChangesDialog
+import com.darkkaiser.kotoba.ui.components.EmptyStateView
 import com.darkkaiser.kotoba.ui.components.FuriganaText
 import com.darkkaiser.kotoba.ui.components.JlptBadge
 import com.darkkaiser.kotoba.ui.components.SlowableTtsButton
@@ -233,17 +234,29 @@ fun WordDetailScreen(
         }
     ) { innerPadding ->
         if (word == null) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
-                Spacer(Modifier.height(12.dp))
-                Text("단어 정보를 불러오는 중입니다...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!state.isLoaded) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
+                    Spacer(Modifier.height(12.dp))
+                    Text("단어 정보를 불러오는 중입니다...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                EmptyStateView(
+                    title = "단어를 찾을 수 없습니다",
+                    subtitle = "삭제되었거나 존재하지 않는 단어입니다.",
+                    actionLabel = "돌아가기",
+                    onAction = onBack,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                )
             }
             return@Scaffold
         }

@@ -132,6 +132,9 @@ interface WordDao {
     @Query("SELECT * FROM words WHERE id = :id LIMIT 1")
     suspend fun getWordById(id: Long): WordEntity?
 
+    @Query("SELECT id FROM words WHERE id IN (:wordIds)")
+    suspend fun getExistingWordIds(wordIds: List<Long>): List<Long>
+
     @Query("SELECT * FROM words WHERE master_id = :masterId LIMIT 1")
     suspend fun getByMasterId(masterId: String): WordEntity?
 
@@ -329,6 +332,9 @@ interface WordbookDao {
 
     @Query("SELECT * FROM wordbooks ORDER BY created_at ASC")
     suspend fun getAllWordbooks(): List<WordbookEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM wordbooks WHERE id = :wordbookId)")
+    suspend fun existsWordbook(wordbookId: Long): Boolean
 
     @Query("SELECT * FROM wordbook_items")
     suspend fun getAllWordbookItems(): List<WordbookItemEntity>

@@ -152,6 +152,9 @@ class QuizViewModel @Inject constructor(
             rawScope
         }
 
+        val visibleWordIds = allWords.asSequence().map { it.id }.toHashSet()
+        val filteredWrongWords = state.wrongWords.filter { it.id in visibleWordIds }
+
         val dueCount = allWords.count { it.isTarget && it.nextReviewAt in 1L..now }
         val available = when (effectiveScope) {
             QuizScope.AllTargets -> allWords.count { it.isTarget }
@@ -170,6 +173,7 @@ class QuizViewModel @Inject constructor(
             dueReviewCount = dueCount,
             totalVisibleWordCount = allWords.size,
             enableVibration = prefs.enableVibration,
+            wrongWords = filteredWrongWords,
             currentWordWordbookIds = currentWbIds
         )
     }
@@ -382,7 +386,7 @@ class QuizViewModel @Inject constructor(
     }
 
     fun markWrongWordsForReview() {
-        val wrongIds = internalState.value.wrongWords.map { it.id }.distinct()
+        val wrongIds = uiState.value.wrongWords.map { it.id }.distinct()
         if (wrongIds.isEmpty()) return
         viewModelScope.launch {
             repository.bulkRememorize(wrongIds)
@@ -391,7 +395,7 @@ class QuizViewModel @Inject constructor(
     }
 
     fun retryWrongOnly() {
-        val wrongs = internalState.value.wrongWords.distinctBy { it.id }
+        val wrongs = uiState.value.wrongWords.distinctBy { it.id }
         if (wrongs.isNotEmpty()) {
             startQuiz(overrideWords = wrongs)
         }
@@ -403,7 +407,7 @@ class QuizViewModel @Inject constructor(
     }
 
     fun prepareWrongDetailNavigation(wordId: Long): Long {
-        val ids = internalState.value.wrongWords.distinctBy { it.id }.map { it.id }
+        val ids = uiState.value.wrongWords.distinctBy { it.id }.map { it.id }
         detailNavHolder.setWordSequence(ids)
         return wordId
     }
@@ -417,26 +421,32 @@ class QuizViewModel @Inject constructor(
     }
 
     fun addWrongWordsToWordbook(wordbookId: Long, wordbookName: String) {
-        val wrongIds = internalState.value.wrongWords.map { it.id }.distinct()
+        val wrongIds = uiState.value.wrongWords.map { it.id }.distinct()
         if (wrongIds.isEmpty()) return
         viewModelScope.launch {
-            repository.addWordsToWordbook(wordbookId, wrongIds)
-            internalState.update {
-                it.copy(snackbarEvent = QuizSnackbar("'$wordbookName' 단어장에 오답 ${wrongIds.size}개를 담았습니다."))
+            val addedCount = repository.addWordsToWordbook(wordbookId, wrongIds)
+            val message = if (addedCount > 0) {
+                "'$wordbookName' 단어장에 오답 ${addedCount}개를 담았습니다."
+            } else {
+                "단어장에 담을 수 있는 오답 단어가 없습니다."
             }
+            internalState.update { it.copy(snackbarEvent = QuizSnackbar(message)) }
         }
     }
 
     fun createWordbookAndAddWrongWords(name: String) {
         val trimmed = name.trim()
-        val wrongIds = internalState.value.wrongWords.map { it.id }.distinct()
+        val wrongIds = uiState.value.wrongWords.map { it.id }.distinct()
         if (trimmed.isEmpty() || wrongIds.isEmpty()) return
         viewModelScope.launch {
             val wbId = repository.createWordbook(trimmed)
-            repository.addWordsToWordbook(wbId, wrongIds)
-            internalState.update {
-                it.copy(snackbarEvent = QuizSnackbar("'$trimmed' 단어장을 만들고 오답 ${wrongIds.size}개를 담았습니다."))
+            val addedCount = repository.addWordsToWordbook(wbId, wrongIds)
+            val message = if (addedCount > 0) {
+                "'$trimmed' 단어장을 만들고 오답 ${addedCount}개를 담았습니다."
+            } else {
+                "'$trimmed' 단어장을 만들었지만 담을 수 있는 오답 단어가 없습니다."
             }
+            internalState.update { it.copy(snackbarEvent = QuizSnackbar(message)) }
         }
     }
 

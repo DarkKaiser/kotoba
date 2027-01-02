@@ -203,8 +203,13 @@ class VocabularyViewModel @Inject constructor(
         recentSearchesFlow,
         snackbarEvent
     ) { computed, liveFilter, recentSearches, snack ->
+        val normalizedFilter = if (computed.activeWordbookName == null && liveFilter.activeWordbookId != null) {
+            liveFilter.copy(activeWordbookId = null)
+        } else {
+            liveFilter
+        }
         computed.copy(
-            filter = liveFilter,
+            filter = normalizedFilter,
             recentSearches = recentSearches,
             snackbarEvent = snack
         )
@@ -454,8 +459,8 @@ class VocabularyViewModel @Inject constructor(
     }
 
     fun removeWordFromActiveWordbook(word: WordWithState) {
-        val wbId = filterState.value.activeWordbookId ?: return
-        val wbName = uiState.value.activeWordbookName ?: "단어장"
+        val wbId = uiState.value.filter.activeWordbookId ?: return
+        val wbName = uiState.value.activeWordbookName ?: return
         viewModelScope.launch {
             repository.toggleWordInWordbook(wbId, word.id, add = false)
             snackbarEvent.value = VocabularySnackbar(

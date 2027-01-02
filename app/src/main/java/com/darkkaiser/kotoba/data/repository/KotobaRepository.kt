@@ -368,17 +368,28 @@ class KotobaRepository @Inject constructor(
 
     suspend fun toggleWordInWordbook(wordbookId: Long, wordId: Long, add: Boolean) {
         if (add) {
-            wordbookDao.addWordToWordbook(WordbookItemEntity(wordbookId, wordId, System.currentTimeMillis()))
+            database.withTransaction {
+                if (wordbookDao.existsWordbook(wordbookId) && wordDao.getWordById(wordId) != null) {
+                    wordbookDao.addWordToWordbook(WordbookItemEntity(wordbookId, wordId, System.currentTimeMillis()))
+                }
+            }
         } else {
             wordbookDao.removeWordFromWordbook(wordbookId, wordId)
         }
     }
 
-    suspend fun addWordsToWordbook(wordbookId: Long, wordIds: List<Long>) {
-        val now = System.currentTimeMillis()
-        val items = wordIds.map { WordbookItemEntity(wordbookId, it, now) }
-        database.withTransaction {
-            items.chunked(500).forEach { wordbookDao.addWordsToWordbook(it) }
+    suspend fun addWordsToWordbook(wordbookId: Long, wordIds: List<Long>): Int = database.withTransaction {
+        val uniqueIds = wordIds.distinct()
+        if (uniqueIds.isEmpty() || !wordbookDao.existsWordbook(wordbookId)) {
+            return@withTransaction 0
         }
+        val existingIds = uniqueIds.chunked(500).flatMap { wordDao.getExistingWordIds(it) }
+        if (existingIds.isEmpty()) {
+            return@withTransaction 0
+        }
+        val now = System.currentTimeMillis()
+        val items = existingIds.map { WordbookItemEntity(wordbookId, it, now) }
+        items.chunked(500).forEach { wordbookDao.addWordsToWordbook(it) }
+        existingIds.size
     }
 }

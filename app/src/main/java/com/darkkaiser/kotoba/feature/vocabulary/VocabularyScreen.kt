@@ -183,7 +183,7 @@ fun VocabularyScreen(
         viewModel.setPickerWordId(pickerWordId)
     }
 
-    BackHandler(enabled = selectedTab == 0 && state.filter.activeWordbookId != null) {
+    BackHandler(enabled = selectedTab == 0 && state.activeWordbookName != null) {
         viewModel.selectWordbookFilter(null)
         selectedTab = 1
     }
@@ -827,7 +827,7 @@ fun VocabularyScreen(
                             .imePadding()
                     ) {
                         items(state.words, key = { it.id }) { word ->
-                            val inWordbookFilter = state.filter.activeWordbookId != null
+                            val inWordbookFilter = state.activeWordbookName != null
                             val isInAnyWordbook = word.id in state.wordbookWordIds
                             WordListRow(
                                 word = word,

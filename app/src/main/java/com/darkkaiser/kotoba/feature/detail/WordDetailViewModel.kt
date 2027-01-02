@@ -32,6 +32,7 @@ data class DetailSnackbar(
 )
 
 data class WordDetailUiState(
+    val isLoaded: Boolean = false,
     val word: WordWithState? = null,
     val examples: List<WordExampleEntity> = emptyList(),
     val hanjaList: List<HanjaEntity> = emptyList(),
@@ -98,6 +99,7 @@ class WordDetailViewModel @Inject constructor(
         val pos = if (word != null) seq.indexOf(word.id) else -1
 
         WordDetailUiState(
+            isLoaded = true,
             word = word,
             examples = examples,
             hanjaList = hanja,
