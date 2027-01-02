@@ -246,6 +246,8 @@ fun WordEditorDialog(
     editingWord: WordWithState? = null,
     wordbooks: List<WordbookSummary> = emptyList(),
     initialWordbookId: Long? = null,
+    initialExpression: String = "",
+    initialMeaning: String = "",
     onDismiss: () -> Unit,
     onSave: (WordEditorPayload) -> Unit
 ) {
@@ -254,9 +256,13 @@ fun WordEditorDialog(
     val focusManager = LocalFocusManager.current
     val dialogKey = editingWord?.id
 
-    var expression by rememberSaveable(dialogKey) { mutableStateOf(editingWord?.expression.orEmpty()) }
+    var expression by rememberSaveable(dialogKey, initialExpression) {
+        mutableStateOf(editingWord?.expression ?: initialExpression)
+    }
     var reading by rememberSaveable(dialogKey) { mutableStateOf(editingWord?.reading.orEmpty()) }
-    var meaning by rememberSaveable(dialogKey) { mutableStateOf(editingWord?.meaning.orEmpty()) }
+    var meaning by rememberSaveable(dialogKey, initialMeaning) {
+        mutableStateOf(editingWord?.meaning ?: initialMeaning)
+    }
     var selectedJlptCode by rememberSaveable(dialogKey) {
         mutableStateOf(editingWord?.jlptLevel ?: JlptLevel.NONE.code)
     }
@@ -286,7 +292,7 @@ fun WordEditorDialog(
     val hasPartialExample = !isEditing && (exJa.isNotBlank() xor exKo.isNotBlank())
     val canSave = expression.isNotBlank() && reading.isNotBlank() && meaning.isNotBlank() && !hasPartialExample
     val hasChanges = if (!isEditing) {
-        expression.isNotBlank() || reading.isNotBlank() || meaning.isNotBlank() ||
+        expression != initialExpression || reading.isNotBlank() || meaning != initialMeaning ||
             memo.isNotBlank() || exJa.isNotBlank() || exKo.isNotBlank()
     } else {
         expression != editingWord?.expression.orEmpty() ||

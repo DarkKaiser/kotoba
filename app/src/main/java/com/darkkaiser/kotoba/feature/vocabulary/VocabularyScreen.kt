@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -88,6 +89,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
@@ -150,6 +152,7 @@ fun VocabularyScreen(
     var showTargetChoiceDialog by remember { mutableStateOf(false) }
     var showBulkWordbookDialog by remember { mutableStateOf(false) }
     var showAddWordDialog by rememberSaveable { mutableStateOf(false) }
+    var addWordPrefillQuery by rememberSaveable { mutableStateOf("") }
     var editingWordbookId by rememberSaveable { mutableStateOf<Long?>(null) }
     var deletingWordbookId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pendingBulkAction by remember { mutableStateOf<BulkAction?>(null) }
@@ -330,8 +333,12 @@ fun VocabularyScreen(
                 }
                 FloatingActionButton(
                     onClick = {
-                        if (selectedTab == 0) showAddWordDialog = true
-                        else showCreateWordbookDialog = true
+                        if (selectedTab == 0) {
+                            addWordPrefillQuery = ""
+                            showAddWordDialog = true
+                        } else {
+                            showCreateWordbookDialog = true
+                        }
                     },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -427,13 +434,19 @@ fun VocabularyScreen(
                                 },
                                 label = { Text(recent, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 trailingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Close,
-                                        contentDescription = "최근 검색어 삭제",
+                                    Box(
                                         modifier = Modifier
-                                            .size(16.dp)
-                                            .clickable { viewModel.removeRecentSearch(recent) }
-                                    )
+                                            .size(32.dp)
+                                            .clip(CircleShape)
+                                            .clickable { viewModel.removeRecentSearch(recent) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "최근 검색어 삭제",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
                             )
                         }
@@ -565,6 +578,16 @@ fun VocabularyScreen(
                 }
 
                 if (state.words.isEmpty()) {
+                    val activeWbName = state.activeWordbookName
+                    val trimmedQuery = state.filter.query.trim()
+                    val hasOtherThanWordbookFilter = trimmedQuery.isNotEmpty() ||
+                        state.filter.selectedJlpt.size < JlptLevel.entries.size ||
+                        state.filter.selectedPos != null ||
+                        state.filter.targetFilter != TargetFilter.ALL ||
+                        state.filter.memorizedFilter != MemorizedFilter.ALL ||
+                        state.filter.sourceFilter != SourceFilter.ALL
+                    val isEmptyWordbook = activeWbName != null && !hasOtherThanWordbookFilter
+                    val isQueryOnlyEmpty = activeWbName == null && trimmedQuery.isNotEmpty() && !hasActiveFilters
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -574,10 +597,34 @@ fun VocabularyScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         EmptyStateView(
-                            title = "조건에 맞는 단어가 없습니다",
-                            subtitle = "검색어나 필터를 완화하거나 우측 하단 + 버튼으로 새 단어를 등록해 보세요.",
-                            actionLabel = "필터 초기화",
-                            onAction = viewModel::resetFilters
+                            title = when {
+                                isEmptyWordbook -> "'${activeWbName}' 단어장이 비어 있습니다"
+                                isQueryOnlyEmpty -> "'${trimmedQuery}' 검색 결과가 없습니다"
+                                else -> "조건에 맞는 단어가 없습니다"
+                            },
+                            subtitle = when {
+                                isEmptyWordbook -> "새 단어를 등록해 이 단어장에 담거나 전체 검색에서 단어를 추가해 보세요."
+                                isQueryOnlyEmpty -> "사전에 없는 단어라면 나만의 단어로 바로 등록할 수 있습니다."
+                                else -> "검색어나 필터를 완화하거나 우측 하단 + 버튼으로 새 단어를 등록해 보세요."
+                            },
+                            actionLabel = when {
+                                isEmptyWordbook -> "이 단어장에 새 단어 등록"
+                                isQueryOnlyEmpty -> "'${trimmedQuery}' 내 단어로 등록"
+                                else -> "필터 초기화"
+                            },
+                            onAction = {
+                                when {
+                                    isEmptyWordbook -> {
+                                        addWordPrefillQuery = ""
+                                        showAddWordDialog = true
+                                    }
+                                    isQueryOnlyEmpty -> {
+                                        addWordPrefillQuery = trimmedQuery
+                                        showAddWordDialog = true
+                                    }
+                                    else -> viewModel.resetFilters()
+                                }
+                            }
                         )
                     }
                 } else {
@@ -908,14 +955,22 @@ fun VocabularyScreen(
     }
 
     if (showAddWordDialog) {
+        val prefill = addWordPrefillQuery.trim()
+        val isJpPrefill = prefill.isNotEmpty() && containsJapaneseChar(prefill)
         WordEditorDialog(
             editingWord = null,
             wordbooks = state.wordbooks,
             initialWordbookId = state.filter.activeWordbookId,
-            onDismiss = { showAddWordDialog = false },
+            initialExpression = if (isJpPrefill) prefill else "",
+            initialMeaning = if (!isJpPrefill && prefill.isNotEmpty()) prefill else "",
+            onDismiss = {
+                showAddWordDialog = false
+                addWordPrefillQuery = ""
+            },
             onSave = { payload ->
                 viewModel.addUserWord(payload)
                 showAddWordDialog = false
+                addWordPrefillQuery = ""
             }
         )
     }
@@ -1184,11 +1239,15 @@ private fun VocabularyFilterDialog(
                         label = { Text("전체") }
                     )
                     JlptLevel.entries.forEach { lv ->
-                        val selected = lv in jlptSet
+                        val selected = !isAllJlpt && lv in jlptSet
                         FilterChip(
                             selected = selected,
                             onClick = {
-                                jlptSet = if (selected && jlptSet.size > 1) jlptSet - lv else jlptSet + lv
+                                jlptSet = when {
+                                    isAllJlpt -> setOf(lv)
+                                    selected -> (jlptSet - lv).ifEmpty { JlptLevel.entries.toSet() }
+                                    else -> jlptSet + lv
+                                }
                             },
                             label = { Text(lv.label) }
                         )
@@ -1260,4 +1319,13 @@ private fun VocabularyFilterDialog(
             }
         }
     )
+}
+
+private fun containsJapaneseChar(text: String): Boolean = text.any { ch ->
+    val code = ch.code
+    ch in '\u3040'..'\u309F' || // 히라가나
+        ch in '\u30A0'..'\u30FF' || // 가타카나
+        code in 0x4E00..0x9FAF || // CJK 통합 한자
+        code in 0x3400..0x4DBF || // CJK 확장 A 한자
+        ch == '\u3005' || ch == '\u30FC' // 반복 부호(々), 장음 부호(ー)
 }

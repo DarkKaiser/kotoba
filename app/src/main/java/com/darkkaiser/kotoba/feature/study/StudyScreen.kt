@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -284,11 +285,13 @@ fun StudyScreen(
             )
         }
     ) { innerPadding ->
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            val isCompactHeight = maxHeight < 480.dp
+            Column(modifier = Modifier.fillMaxSize()) {
             // 학습 범위 선택 칩 바
             LazyRow(
                 state = scopeListState,
@@ -413,15 +416,13 @@ fun StudyScreen(
                 )
 
                 // 중앙 플래시카드
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 10.dp)
-                        .graphicsLayer {
-                            translationX = animatedOffsetX
-                        }
-                        .pointerInput(word.id, swipeThresholdPx) {
+                val flashcardSection: @Composable (Modifier) -> Unit = { cardModifier ->
+                    Box(
+                        modifier = cardModifier
+                            .graphicsLayer {
+                                translationX = animatedOffsetX
+                            }
+                            .pointerInput(word.id, swipeThresholdPx) {
                             detectHorizontalDragGestures(
                                 onDragStart = {
                                     dragAccum = 0f
@@ -477,7 +478,7 @@ fun StudyScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(20.dp),
+                                    .padding(if (isCompactHeight) 12.dp else 20.dp),
                                 verticalArrangement = Arrangement.SpaceBetween
                             ) {
                                 // 카드 상단 메타 바
@@ -702,62 +703,59 @@ fun StudyScreen(
                                     }
                                 }
 
-                                // 카드 하단 안내
-                                Text(
-                                    text = if (targetWord.isMemorized) "길게 누르면 암기 해제 · 좌우 스와이프로 이동"
-                                    else "길게 누르면 암기완료 · 좌우 스와이프로 이동",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+                                // 카드 하단 안내 (컴팩트 높이에서는 단어 가시 영역 확보를 위해 숨김)
+                                if (!isCompactHeight) {
+                                    Text(
+                                        text = if (targetWord.isMemorized) "길게 누르면 암기 해제 · 좌우 스와이프로 이동"
+                                        else "길게 누르면 암기완료 · 좌우 스와이프로 이동",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
                             }
                         }
                     }
                 }
+                }
 
                 // 하단 SRS 평가 또는 뜻 확인 버튼
                 val showSrsButtons = state.prefs.useSrsButtons || state.scope is StudyScope.SrsDue
-                if (showSrsButtons) {
-                    if (!state.isAnswerRevealed) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 4.dp)
-                        ) {
-                            FilledTonalButton(
-                                onClick = {
-                                    vibrateIfEnabled()
-                                    viewModel.toggleReveal()
-                                },
-                                shape = RoundedCornerShape(12.dp),
+                val srsSection: @Composable (Boolean) -> Unit = { useGrid2x2 ->
+                    if (showSrsButtons) {
+                        if (!state.isAnswerRevealed) {
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp)
+                                    .padding(horizontal = if (useGrid2x2) 0.dp else 16.dp, vertical = 4.dp)
                             ) {
-                                Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("뜻과 읽기 확인", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                FilledTonalButton(
+                                    onClick = {
+                                        vibrateIfEnabled()
+                                        viewModel.toggleReveal()
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("뜻과 읽기 확인", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                }
                             }
-                        }
-                    } else {
-                        val currentSrs = remember(word.id, word.srsRepetition, word.srsIntervalDays, word.srsEaseFactor, word.nextReviewAt, word.isMemorized) {
-                            SrsState(
-                                repetition = word.srsRepetition,
-                                intervalDays = word.srsIntervalDays,
-                                easeFactor = word.srsEaseFactor,
-                                nextReviewAt = word.nextReviewAt,
-                                isMemorized = word.isMemorized
-                            )
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Min)
-                                .padding(horizontal = 16.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            SrsRating.entries.forEach { rating ->
+                        } else {
+                            val currentSrs = remember(word.id, word.srsRepetition, word.srsIntervalDays, word.srsEaseFactor, word.nextReviewAt, word.isMemorized) {
+                                SrsState(
+                                    repetition = word.srsRepetition,
+                                    intervalDays = word.srsIntervalDays,
+                                    easeFactor = word.srsEaseFactor,
+                                    nextReviewAt = word.nextReviewAt,
+                                    isMemorized = word.isMemorized
+                                )
+                            }
+                            val srsButtonItem: @Composable (SrsRating, Modifier) -> Unit = { rating, itemModifier ->
                                 val previewInterval = remember(currentSrs, rating) {
                                     val next = Sm2Scheduler.calculateNext(currentSrs, rating, nowMillis = 0L)
                                     if (rating == SrsRating.AGAIN || next.intervalDays <= 0) "10분"
@@ -786,10 +784,7 @@ fun StudyScreen(
                                     ),
                                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                                     shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .heightIn(min = 52.dp)
+                                    modifier = itemModifier.heightIn(min = 52.dp)
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(
@@ -809,61 +804,143 @@ fun StudyScreen(
                                     }
                                 }
                             }
+                            if (useGrid2x2) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    SrsRating.entries.chunked(2).forEach { pair ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(IntrinsicSize.Min),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            pair.forEach { rating ->
+                                                srsButtonItem(
+                                                    rating,
+                                                    Modifier
+                                                        .weight(1f)
+                                                        .fillMaxHeight()
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min)
+                                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    SrsRating.entries.forEach { rating ->
+                                        srsButtonItem(
+                                            rating,
+                                            Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
 
                 // 이전 / 다음 / 간편 암기완료 컨트롤 바
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            vibrateIfEnabled()
-                            viewModel.previousWord()
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.height(50.dp)
+                val navigationControls: @Composable (Modifier) -> Unit = { navModifier ->
+                    Row(
+                        modifier = navModifier,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "이전")
-                    }
-
-                    if (!showSrsButtons) {
-                        FilledTonalButton(
+                        OutlinedButton(
                             onClick = {
                                 vibrateIfEnabled()
-                                viewModel.toggleMemorizedCurrent(!word.isMemorized)
+                                viewModel.previousWord()
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.height(50.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "이전")
+                        }
+
+                        if (!showSrsButtons) {
+                            FilledTonalButton(
+                                onClick = {
+                                    vibrateIfEnabled()
+                                    viewModel.toggleMemorizedCurrent(!word.isMemorized)
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                            ) {
+                                Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (word.isMemorized) "암기 해제" else "암기완료", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+
+                        Button(
+                            onClick = {
+                                vibrateIfEnabled()
+                                viewModel.nextWord()
                             },
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
-                                .weight(1f)
+                                .weight(1.3f)
                                 .height(50.dp)
                         ) {
-                            Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text("다음 단어", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.width(6.dp))
-                            Text(if (word.isMemorized) "암기 해제" else "암기완료", fontWeight = FontWeight.Bold)
+                            Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
                         }
                     }
-
-                    Button(
-                        onClick = {
-                            vibrateIfEnabled()
-                            viewModel.nextWord()
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .weight(1.3f)
-                            .height(50.dp)
-                    ) {
-                        Text("다음 단어", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Spacer(Modifier.width(6.dp))
-                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
-                    }
                 }
+
+                if (isCompactHeight) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        flashcardSection(
+                            Modifier
+                                .weight(1.35f)
+                                .fillMaxHeight()
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+                        ) {
+                            srsSection(true)
+                            navigationControls(Modifier.fillMaxWidth())
+                        }
+                    }
+                } else {
+                    flashcardSection(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 10.dp)
+                    )
+                    srsSection(false)
+                    navigationControls(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                    )
+                }
+            }
             }
         }
     }

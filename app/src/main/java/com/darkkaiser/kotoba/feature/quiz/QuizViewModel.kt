@@ -13,6 +13,8 @@ import com.darkkaiser.kotoba.data.repository.KotobaRepository
 import com.darkkaiser.kotoba.feature.detail.DetailNavigationHolder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +47,7 @@ data class QuizUiState(
     val selectedScope: QuizScope = QuizScope.AllTargets,
     val selectedType: QuizType = QuizType.EXPRESSION_TO_MEANING,
     val questionCount: Int = 10,
+    val autoAdvanceOnCorrect: Boolean = false,
     val wordbooks: List<WordbookSummary> = emptyList(),
     val availableWordCount: Int = 0,
     val totalVisibleWordCount: Int = 0,
@@ -71,6 +74,7 @@ class QuizViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val internalState = MutableStateFlow(QuizUiState())
+    private var autoAdvanceJob: Job? = null
 
     private val selectedWordbookIds = internalState.flatMapLatest { state ->
         val scope = state.selectedScope
@@ -131,7 +135,17 @@ class QuizViewModel @Inject constructor(
         internalState.update { it.copy(questionCount = count) }
     }
 
+    fun setAutoAdvanceOnCorrect(enabled: Boolean) {
+        internalState.update { it.copy(autoAdvanceOnCorrect = enabled) }
+    }
+
+    fun cancelAutoAdvance() {
+        autoAdvanceJob?.cancel()
+        autoAdvanceJob = null
+    }
+
     fun startQuiz(overrideWords: List<WordWithState>? = null) {
+        cancelAutoAdvance()
         viewModelScope.launch {
             val allWords = repository.getAllVisibleWordsOnce()
             val s = internalState.value
@@ -250,9 +264,25 @@ class QuizViewModel @Inject constructor(
                 wrongWords = if (chosen.isCorrect) it.wrongWords else it.wrongWords + q.word
             )
         }
+
+        if (chosen.isCorrect && state.autoAdvanceOnCorrect) {
+            val submittedIndex = state.currentIndex
+            cancelAutoAdvance()
+            autoAdvanceJob = viewModelScope.launch {
+                delay(750L)
+                val curr = internalState.value
+                if (curr.phase == QuizPhase.PLAYING &&
+                    curr.currentIndex == submittedIndex &&
+                    curr.selectedOptionIndex != null
+                ) {
+                    nextQuestion()
+                }
+            }
+        }
     }
 
     fun nextQuestion() {
+        cancelAutoAdvance()
         val state = internalState.value
         if (state.currentIndex + 1 >= state.questions.size) {
             internalState.update { it.copy(phase = QuizPhase.RESULT) }
@@ -286,6 +316,7 @@ class QuizViewModel @Inject constructor(
     }
 
     fun backToSetup() {
+        cancelAutoAdvance()
         internalState.update { it.copy(phase = QuizPhase.SETUP, selectedOptionIndex = null) }
     }
 
@@ -296,6 +327,7 @@ class QuizViewModel @Inject constructor(
     }
 
     fun prepareCurrentDetailNavigation(): Long? {
+        cancelAutoAdvance()
         val q = internalState.value.currentQuestion ?: return null
         // 진행 중 아직 출제되지 않은 다음 문항이 상세 화면 이전/다음 바로 노출되지 않도록 현재 단어만 전달
         detailNavHolder.setWordSequence(listOf(q.word.id))

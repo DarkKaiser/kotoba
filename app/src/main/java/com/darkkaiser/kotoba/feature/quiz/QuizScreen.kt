@@ -113,6 +113,7 @@ fun QuizScreen(
     }
 
     BackHandler(enabled = state.phase == QuizPhase.PLAYING) {
+        viewModel.cancelAutoAdvance()
         showExitConfirmDialog = true
     }
     BackHandler(enabled = state.phase == QuizPhase.RESULT) {
@@ -158,7 +159,10 @@ fun QuizScreen(
                 },
                 actions = {
                     if (state.phase == QuizPhase.PLAYING) {
-                        IconButton(onClick = { showExitConfirmDialog = true }) {
+                        IconButton(onClick = {
+                            viewModel.cancelAutoAdvance()
+                            showExitConfirmDialog = true
+                        }) {
                             Icon(Icons.Outlined.Close, contentDescription = "종료")
                         }
                     }
@@ -252,6 +256,20 @@ fun QuizScreen(
                                 )
                             }
                         }
+
+                        Text("풀이 옵션", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FilterChip(
+                                selected = state.autoAdvanceOnCorrect,
+                                onClick = { viewModel.setAutoAdvanceOnCorrect(!state.autoAdvanceOnCorrect) },
+                                label = { Text("정답 시 자동 넘김") }
+                            )
+                            Text(
+                                text = "정답을 맞히면 잠시 후 자동으로 다음 문제로 이동합니다. 오답은 직접 확인 후 넘어갑니다.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
 
                     Surface(tonalElevation = 2.dp) {
@@ -314,28 +332,36 @@ fun QuizScreen(
                         ElevatedCard(
                             shape = RoundedCornerShape(20.dp),
                             colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 176.dp)
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                    .heightIn(min = 176.dp)
+                                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
                             ) {
                                 JlptBadge(q.word.jlptLevel)
                                 Spacer(Modifier.height(14.dp))
                                 if (q.quizType == QuizType.LISTENING_TO_MEANING) {
-                                    FilledTonalButton(onClick = viewModel::speakCurrentPrompt) {
-                                        Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = null)
-                                        Spacer(Modifier.width(8.dp))
-                                        Text("발음 다시 듣기")
-                                    }
-                                    if (answered) {
-                                        Spacer(Modifier.height(10.dp))
+                                    if (!answered) {
+                                        FilledTonalButton(onClick = viewModel::speakCurrentPrompt) {
+                                            Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = null)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("발음 다시 듣기")
+                                        }
+                                    } else {
                                         Text(
-                                            text = "${q.word.expression} (${q.word.reading})",
-                                            fontSize = 22.sp,
-                                            lineHeight = 29.sp,
+                                            text = if (q.word.reading != q.word.expression) {
+                                                "${q.word.expression} (${q.word.reading})"
+                                            } else {
+                                                q.word.expression
+                                            },
+                                            fontSize = 24.sp,
+                                            lineHeight = 31.sp,
                                             fontFamily = jpFont,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary,
@@ -389,7 +415,10 @@ fun QuizScreen(
                                                 modifier = Modifier.size(20.dp)
                                             )
                                         }
-                                        FilledTonalIconButton(onClick = { showWordbookDialog = true }) {
+                                        FilledTonalIconButton(onClick = {
+                                            viewModel.cancelAutoAdvance()
+                                            showWordbookDialog = true
+                                        }) {
                                             Icon(
                                                 imageVector = if (isInWordbook) Icons.Filled.Bookmark else Icons.Outlined.BookmarkAdd,
                                                 contentDescription = "단어장에 담기",
