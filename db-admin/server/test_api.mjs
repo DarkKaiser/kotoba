@@ -35,8 +35,8 @@ try {
   // 2. Meta
   const meta = await req('/api/meta');
   assert.equal(meta.status, 200);
-  assert.equal(meta.json.counts.activeWords, 3596);
-  assert.equal(meta.json.counts.hanja, 2443);
+  assert.equal(meta.json.counts.activeWords, 3585);
+  assert.equal(meta.json.counts.hanja, 2450);
   assert.equal(typeof meta.json.counts.activeExamples, 'number');
   assert.equal(typeof meta.json.lastUpdatedAt, 'number');
   assert.equal(typeof meta.json.hasUnbuiltChanges, 'boolean');
@@ -462,13 +462,34 @@ try {
 
   // 29. Audit summary includes unmarkedRubyCount & hanjaStats, words filter supports unmarkedRuby=1
   assert.equal(typeof audit.json.unmarkedRubyCount, 'number');
-  assert.ok(audit.json.unmarkedRubyCount > 0);
+  assert.equal(audit.json.unmarkedRubyCount, 0);
   assert.ok(audit.json.hanjaStats && typeof audit.json.hanjaStats.noOn === 'number');
   assert.ok(audit.json.hanjaStats.noStroke > 0);
 
+  const unmarkedWord = await req('/api/words', {
+    method: 'POST',
+    body: JSON.stringify({
+      expression: '未表記テスト',
+      reading: 'みひょうきてすと',
+      meaning: '루비 미표기 테스트',
+      jlpt_level: 'N3',
+      pos_codes: 'NOUN',
+      examples: [{ sentence_ruby: '日本語のテストです。', translation: '일본어 테스트입니다.' }],
+    }),
+  });
+  assert.equal(unmarkedWord.status, 201);
+  const unmarkedId = unmarkedWord.json.master_id;
+
+  const auditWithUnmarked = await req('/api/audit/summary');
+  assert.equal(auditWithUnmarked.status, 200);
+  assert.equal(auditWithUnmarked.json.unmarkedRubyCount, 1);
+
   const unmarkedList = await req('/api/words?unmarkedRuby=1&active=1');
   assert.equal(unmarkedList.status, 200);
-  assert.equal(unmarkedList.json.total, audit.json.unmarkedRubyCount);
+  assert.equal(unmarkedList.json.total, 1);
+  assert.ok(unmarkedList.json.items.some(w => w.master_id === unmarkedId));
+
+  await req(`/api/words/${unmarkedId}?hard=1`, { method: 'DELETE' });
 
   // 30. Bulk activate/deactivate return previous & restore_fields restores mixed is_active states accurately
   const mixedActiveRes = await req('/api/words', {
@@ -650,17 +671,33 @@ try {
   assert.ok(backupsAfterManual.json.items.some(b => b.filename === manualBackup.json.filename));
 
   // 36. GET /api/words/ids & POST /api/export/json
+  const unmarkedExportWord = await req('/api/words', {
+    method: 'POST',
+    body: JSON.stringify({
+      expression: '抽出未表記',
+      reading: 'ちゅうしゅつみひょうき',
+      meaning: '추출용 루비 미표기 테스트',
+      jlpt_level: 'N3',
+      pos_codes: 'NOUN',
+      examples: [{ sentence_ruby: '東京のテストです。', translation: '도쿄 테스트입니다.' }],
+    }),
+  });
+  assert.equal(unmarkedExportWord.status, 201);
+  const unmarkedExportId = unmarkedExportWord.json.master_id;
+
   const filteredIds = await req('/api/words/ids?unmarkedRuby=1&active=1');
   assert.equal(filteredIds.status, 200);
-  assert.equal(filteredIds.json.total, audit.json.unmarkedRubyCount);
-  assert.equal(filteredIds.json.ids.length, audit.json.unmarkedRubyCount);
+  assert.equal(filteredIds.json.total, 1);
+  assert.equal(filteredIds.json.ids.length, 1);
+  assert.equal(filteredIds.json.ids[0], unmarkedExportId);
 
   const postExport = await req('/api/export/json', {
     method: 'POST',
     body: JSON.stringify({ ids: filteredIds.json.ids.slice(0, 3) }),
   });
   assert.equal(postExport.status, 200);
-  assert.equal(postExport.json.length, Math.min(3, filteredIds.json.ids.length));
+  assert.equal(postExport.json.length, 1);
+  assert.equal(postExport.json[0].master_id, unmarkedExportId);
 
   // 37. GET /api/words includes ruby_status for unmarked examples
   const unmarkedPage = await req('/api/words?unmarkedRuby=1&active=1&pageSize=10');
@@ -668,6 +705,8 @@ try {
   assert.ok(unmarkedPage.json.items.length > 0);
   assert.equal(unmarkedPage.json.items[0].ruby_status, 'unmarked');
   assert.ok(unmarkedPage.json.items[0].unmarked_ruby_count >= 1);
+
+  await req(`/api/words/${unmarkedExportId}?hard=1`, { method: 'DELETE' });
 
   // 38. GET /api/hanja includes usage_count & supports sort=usage_desc
   const hanjaByUsage = await req('/api/hanja?sort=usage_desc&pageSize=10');

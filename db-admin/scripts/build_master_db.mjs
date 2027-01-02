@@ -44,7 +44,7 @@ try {
 
   const insertWord = db.prepare(`
     INSERT INTO words (master_id, expression, reading, meaning, jlpt_level, pos_codes, pitch_hint, is_active, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const insertExample = db.prepare(`
     INSERT INTO word_examples (example_id, master_id, sentence_ruby, translation, sort_order)
@@ -52,6 +52,7 @@ try {
   `);
 
   for (const w of wordList) {
+    const isActive = w.is_active === undefined ? 1 : Number(w.is_active ? 1 : 0);
     insertWord.run(
       w.master_id,
       w.expression.trim(),
@@ -60,6 +61,7 @@ try {
       w.jlpt_level || 'NONE',
       w.pos_codes || 'OTHER',
       w.pitch_hint || '',
+      isActive,
       now,
       now
     );

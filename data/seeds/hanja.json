@@ -297,7 +297,7 @@
   },
   {
     "character": "上",
-    "on_reading": "ジョウ·ショウ·シャン",
+    "on_reading": "ジョウ·ショウ",
     "kun_reading": "うえ·うわ·かみ·あ.げる·あ.がる·あ.がり·のぼ.る·のぼ.り·のぼ.せる·のぼ.す·たてまつ.る",
     "korean_meaning": "위",
     "stroke_count": 0,
@@ -402,7 +402,7 @@
   {
     "character": "後",
     "on_reading": "ゴ·コウ",
-    "kun_reading": "のち·うし.ろ·うしろ·あと·おく.れる",
+    "kun_reading": "のち·うし.ろ·あと·おく.れる",
     "korean_meaning": "뒤, 후",
     "stroke_count": 0,
     "jlpt_level": "N5"
@@ -451,7 +451,7 @@
     "character": "分",
     "on_reading": "ブン·フン·ブ",
     "kun_reading": "わ.ける·わ.け·わ.かれる·わ.かる·わ.かつ",
-    "korean_meaning": "분(시간)",
+    "korean_meaning": "나누다, 알다, 부분, 분",
     "stroke_count": 0,
     "jlpt_level": "N5"
   },
@@ -482,7 +482,7 @@
   {
     "character": "生",
     "on_reading": "セイ·ショウ",
-    "kun_reading": "い.きる·い.かす·い.ける·う.まれる·うま.れる·う.まれ·うまれ·う.む·お.う·は.える·は.やす·き·なま·な.る·な.す·む.す·う",
+    "kun_reading": "い.きる·い.かす·い.ける·う.まれる·う.まれ·う.む·お.う·は.える·は.やす·き·なま·な.る·な.す·む.す·う",
     "korean_meaning": "나다, 살다",
     "stroke_count": 0,
     "jlpt_level": "N5"
@@ -538,7 +538,7 @@
   {
     "character": "書",
     "on_reading": "ショ",
-    "kun_reading": "か.く·が.き·がき",
+    "kun_reading": "か.く·が.き",
     "korean_meaning": "쓰다",
     "stroke_count": 0,
     "jlpt_level": "N5"
@@ -554,7 +554,7 @@
   {
     "character": "行",
     "on_reading": "コウ·ギョウ·アン",
-    "kun_reading": "い.く·ゆ.く·ゆ.き·ゆき·い.き·いき·おこな.う·おこ.なう",
+    "kun_reading": "い.く·ゆ.く·ゆ.き·い.き·おこな.う",
     "korean_meaning": "가다",
     "stroke_count": 0,
     "jlpt_level": "N5"
@@ -562,7 +562,7 @@
   {
     "character": "来",
     "on_reading": "ライ·タイ",
-    "kun_reading": "く.る·きた.る·きた.す·き.たす·き.たる·き·こ",
+    "kun_reading": "く.る·きた.る·きた.す·き·こ",
     "korean_meaning": "오다",
     "stroke_count": 0,
     "jlpt_level": "N5"
@@ -905,8 +905,8 @@
   },
   {
     "character": "立",
-    "on_reading": "リツ·リュウ·リットル",
-    "kun_reading": "た.つ·た.ち·た.てる·た.て·たて·だ.て·だ.てる",
+    "on_reading": "リツ·リュウ",
+    "kun_reading": "た.つ·た.ち·た.てる·た.て·だ.て·だ.てる",
     "korean_meaning": "서다",
     "stroke_count": 0,
     "jlpt_level": "N4"
@@ -1179,7 +1179,7 @@
     "character": "公",
     "on_reading": "コウ·ク",
     "kun_reading": "おおやけ",
-    "korean_meaning": "공변되다, 공적",
+    "korean_meaning": "공공, 공적, 공정하다",
     "stroke_count": 0,
     "jlpt_level": "N4"
   },
@@ -1251,7 +1251,7 @@
     "character": "図",
     "on_reading": "ズ·ト",
     "kun_reading": "え·はか.る",
-    "korean_meaning": "그림, 그림도",
+    "korean_meaning": "그림, 도면, 꾀하다",
     "stroke_count": 0,
     "jlpt_level": "N4"
   },
@@ -1306,7 +1306,7 @@
   {
     "character": "起",
     "on_reading": "キ",
-    "kun_reading": "お.きる·お.こる·お.こす·おこ.す·た.つ",
+    "kun_reading": "お.きる·お.こる·お.こす·た.つ",
     "korean_meaning": "일어나다",
     "stroke_count": 0,
     "jlpt_level": "N4"
@@ -1450,7 +1450,7 @@
   {
     "character": "終",
     "on_reading": "シュウ",
-    "kun_reading": "お.わる·おわ.る·お.える·つい·つい.に",
+    "kun_reading": "お.わる·お.える·つい·つい.に",
     "korean_meaning": "마치다, 끝나다",
     "stroke_count": 0,
     "jlpt_level": "N4"
@@ -1530,7 +1530,7 @@
   {
     "character": "代",
     "on_reading": "ダイ·タイ",
-    "kun_reading": "か.わる·かわ.る·かわ.り·か.わり·がわ.り·が.わり·か.える·よ·しろ",
+    "kun_reading": "か.わる·かわ.り·がわ.り·か.える·よ·しろ",
     "korean_meaning": "대신하다, 시대",
     "stroke_count": 0,
     "jlpt_level": "N4"
@@ -1546,7 +1546,7 @@
   {
     "character": "貸",
     "on_reading": "タイ",
-    "kun_reading": "か.す·か.し·かし",
+    "kun_reading": "か.す·か.し",
     "korean_meaning": "빌려주다",
     "stroke_count": 0,
     "jlpt_level": "N4"
@@ -1699,7 +1699,7 @@
     "character": "英",
     "on_reading": "エイ",
     "kun_reading": "はなぶさ",
-    "korean_meaning": "꽃부리, 영국",
+    "korean_meaning": "뛰어나다, 영웅, 영국",
     "stroke_count": 0,
     "jlpt_level": "N4"
   },
@@ -1955,7 +1955,7 @@
     "character": "発",
     "on_reading": "ハツ·ホツ",
     "kun_reading": "た.つ·あば.く·おこ.る·つか.わす·はな.つ",
-    "korean_meaning": "떠나다, 피다",
+    "korean_meaning": "발생하다, 출발하다, 쏘다, 피다",
     "stroke_count": 0,
     "jlpt_level": "N4"
   },
@@ -1973,15 +1973,15 @@
     "kun_reading": "みみ",
     "korean_meaning": "귀",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "交",
     "on_reading": "コウ",
-    "kun_reading": "まじ.わる·まじ.える·ま.じる·まじ.る·ま.ざる·ま.ぜる·か.う·か.わす·かわ.す·こもごも",
+    "kun_reading": "まじ.わる·まじ.える·ま.じる·ま.ざる·ま.ぜる·か.う·か.わす·こもごも",
     "korean_meaning": "사귀다, 섞이다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "王",
@@ -2037,12 +2037,12 @@
     "kun_reading": "べ",
     "korean_meaning": "떼, 부분",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "合",
     "on_reading": "ゴウ·ガッ·カッ",
-    "kun_reading": "あ.う·あ.い·あい·あ.わす·あ.わせる",
+    "kun_reading": "あ.う·あい·あ.わす·あ.わせる",
     "korean_meaning": "합하다, 맞다",
     "stroke_count": 0,
     "jlpt_level": "N3"
@@ -2085,11 +2085,11 @@
     "kun_reading": "まわ.る·まわ.り·まわ.す·まわ.し·もとお.る·か.える",
     "korean_meaning": "돌다, 번",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "米",
-    "on_reading": "ベイ·マイ·メエトル",
+    "on_reading": "ベイ·マイ",
     "kun_reading": "こめ·よね",
     "korean_meaning": "쌀",
     "stroke_count": 0,
@@ -2109,7 +2109,7 @@
     "kun_reading": "せき·ぜき·かか.わる·からくり·かんぬき",
     "korean_meaning": "관계하다, 빗장",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "決",
@@ -2125,12 +2125,12 @@
     "kun_reading": "まった.く·すべ.て",
     "korean_meaning": "온전하다, 모두",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "表",
     "on_reading": "ヒョウ",
-    "kun_reading": "おもて·あらわ.す·あらわ.れる·あら.わす",
+    "kun_reading": "おもて·あらわ.す·あらわ.れる",
     "korean_meaning": "겉, 나타내다",
     "stroke_count": 0,
     "jlpt_level": "N3"
@@ -2146,7 +2146,7 @@
   {
     "character": "現",
     "on_reading": "ゲン",
-    "kun_reading": "あらわ.れる·あらわ.す·うつつ·うつ.つ",
+    "kun_reading": "あらわ.れる·あらわ.す·うつつ",
     "korean_meaning": "나타나다, 지금",
     "stroke_count": 0,
     "jlpt_level": "N3"
@@ -2173,7 +2173,7 @@
     "kun_reading": "あ.たる·あ.たり·あ.てる·あ.て·まさ.に·まさ.にべし",
     "korean_meaning": "마땅하다, 맞다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "約",
@@ -2193,7 +2193,7 @@
   },
   {
     "character": "法",
-    "on_reading": "ホウ·ハッ·ホッ·フラン",
+    "on_reading": "ホウ·ハッ·ホッ",
     "kun_reading": "のり",
     "korean_meaning": "법, 방법",
     "stroke_count": 0,
@@ -2221,7 +2221,7 @@
     "kun_reading": "い.る·かなめ",
     "korean_meaning": "요긴하다, 필요하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "制",
@@ -2258,10 +2258,10 @@
   {
     "character": "取",
     "on_reading": "シュ",
-    "kun_reading": "と.る·と.り·とり·ど.り",
+    "kun_reading": "と.る·と.り·ど.り",
     "korean_meaning": "취하다, 가지다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "最",
@@ -2293,7 +2293,7 @@
     "kun_reading": "たい.ら·たい.らげる·ひら",
     "korean_meaning": "평평하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "加",
@@ -2349,7 +2349,7 @@
     "kun_reading": "はじ.め·はじ.めて·はつ·うい·そ.める·ぞ.め",
     "korean_meaning": "처음",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "指",
@@ -2389,12 +2389,12 @@
     "kun_reading": "つ.ける·つ.く·た.てる·さ.す·とぼ.す·とも.す·ぼち",
     "korean_meaning": "점, 점찍다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "済",
     "on_reading": "サイ·セイ",
-    "kun_reading": "す.む·ず.み·ずみ·す.まない·す.ます·すく.う·な.す·わたし·わた.る",
+    "kun_reading": "す.む·ず.み·す.まない·す.ます·すく.う·な.す·わたし·わた.る",
     "korean_meaning": "건너다, 끝내다",
     "stroke_count": 0,
     "jlpt_level": "N3"
@@ -2466,15 +2466,15 @@
   {
     "character": "向",
     "on_reading": "コウ",
-    "kun_reading": "む.く·む.い·む.き·む.ける·む.け·む.かう·む.かい·む.こう·むこ·むか.い",
+    "kun_reading": "む.く·む.い·む.き·む.ける·む.け·む.かう·む.かい·む.こう·むこ",
     "korean_meaning": "향하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "勝",
     "on_reading": "ショウ",
-    "kun_reading": "か.つ·が.ち·まさ.る·すぐ.れる·かつ",
+    "kun_reading": "か.つ·が.ち·まさ.る·すぐ.れる",
     "korean_meaning": "이기다",
     "stroke_count": 0,
     "jlpt_level": "N3"
@@ -2485,7 +2485,7 @@
     "kun_reading": "おも·おもて·つら",
     "korean_meaning": "얼굴, 가면",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "告",
@@ -2533,7 +2533,7 @@
     "kun_reading": "き.く",
     "korean_meaning": "이롭다, 이익",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "組",
@@ -2557,7 +2557,7 @@
     "kun_reading": "あ.る",
     "korean_meaning": "있다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "件",
@@ -2573,7 +2573,7 @@
     "kun_reading": "かわ·がわ·そば",
     "korean_meaning": "곁, 쪽",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "任",
@@ -2589,7 +2589,7 @@
     "kun_reading": "ひ.く·ひ.ける",
     "korean_meaning": "끌다, 당기다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "求",
@@ -2605,7 +2605,7 @@
     "kun_reading": "ところ·どころ·とこ",
     "korean_meaning": "바, 곳",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "昨",
@@ -2613,7 +2613,7 @@
     "kun_reading": "",
     "korean_meaning": "어제, 지난",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "論",
@@ -2629,7 +2629,7 @@
     "kun_reading": "",
     "korean_meaning": "벼슬, 관청",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "増",
@@ -2693,11 +2693,11 @@
     "kun_reading": "か.わる·か.わり·か.える",
     "korean_meaning": "변하다, 이상하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "打",
-    "on_reading": "ダ·ダース",
+    "on_reading": "ダ",
     "kun_reading": "う.つ·う.ち·ぶ.つ",
     "korean_meaning": "치다",
     "stroke_count": 0,
@@ -2717,7 +2717,7 @@
     "kun_reading": "てる·ふたつ",
     "korean_meaning": "두, 양쪽",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "式",
@@ -2730,10 +2730,10 @@
   {
     "character": "果",
     "on_reading": "カ",
-    "kun_reading": "は.たす·はた.す·は.てる·は.て",
+    "kun_reading": "は.たす·は.てる·は.て",
     "korean_meaning": "열매, 결과",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "容",
@@ -2757,7 +2757,7 @@
     "kun_reading": "とし·とせ·よわい",
     "korean_meaning": "해, 나이",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "争",
@@ -2789,7 +2789,7 @@
     "kun_reading": "な.い",
     "korean_meaning": "없다, 무",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "位",
@@ -2797,7 +2797,7 @@
     "kun_reading": "くらい·ぐらい",
     "korean_meaning": "자리, 위치",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "置",
@@ -2805,7 +2805,7 @@
     "kun_reading": "お.く·お.き",
     "korean_meaning": "두다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "流",
@@ -2834,7 +2834,7 @@
   {
     "character": "過",
     "on_reading": "カ",
-    "kun_reading": "す.ぎる·す.ごす·あやま.ち·あやま.つ·よぎ.る·よ.ぎる",
+    "kun_reading": "す.ぎる·す.ごす·あやま.ち·あやま.つ·よぎ.る",
     "korean_meaning": "지나다, 지나치다",
     "stroke_count": 0,
     "jlpt_level": "N3"
@@ -2845,7 +2845,7 @@
     "kun_reading": "つぼね",
     "korean_meaning": "판, 부서",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "放",
@@ -2901,7 +2901,7 @@
     "kun_reading": "そな.える·とも·ども",
     "korean_meaning": "이바지하다, 바치다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "可",
@@ -2909,7 +2909,7 @@
     "kun_reading": "べ.き·べ.し",
     "korean_meaning": "가능하다, 옳다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "役",
@@ -2925,7 +2925,7 @@
     "kun_reading": "かま.える·かま.う",
     "korean_meaning": "얽다, 꾸미다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "身",
@@ -2946,7 +2946,7 @@
   {
     "character": "付",
     "on_reading": "フ",
-    "kun_reading": "つ.ける·づ.ける·つ.け·づ.け·づけ·つ.く·づ.く·つ.き·つき·づ.き·づき",
+    "kun_reading": "つ.ける·づ.ける·つ.け·づ.け·つ.く·づ.く·つ.き·づ.き",
     "korean_meaning": "붙이다, 주다",
     "stroke_count": 0,
     "jlpt_level": "N3"
@@ -2989,7 +2989,7 @@
     "kun_reading": "おっと·それ",
     "korean_meaning": "지아비, 남편",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "難",
@@ -2997,7 +2997,7 @@
     "kun_reading": "かた.い·がた.い·むずか.しい·むづか.しい·むつか.しい·にく.い",
     "korean_meaning": "어렵다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "収",
@@ -3021,7 +3021,7 @@
     "kun_reading": "いし",
     "korean_meaning": "돌",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "確",
@@ -3037,7 +3037,7 @@
     "kun_reading": "ちが.う·ちが.い·ちが.える·たが.う·たが.える",
     "korean_meaning": "어긋나다, 다르다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "消",
@@ -3045,7 +3045,7 @@
     "kun_reading": "き.える·け.す",
     "korean_meaning": "사라지다, 끄다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "番",
@@ -3053,7 +3053,7 @@
     "kun_reading": "つが.い",
     "korean_meaning": "차례, 순번",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "規",
@@ -3098,7 +3098,7 @@
   {
     "character": "割",
     "on_reading": "カツ",
-    "kun_reading": "わ.る·わり·わ.り·わ.れる·さ.く",
+    "kun_reading": "わ.る·わり·わ.れる·さ.く",
     "korean_meaning": "나누다, 쪼개다",
     "stroke_count": 0,
     "jlpt_level": "N3"
@@ -3117,7 +3117,7 @@
     "kun_reading": "いまし.める",
     "korean_meaning": "깨우치다, 경계하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "育",
@@ -3149,7 +3149,7 @@
     "kun_reading": "の.る·の.り·の.せる",
     "korean_meaning": "타다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "残",
@@ -3173,7 +3173,7 @@
     "kun_reading": "こえ·こわ",
     "korean_meaning": "소리, 목소리",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "念",
@@ -3237,7 +3237,7 @@
     "kun_reading": "は",
     "korean_meaning": "잎",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "伝",
@@ -3253,7 +3253,7 @@
     "kun_reading": "はたら.く",
     "korean_meaning": "일하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "形",
@@ -3285,7 +3285,7 @@
     "kun_reading": "この.む·す.く·よ.い·い.い",
     "korean_meaning": "좋아하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "退",
@@ -3301,7 +3301,7 @@
     "kun_reading": "あたま·かしら·がしら·かぶり",
     "korean_meaning": "머리",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "負",
@@ -3317,7 +3317,7 @@
     "kun_reading": "わた.る·わた.す",
     "korean_meaning": "건너다, 건네다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "失",
@@ -3333,7 +3333,7 @@
     "kun_reading": "さ.す·さ.し",
     "korean_meaning": "다르다, 차이",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "末",
@@ -3354,10 +3354,10 @@
   {
     "character": "若",
     "on_reading": "ジャク·ニャク·ニャ",
-    "kun_reading": "わか.い·わか·も.しくわ·も.し·も.しくは·ごと.し",
+    "kun_reading": "わか.い·わか·も.し·も.しくは·ごと.し",
     "korean_meaning": "젊다, 만약",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "種",
@@ -3373,7 +3373,7 @@
     "kun_reading": "うつく.しい",
     "korean_meaning": "아름답다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "命",
@@ -3421,7 +3421,7 @@
     "kun_reading": "",
     "korean_meaning": "층계, 단",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "横",
@@ -3429,7 +3429,7 @@
     "kun_reading": "よこ",
     "korean_meaning": "가로, 옆",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "深",
@@ -3485,7 +3485,7 @@
     "kun_reading": "よ.ぶ",
     "korean_meaning": "부르다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "達",
@@ -3493,7 +3493,7 @@
     "kun_reading": "たち",
     "korean_meaning": "이르다, 통달하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "良",
@@ -3597,7 +3597,7 @@
     "kun_reading": "ふと.い·ふと.る",
     "korean_meaning": "크다, 굵다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "客",
@@ -3629,7 +3629,7 @@
     "kun_reading": "のぼ.る·あ.がる",
     "korean_meaning": "오르다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "易",
@@ -3637,7 +3637,7 @@
     "kun_reading": "やさ.しい·やす.い",
     "korean_meaning": "쉽다, 바꾸다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "存",
@@ -3653,7 +3653,7 @@
     "kun_reading": "と.ぶ·と.ばす",
     "korean_meaning": "날다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "殺",
@@ -3669,7 +3669,7 @@
     "kun_reading": "さけ.ぶ·よびな",
     "korean_meaning": "이름, 번호",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "単",
@@ -3693,7 +3693,7 @@
     "kun_reading": "すわ.る",
     "korean_meaning": "앉다, 자리",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "破",
@@ -3717,7 +3717,7 @@
     "kun_reading": "お.りる·お.ろす·ふ.る·ふ.り·くだ.る·くだ.す",
     "korean_meaning": "내리다, 항복하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "責",
@@ -3738,7 +3738,7 @@
   {
     "character": "捕",
     "on_reading": "ホ",
-    "kun_reading": "と.らえる·と.らわれる·と.る·とら.える·とら.われる·つか.まえる·つか.まる",
+    "kun_reading": "とら.える·とら.われる·と.る·つか.まえる·つか.まる",
     "korean_meaning": "잡다",
     "stroke_count": 0,
     "jlpt_level": "N3"
@@ -3749,7 +3749,7 @@
     "kun_reading": "あぶ.ない·あや.うい·あや.ぶむ",
     "korean_meaning": "위태롭다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "給",
@@ -3781,7 +3781,7 @@
     "kun_reading": "その",
     "korean_meaning": "동산, 정원",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "具",
@@ -3797,7 +3797,7 @@
     "kun_reading": "や.める·いな.む",
     "korean_meaning": "말씀, 그만두다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "因",
@@ -3813,7 +3813,7 @@
     "kun_reading": "うま·ま",
     "korean_meaning": "말",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "愛",
@@ -3821,7 +3821,7 @@
     "kun_reading": "いと.しい·かな.しい·め.でる·お.しむ·まな",
     "korean_meaning": "사랑",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "富",
@@ -3834,7 +3834,7 @@
   {
     "character": "彼",
     "on_reading": "ヒ",
-    "kun_reading": "かれ·かの·か.の",
+    "kun_reading": "かれ·かの",
     "korean_meaning": "저, 그",
     "stroke_count": 0,
     "jlpt_level": "N3"
@@ -3877,7 +3877,7 @@
     "kun_reading": "つめ.たい·ひ.える·ひ.や·ひ.ややか·ひ.やす·ひ.やかす·さ.める·さ.ます",
     "korean_meaning": "차다, 식다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "適",
@@ -3917,7 +3917,7 @@
     "kun_reading": "かお",
     "korean_meaning": "얼굴",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "類",
@@ -3933,7 +3933,7 @@
     "kun_reading": "あま.る·あま.り·あま.す·あんま.り",
     "korean_meaning": "남다, 나머지",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "除",
@@ -3941,7 +3941,7 @@
     "kun_reading": "のぞ.く·よ.け",
     "korean_meaning": "덜다, 없애다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "返",
@@ -3949,7 +3949,7 @@
     "kun_reading": "かえ.す·かえ.る",
     "korean_meaning": "돌려주다, 돌아오다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "妻",
@@ -3965,7 +3965,7 @@
     "kun_reading": "せ·せい·そむ.く·そむ.ける",
     "korean_meaning": "등, 키",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "熱",
@@ -3973,7 +3973,7 @@
     "kun_reading": "あつ.い",
     "korean_meaning": "열, 뜨겁다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "宿",
@@ -3981,7 +3981,7 @@
     "kun_reading": "やど·やど.る·やど.す",
     "korean_meaning": "묵다, 숙소",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "薬",
@@ -3989,7 +3989,7 @@
     "kun_reading": "くすり",
     "korean_meaning": "약",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "険",
@@ -4005,7 +4005,7 @@
     "kun_reading": "おぼ.える·さ.ます·さ.める·さと.る",
     "korean_meaning": "깨닫다, 기억하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "船",
@@ -4042,10 +4042,10 @@
   {
     "character": "留",
     "on_reading": "リュウ·ル",
-    "kun_reading": "と.める·と.まる·とど.める·とど.まる·るうぶる",
+    "kun_reading": "と.める·と.まる·とど.める·とど.まる",
     "korean_meaning": "머무르다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "罪",
@@ -4077,7 +4077,7 @@
     "kun_reading": "ち.る·ち.らす·ち.らかす·ち.らかる·ち.らばる·ばら·ばら.ける",
     "korean_meaning": "흩어지다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "静",
@@ -4085,7 +4085,7 @@
     "kun_reading": "しず·しず.か·しず.まる·しず.める",
     "korean_meaning": "고요하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "婚",
@@ -4093,7 +4093,7 @@
     "kun_reading": "",
     "korean_meaning": "혼인하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "喜",
@@ -4138,10 +4138,10 @@
   {
     "character": "押",
     "on_reading": "オウ",
-    "kun_reading": "お.す·お.し·お.っ·お.さえる·おさ.える",
+    "kun_reading": "お.す·お.し·お.っ·お.さえる",
     "korean_meaning": "누르다, 밀다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "等",
@@ -4165,7 +4165,7 @@
     "kun_reading": "ま.がる·ま.げる·くま",
     "korean_meaning": "굽다, 노래",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "払",
@@ -4181,7 +4181,7 @@
     "kun_reading": "にわ",
     "korean_meaning": "뜰",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "徒",
@@ -4189,7 +4189,7 @@
     "kun_reading": "いたずら·あだ",
     "korean_meaning": "무리, 걸어서",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "勤",
@@ -4197,7 +4197,7 @@
     "kun_reading": "つと.める·づと.め·つと.まる·いそ.しむ",
     "korean_meaning": "부지런하다, 근무하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "遅",
@@ -4205,7 +4205,7 @@
     "kun_reading": "おく.れる·おく.らす·おそ.い",
     "korean_meaning": "늦다, 느리다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "居",
@@ -4213,7 +4213,7 @@
     "kun_reading": "い.る·い·お.る",
     "korean_meaning": "살다, 있다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "雑",
@@ -4221,7 +4221,7 @@
     "kun_reading": "まじ.える·まじ.る",
     "korean_meaning": "섞이다, 잡다하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "招",
@@ -4237,7 +4237,7 @@
     "kun_reading": "こま.る",
     "korean_meaning": "곤란하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "欠",
@@ -4253,7 +4253,7 @@
     "kun_reading": "つ.ぐ·つぎ",
     "korean_meaning": "다음, 버금",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "資",
@@ -4277,7 +4277,7 @@
     "kun_reading": "たよ.り",
     "korean_meaning": "편하다, 소식",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "刻",
@@ -4333,7 +4333,7 @@
     "kun_reading": "とお.い",
     "korean_meaning": "멀다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "戻",
@@ -4349,7 +4349,7 @@
     "kun_reading": "ねが.う·ねがい",
     "korean_meaning": "원하다, 바라다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "絵",
@@ -4357,7 +4357,7 @@
     "kun_reading": "",
     "korean_meaning": "그림",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "越",
@@ -4373,7 +4373,7 @@
     "kun_reading": "ほっ.する·ほ.しい",
     "korean_meaning": "하고자 하다, 욕심",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "痛",
@@ -4381,7 +4381,7 @@
     "kun_reading": "いた.い·いた.む·いた.ましい·いた.める",
     "korean_meaning": "아프다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "笑",
@@ -4413,7 +4413,7 @@
     "kun_reading": "はや.い·はや·はや.める·すみ.やか",
     "korean_meaning": "빠르다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "頼",
@@ -4421,7 +4421,7 @@
     "kun_reading": "たの.む·たの.もしい·たよ.る",
     "korean_meaning": "의지하다, 부탁하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "似",
@@ -4469,7 +4469,7 @@
     "kun_reading": "あそ.ぶ·あそ.ばす",
     "korean_meaning": "놀다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "迷",
@@ -4501,12 +4501,12 @@
     "kun_reading": "お·いとぐち",
     "korean_meaning": "실마리, 끈",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "折",
     "on_reading": "セツ·シャク",
-    "kun_reading": "お.る·おり·お.り·お.れる",
+    "kun_reading": "お.る·おり·お.れる",
     "korean_meaning": "꺾다, 접다",
     "stroke_count": 0,
     "jlpt_level": "N3"
@@ -4533,7 +4533,7 @@
     "kun_reading": "さけ·さか",
     "korean_meaning": "술",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "悲",
@@ -4549,15 +4549,15 @@
     "kun_reading": "は.れる·は.れ·ば.れ·は.らす",
     "korean_meaning": "개다, 맑다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "掛",
     "on_reading": "カイ·ケイ",
-    "kun_reading": "か.ける·か.け·が.け·か.かる·が.かる·か.かり·が.かり·かかり·がかり",
+    "kun_reading": "か.ける·か.け·が.け·か.かる·が.かる·か.かり·が.かり",
     "korean_meaning": "걸다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "到",
@@ -4581,7 +4581,7 @@
     "kun_reading": "ね.る·ね.かす·い.ぬ·みたまや·や.める",
     "korean_meaning": "자다, 눕다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "暗",
@@ -4589,7 +4589,7 @@
     "kun_reading": "くら.い·くら.む·くれ.る",
     "korean_meaning": "어둡다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "盗",
@@ -4605,7 +4605,7 @@
     "kun_reading": "す.う",
     "korean_meaning": "마시다, 들이쉬다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "陽",
@@ -4621,15 +4621,15 @@
     "kun_reading": "おん·お·み",
     "korean_meaning": "거느리다, 존칭",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "歯",
     "on_reading": "シ",
-    "kun_reading": "よわい·は·よわ.い·よわい.する",
+    "kun_reading": "よわい·は·よわい.する",
     "korean_meaning": "이, 치아",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "忘",
@@ -4637,7 +4637,7 @@
     "kun_reading": "わす.れる",
     "korean_meaning": "잊다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "雪",
@@ -4645,7 +4645,7 @@
     "kun_reading": "ゆき",
     "korean_meaning": "눈",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "吹",
@@ -4653,7 +4653,7 @@
     "kun_reading": "ふ.く",
     "korean_meaning": "불다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "娘",
@@ -4677,7 +4677,7 @@
     "kun_reading": "あら.う",
     "korean_meaning": "씻다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "畑",
@@ -4709,7 +4709,7 @@
     "kun_reading": "まど·てんまど·けむだし",
     "korean_meaning": "창",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "昔",
@@ -4741,7 +4741,7 @@
     "kun_reading": "およ.ぐ",
     "korean_meaning": "헤엄치다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "祖",
@@ -4757,7 +4757,7 @@
     "kun_reading": "さかずき",
     "korean_meaning": "잔",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "疲",
@@ -4765,7 +4765,7 @@
     "kun_reading": "つか.れる·づか.れ·つか.らす",
     "korean_meaning": "지치다, 피곤하다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "皆",
@@ -4773,7 +4773,7 @@
     "kun_reading": "みな·みんな",
     "korean_meaning": "다, 모두",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "鳴",
@@ -4781,7 +4781,7 @@
     "kun_reading": "な.く·な.る·な.らす",
     "korean_meaning": "울다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "腹",
@@ -4789,7 +4789,7 @@
     "kun_reading": "はら",
     "korean_meaning": "배",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "煙",
@@ -4829,7 +4829,7 @@
     "kun_reading": "はこ",
     "korean_meaning": "상자",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "晩",
@@ -4837,7 +4837,7 @@
     "kun_reading": "",
     "korean_meaning": "저녁, 늦다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "寒",
@@ -4845,7 +4845,7 @@
     "kun_reading": "さむ.い",
     "korean_meaning": "춥다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "髪",
@@ -4858,10 +4858,10 @@
   {
     "character": "忙",
     "on_reading": "ボウ·モウ",
-    "kun_reading": "いそが.しい·せわ.しい·おそ.れる·うれえるさま",
+    "kun_reading": "いそが.しい·せわ.しい·おそ.れる",
     "korean_meaning": "바쁘다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "才",
@@ -4877,7 +4877,7 @@
     "kun_reading": "たから",
     "korean_meaning": "재물",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "閉",
@@ -4885,7 +4885,7 @@
     "kun_reading": "と.じる·と.ざす·し.める·し.まる·た.てる",
     "korean_meaning": "닫다",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "靴",
@@ -4893,7 +4893,7 @@
     "kun_reading": "くつ",
     "korean_meaning": "신, 구두",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "恥",
@@ -4925,7 +4925,7 @@
     "kun_reading": "ねこ",
     "korean_meaning": "고양이",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "幾",
@@ -4941,7 +4941,7 @@
     "kun_reading": "はた",
     "korean_meaning": "틀, 기계",
     "stroke_count": 0,
-    "jlpt_level": "N3"
+    "jlpt_level": "N5"
   },
   {
     "character": "寺",
@@ -4949,7 +4949,7 @@
     "kun_reading": "てら",
     "korean_meaning": "절",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "門",
@@ -4957,7 +4957,7 @@
     "kun_reading": "かど·と",
     "korean_meaning": "문",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "玉",
@@ -4989,7 +4989,7 @@
     "kun_reading": "",
     "korean_meaning": "구분하다, 구역",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "県",
@@ -5053,7 +5053,7 @@
     "kun_reading": "かたまり·まる.い",
     "korean_meaning": "모임, 둥글다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "各",
@@ -5069,7 +5069,7 @@
     "kun_reading": "しま",
     "korean_meaning": "섬",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "革",
@@ -5085,7 +5085,7 @@
     "kun_reading": "むら",
     "korean_meaning": "마을",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "減",
@@ -5101,7 +5101,7 @@
     "kun_reading": "ふたた.び",
     "korean_meaning": "다시",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "税",
@@ -5125,7 +5125,7 @@
     "kun_reading": "くら.べる",
     "korean_meaning": "견주다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "防",
@@ -5173,7 +5173,7 @@
     "kun_reading": "",
     "korean_meaning": "보내다, 나르다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "述",
@@ -5245,7 +5245,7 @@
     "kun_reading": "じゅん.じる·じゅん.ずる·なぞら.える·のり·ひと.しい·みずもり",
     "korean_meaning": "준하다, 표준",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "辺",
@@ -5253,7 +5253,7 @@
     "kun_reading": "あた.り·ほと.り·べ",
     "korean_meaning": "가, 근처",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "造",
@@ -5269,7 +5269,7 @@
     "kun_reading": "わざ",
     "korean_meaning": "재주",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "低",
@@ -5277,7 +5277,7 @@
     "kun_reading": "ひく.い·ひく.める·ひく.まる",
     "korean_meaning": "낮다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "復",
@@ -5285,7 +5285,7 @@
     "kun_reading": "また",
     "korean_meaning": "돌아오다, 회복하다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "移",
@@ -5293,7 +5293,7 @@
     "kun_reading": "うつ.る·うつ.す",
     "korean_meaning": "옮기다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "課",
@@ -5301,7 +5301,7 @@
     "kun_reading": "",
     "korean_meaning": "매기다, 과목",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "脳",
@@ -5357,7 +5357,7 @@
     "kun_reading": "もっぱ.ら",
     "korean_meaning": "오로지",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "谷",
@@ -5373,7 +5373,7 @@
     "kun_reading": "",
     "korean_meaning": "역사",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "階",
@@ -5381,7 +5381,7 @@
     "kun_reading": "きざはし",
     "korean_meaning": "계단, 층",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "兵",
@@ -5413,7 +5413,7 @@
     "kun_reading": "まる·まる.める·まる.い",
     "korean_meaning": "둥글다, 알",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "勢",
@@ -5421,7 +5421,7 @@
     "kun_reading": "いきお.い·はずみ",
     "korean_meaning": "기세, 형세",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "湾",
@@ -5443,7 +5443,7 @@
     "character": "省",
     "on_reading": "セイ·ショウ",
     "kun_reading": "かえり.みる·はぶ.く",
-    "korean_meaning": "살피다, 덜다, 부처",
+    "korean_meaning": "살피다, 덜다, 부처(관청)",
     "stroke_count": 0,
     "jlpt_level": "N2"
   },
@@ -5461,7 +5461,7 @@
     "kun_reading": "はし",
     "korean_meaning": "다리",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "周",
@@ -5469,7 +5469,7 @@
     "kun_reading": "まわ.り",
     "korean_meaning": "두루, 둘레",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "材",
@@ -5485,7 +5485,7 @@
     "kun_reading": "と",
     "korean_meaning": "문, 집",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "央",
@@ -5538,10 +5538,10 @@
   {
     "character": "並",
     "on_reading": "ヘイ·ホウ",
-    "kun_reading": "な.み·なみ·なら.べる·なら.ぶ·なら.びに",
+    "kun_reading": "な.み·なら.べる·なら.ぶ·なら.びに",
     "korean_meaning": "나란히, 늘어서다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "療",
@@ -5565,7 +5565,7 @@
     "kun_reading": "きそ.う·せ.る·くら.べる",
     "korean_meaning": "다투다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "介",
@@ -5573,7 +5573,7 @@
     "kun_reading": "",
     "korean_meaning": "끼다, 소개하다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "根",
@@ -5589,7 +5589,7 @@
     "kun_reading": "まさ.に·はた·まさ·ひきい.る·もって",
     "korean_meaning": "장수, 장차",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "幅",
@@ -5605,7 +5605,7 @@
     "kun_reading": "",
     "korean_meaning": "강의하다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "林",
@@ -5613,7 +5613,7 @@
     "kun_reading": "はやし",
     "korean_meaning": "수풀",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "森",
@@ -5621,7 +5621,7 @@
     "kun_reading": "もり",
     "korean_meaning": "숲",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "歴",
@@ -5629,7 +5629,7 @@
     "kun_reading": "",
     "korean_meaning": "지나다, 겪다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "諸",
@@ -5653,7 +5653,7 @@
     "kun_reading": "かわ",
     "korean_meaning": "강, 내",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "鉄",
@@ -5661,7 +5661,7 @@
     "kun_reading": "くろがね",
     "korean_meaning": "쇠",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "児",
@@ -5701,7 +5701,7 @@
     "kun_reading": "か.える·か.わる",
     "korean_meaning": "바꾸다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "久",
@@ -5709,7 +5709,7 @@
     "kun_reading": "ひさ.しい",
     "korean_meaning": "오래다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "短",
@@ -5717,7 +5717,7 @@
     "kun_reading": "みじか.い",
     "korean_meaning": "짧다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "油",
@@ -5725,7 +5725,7 @@
     "kun_reading": "あぶら",
     "korean_meaning": "기름",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "暴",
@@ -5749,7 +5749,7 @@
     "kun_reading": "う.える·う.わる",
     "korean_meaning": "심다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "清",
@@ -5765,7 +5765,7 @@
     "kun_reading": "",
     "korean_meaning": "곱, 배",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "均",
@@ -5781,12 +5781,12 @@
     "kun_reading": "",
     "korean_meaning": "억",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "圧",
     "on_reading": "アツ·エン·オウ",
-    "kun_reading": "お.す·へ.す·おさ.える·お.さえる",
+    "kun_reading": "お.す·へ.す·おさ.える",
     "korean_meaning": "누르다",
     "stroke_count": 0,
     "jlpt_level": "N2"
@@ -5869,7 +5869,7 @@
     "kun_reading": "かた.める·かた.まる·かた.まり·かた.い",
     "korean_meaning": "굳다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "個",
@@ -5877,7 +5877,7 @@
     "kun_reading": "",
     "korean_meaning": "낱, 개",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "乱",
@@ -5893,7 +5893,7 @@
     "kun_reading": "あまね.く·あまねし",
     "korean_meaning": "널리",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "豊",
@@ -5909,7 +5909,7 @@
     "kun_reading": "あつ.い·あか",
     "korean_meaning": "두껍다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "囲",
@@ -5925,7 +5925,7 @@
     "kun_reading": "そっ.する·お.える·お.わる·ついに·にわか",
     "korean_meaning": "마치다, 병사",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "略",
@@ -5949,7 +5949,7 @@
     "kun_reading": "かる.い·かろ.やか·かろ.んじる",
     "korean_meaning": "가볍다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "了",
@@ -6021,7 +6021,7 @@
     "kun_reading": "かど·つの",
     "korean_meaning": "뿔, 모서리",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "募",
@@ -6069,7 +6069,7 @@
     "kun_reading": "いけ",
     "korean_meaning": "못",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "季",
@@ -6077,7 +6077,7 @@
     "kun_reading": "",
     "korean_meaning": "계절",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "星",
@@ -6085,7 +6085,7 @@
     "kun_reading": "ほし·ぼし",
     "korean_meaning": "별",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "永",
@@ -6109,7 +6109,7 @@
     "kun_reading": "",
     "korean_meaning": "기록하다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "庫",
@@ -6117,7 +6117,7 @@
     "kun_reading": "くら",
     "korean_meaning": "곳간",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "像",
@@ -6141,7 +6141,7 @@
     "kun_reading": "さか",
     "korean_meaning": "비탈, 언덕",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "底",
@@ -6157,7 +6157,7 @@
     "kun_reading": "ぬの·し.く·きれ",
     "korean_meaning": "베, 펴다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "宇",
@@ -6181,7 +6181,7 @@
     "kun_reading": "ふる.う·ふる.える·ふる.わせる·ふる.わす",
     "korean_meaning": "떨다, 흔들리다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "希",
@@ -6205,7 +6205,7 @@
     "kun_reading": "けが.す·けが.れる·けが.らわしい·よご.す·よご.れる·きたな.い",
     "korean_meaning": "더럽다, 더럽히다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "枚",
@@ -6213,7 +6213,7 @@
     "kun_reading": "",
     "korean_meaning": "낱장",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "複",
@@ -6221,7 +6221,7 @@
     "kun_reading": "",
     "korean_meaning": "겹치다, 거듭",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "郵",
@@ -6229,7 +6229,7 @@
     "kun_reading": "",
     "korean_meaning": "우편",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "仲",
@@ -6277,12 +6277,12 @@
     "kun_reading": "とど.ける·とど.け·とど.く",
     "korean_meaning": "이르다, 전하다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "巻",
     "on_reading": "カン·ケン",
-    "kun_reading": "ま.く·まき·ま.き",
+    "kun_reading": "ま.く·まき",
     "korean_meaning": "말다, 책",
     "stroke_count": 0,
     "jlpt_level": "N2"
@@ -6309,7 +6309,7 @@
     "kun_reading": "つつ.む·くる.む",
     "korean_meaning": "싸다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "駐",
@@ -6317,7 +6317,7 @@
     "kun_reading": "",
     "korean_meaning": "머무르다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "弱",
@@ -6325,7 +6325,7 @@
     "kun_reading": "よわ.い·よわ.る·よわ.まる·よわ.める",
     "korean_meaning": "약하다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "雇",
@@ -6341,7 +6341,7 @@
     "kun_reading": "か.える·か.え·か.わる",
     "korean_meaning": "바꾸다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "焼",
@@ -6349,7 +6349,7 @@
     "kun_reading": "や.く·や.き·や.ける",
     "korean_meaning": "굽다, 타다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "簡",
@@ -6357,7 +6357,7 @@
     "kun_reading": "えら.ぶ·ふだ",
     "korean_meaning": "간략하다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "章",
@@ -6365,7 +6365,7 @@
     "kun_reading": "",
     "korean_meaning": "글, 문장",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "律",
@@ -6373,7 +6373,7 @@
     "kun_reading": "",
     "korean_meaning": "법, 가락",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "薄",
@@ -6381,7 +6381,7 @@
     "kun_reading": "うす.い·うす·うす.める·うす.まる·うす.らぐ·うす.ら·うす.れる·すすき",
     "korean_meaning": "얇다, 엷다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "群",
@@ -6405,7 +6405,7 @@
     "kun_reading": "おく·おく.まる·くま",
     "korean_meaning": "깊숙하다, 안",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "詰",
@@ -6426,10 +6426,10 @@
   {
     "character": "刺",
     "on_reading": "シ",
-    "kun_reading": "さ.す·さ.さる·さ.し·さし·とげ",
+    "kun_reading": "さ.す·さ.さる·さ.し·とげ",
     "korean_meaning": "찌르다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "翌",
@@ -6453,7 +6453,7 @@
     "kun_reading": "かた",
     "korean_meaning": "조각, 한쪽",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "版",
@@ -6533,7 +6533,7 @@
     "kun_reading": "かた.い",
     "korean_meaning": "단단하다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "埋",
@@ -6554,10 +6554,10 @@
   {
     "character": "祭",
     "on_reading": "サイ",
-    "kun_reading": "まつ.る·まつ.り·まつり",
+    "kun_reading": "まつ.る·まつ.り",
     "korean_meaning": "제사, 축제",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "筆",
@@ -6565,7 +6565,7 @@
     "kun_reading": "ふで",
     "korean_meaning": "붓",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "訓",
@@ -6581,7 +6581,7 @@
     "kun_reading": "あ.びる·あ.びせる",
     "korean_meaning": "목욕하다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "童",
@@ -6605,7 +6605,7 @@
     "kun_reading": "",
     "korean_meaning": "봉하다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "胸",
@@ -6621,7 +6621,7 @@
     "kun_reading": "すな",
     "korean_meaning": "모래",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "腕",
@@ -6629,7 +6629,7 @@
     "kun_reading": "うで",
     "korean_meaning": "팔",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "兆",
@@ -6645,7 +6645,7 @@
     "kun_reading": "とこ·ゆか",
     "korean_meaning": "평상, 바닥",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "毛",
@@ -6653,7 +6653,7 @@
     "kun_reading": "け",
     "korean_meaning": "털",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "尊",
@@ -6669,7 +6669,7 @@
     "kun_reading": "いわ.う",
     "korean_meaning": "빌다, 축하하다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "柔",
@@ -6677,7 +6677,7 @@
     "kun_reading": "やわ.らか·やわ.らかい·やわ·やわ.ら",
     "korean_meaning": "부드럽다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "殿",
@@ -6725,7 +6725,7 @@
     "kun_reading": "うら",
     "korean_meaning": "속, 뒤",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "依",
@@ -6741,7 +6741,7 @@
     "kun_reading": "ふくろ",
     "korean_meaning": "자루",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "肩",
@@ -6757,7 +6757,7 @@
     "kun_reading": "ぜろ·こぼ.す·こぼ.れる",
     "korean_meaning": "영, 떨어지다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "幼",
@@ -6773,7 +6773,7 @@
     "kun_reading": "に",
     "korean_meaning": "짐",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "泊",
@@ -6781,7 +6781,7 @@
     "kun_reading": "と.まる·と.める",
     "korean_meaning": "묵다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "黄",
@@ -6789,7 +6789,7 @@
     "kun_reading": "き·こ",
     "korean_meaning": "누렇다, 노랑",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "甘",
@@ -6797,7 +6797,7 @@
     "kun_reading": "あま.い·あま.える·あま.やかす·うま.い",
     "korean_meaning": "달다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "臣",
@@ -6813,7 +6813,7 @@
     "kun_reading": "くら·おさ.める·かく.れる",
     "korean_meaning": "감추다, 곳간",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "臓",
@@ -6829,7 +6829,7 @@
     "kun_reading": "あさ.い",
     "korean_meaning": "얕다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "掃",
@@ -6837,7 +6837,7 @@
     "kun_reading": "は.く",
     "korean_meaning": "쓸다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "雲",
@@ -6845,7 +6845,7 @@
     "kun_reading": "くも·ぐも",
     "korean_meaning": "구름",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "掘",
@@ -6861,7 +6861,7 @@
     "kun_reading": "す.てる",
     "korean_meaning": "버리다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "軟",
@@ -6893,7 +6893,7 @@
     "kun_reading": "ちち·ち",
     "korean_meaning": "젖",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "恋",
@@ -6909,7 +6909,7 @@
     "kun_reading": "",
     "korean_meaning": "들, 교외",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "腰",
@@ -6925,7 +6925,7 @@
     "kun_reading": "おど.る",
     "korean_meaning": "뛰다, 춤추다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "冊",
@@ -6933,7 +6933,7 @@
     "kun_reading": "ふみ",
     "korean_meaning": "책",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "輪",
@@ -6941,7 +6941,7 @@
     "kun_reading": "わ",
     "korean_meaning": "바퀴, 고리",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "勇",
@@ -6965,7 +6965,7 @@
     "kun_reading": "な",
     "korean_meaning": "나물, 반찬",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "珍",
@@ -6973,7 +6973,7 @@
     "kun_reading": "めずら.しい·たから",
     "korean_meaning": "보배, 드물다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "卵",
@@ -6981,7 +6981,7 @@
     "kun_reading": "たまご",
     "korean_meaning": "알",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "湖",
@@ -6989,7 +6989,7 @@
     "kun_reading": "みずうみ",
     "korean_meaning": "호수",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "喫",
@@ -6997,13 +6997,13 @@
     "kun_reading": "の.む",
     "korean_meaning": "마시다, 먹다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "干",
     "on_reading": "カン",
     "kun_reading": "ほ.す·ほ.し·ぼ.し·ひ.る",
-    "korean_meaning": "마르다, 방패",
+    "korean_meaning": "말리다, 마르다, 방패",
     "stroke_count": 0,
     "jlpt_level": "N2"
   },
@@ -7021,7 +7021,7 @@
     "kun_reading": "きし",
     "korean_meaning": "언덕, 물가",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "刊",
@@ -7037,7 +7037,7 @@
     "kun_reading": "むし",
     "korean_meaning": "벌레",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "触",
@@ -7045,12 +7045,12 @@
     "kun_reading": "ふ.れる·さわ.る·さわ",
     "korean_meaning": "닿다, 만지다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "刷",
     "on_reading": "サツ",
-    "kun_reading": "す.る·ず.り·ずり·は.く",
+    "kun_reading": "す.る·ず.り·は.く",
     "korean_meaning": "인쇄하다, 쓸다",
     "stroke_count": 0,
     "jlpt_level": "N2"
@@ -7061,7 +7061,7 @@
     "kun_reading": "ゆ",
     "korean_meaning": "끓인 물, 목욕탕",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "溶",
@@ -7093,7 +7093,7 @@
     "kun_reading": "ひき",
     "korean_meaning": "짝, 필",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "鋭",
@@ -7109,7 +7109,7 @@
     "kun_reading": "えだ",
     "korean_meaning": "가지",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "塗",
@@ -7117,7 +7117,7 @@
     "kun_reading": "ぬ.る·ぬ.り·まみ.れる",
     "korean_meaning": "바르다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "軒",
@@ -7125,7 +7125,7 @@
     "kun_reading": "のき",
     "korean_meaning": "처마, 채",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "毒",
@@ -7165,7 +7165,7 @@
     "kun_reading": "かわ.く·かわ.かす·ほ.す·ひ.る·いぬい",
     "korean_meaning": "마르다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "棒",
@@ -7173,7 +7173,7 @@
     "kun_reading": "",
     "korean_meaning": "막대",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "祈",
@@ -7181,7 +7181,7 @@
     "kun_reading": "いの.る",
     "korean_meaning": "빌다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "拾",
@@ -7189,12 +7189,12 @@
     "kun_reading": "ひろ.う",
     "korean_meaning": "줍다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "粉",
     "on_reading": "フン",
-    "kun_reading": "デシメートル·こ·こな",
+    "kun_reading": "こ·こな",
     "korean_meaning": "가루",
     "stroke_count": 0,
     "jlpt_level": "N2"
@@ -7205,12 +7205,12 @@
     "kun_reading": "いと",
     "korean_meaning": "실",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "総",
     "on_reading": "ソウ",
-    "kun_reading": "す.べて·すべ.て·ふさ",
+    "kun_reading": "すべ.て·ふさ",
     "korean_meaning": "모두, 거느리다",
     "stroke_count": 0,
     "jlpt_level": "N2"
@@ -7221,7 +7221,7 @@
     "kun_reading": "すじ",
     "korean_meaning": "줄, 선",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "細",
@@ -7229,7 +7229,7 @@
     "kun_reading": "ほそ.い·ほそ.る·こま.か·こま.かい",
     "korean_meaning": "가늘다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "編",
@@ -7245,7 +7245,7 @@
     "kun_reading": "ね.る·ね.り",
     "korean_meaning": "익히다, 단련하다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "絡",
@@ -7253,7 +7253,7 @@
     "kun_reading": "から.む·から.まる",
     "korean_meaning": "얽다, 이어매다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "純",
@@ -7269,7 +7269,7 @@
     "kun_reading": "みどり",
     "korean_meaning": "푸르다, 초록",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "紅",
@@ -7277,7 +7277,7 @@
     "kun_reading": "べに·くれない·あか.い",
     "korean_meaning": "붉다, 붉은빛",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "孫",
@@ -7325,7 +7325,7 @@
     "kun_reading": "かめ",
     "korean_meaning": "병",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "咲",
@@ -7333,7 +7333,7 @@
     "kun_reading": "さ.く·ざき",
     "korean_meaning": "피다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "召",
@@ -7341,7 +7341,7 @@
     "kun_reading": "め.す",
     "korean_meaning": "부르다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "超",
@@ -7357,7 +7357,7 @@
     "kun_reading": "",
     "korean_meaning": "잇다, 소개하다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "照",
@@ -7429,7 +7429,7 @@
     "kun_reading": "どろ·なず.む",
     "korean_meaning": "진흙",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "隅",
@@ -7437,7 +7437,7 @@
     "kun_reading": "すみ",
     "korean_meaning": "모퉁이",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "灯",
@@ -7445,7 +7445,7 @@
     "kun_reading": "ひ·ほ·ともしび·とも.す·あかり",
     "korean_meaning": "등불",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "辛",
@@ -7453,7 +7453,7 @@
     "kun_reading": "から.い·つら.い·づら.い·かのと",
     "korean_meaning": "맵다, 괴롭다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "磨",
@@ -7461,7 +7461,7 @@
     "kun_reading": "みが.く·す.る",
     "korean_meaning": "갈다, 닦다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "麦",
@@ -7485,7 +7485,7 @@
     "kun_reading": "つつ",
     "korean_meaning": "통",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "鼻",
@@ -7493,7 +7493,7 @@
     "kun_reading": "はな",
     "korean_meaning": "코",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "粒",
@@ -7525,7 +7525,7 @@
     "kun_reading": "たた.む·たたみ·かさ.なる",
     "korean_meaning": "다다미, 겹치다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "机",
@@ -7533,7 +7533,7 @@
     "kun_reading": "つくえ",
     "korean_meaning": "책상",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "膚",
@@ -7549,7 +7549,7 @@
     "kun_reading": "すす.ぐ·ゆす.ぐ",
     "korean_meaning": "빨다, 씻다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "塔",
@@ -7565,7 +7565,7 @@
     "kun_reading": "わ.く·わ.かす",
     "korean_meaning": "끓다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "灰",
@@ -7573,7 +7573,7 @@
     "kun_reading": "はい",
     "korean_meaning": "재",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "炭",
@@ -7589,7 +7589,7 @@
     "kun_reading": "",
     "korean_meaning": "과자, 과일",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "帽",
@@ -7597,7 +7597,7 @@
     "kun_reading": "ずきん·おお.う",
     "korean_meaning": "모자",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "枯",
@@ -7613,7 +7613,7 @@
     "kun_reading": "すず.しい·すず.む·すず.やか·うす.い·ひや.す·まことに",
     "korean_meaning": "서늘하다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "舟",
@@ -7621,7 +7621,7 @@
     "kun_reading": "ふね·ふな·ぶね",
     "korean_meaning": "배",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "般",
@@ -7685,7 +7685,7 @@
     "kun_reading": "",
     "korean_meaning": "무역하다, 바꾸다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "則",
@@ -7693,7 +7693,7 @@
     "kun_reading": "のっと.る·のり·すなわち",
     "korean_meaning": "법칙, 곧",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "測",
@@ -7714,7 +7714,7 @@
   {
     "character": "損",
     "on_reading": "ソン",
-    "kun_reading": "そこ.なう·そこな.う·そこ.ねる",
+    "kun_reading": "そこ.なう·そこ.ねる",
     "korean_meaning": "덜다, 손해",
     "stroke_count": 0,
     "jlpt_level": "N2"
@@ -7757,7 +7757,7 @@
     "kun_reading": "おく.る",
     "korean_meaning": "보내다, 선물하다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "貯",
@@ -7781,7 +7781,7 @@
     "kun_reading": "",
     "korean_meaning": "부호, 부적",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "憎",
@@ -7797,7 +7797,7 @@
     "kun_reading": "さら",
     "korean_meaning": "접시",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "血",
@@ -7805,7 +7805,7 @@
     "kun_reading": "ち",
     "korean_meaning": "피",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "温",
@@ -7821,7 +7821,7 @@
     "kun_reading": "しお",
     "korean_meaning": "소금",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "肯",
@@ -7851,9 +7851,9 @@
     "character": "坊",
     "on_reading": "ボウ·ボッ",
     "kun_reading": "",
-    "korean_meaning": "사내아이",
+    "korean_meaning": "스님, 아이, 구역",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "挟",
@@ -7869,7 +7869,7 @@
     "kun_reading": "くも.る",
     "korean_meaning": "흐리다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N5"
   },
   {
     "character": "滴",
@@ -7885,7 +7885,7 @@
     "kun_reading": "うかが.う",
     "korean_meaning": "엿보다, 찾아뵙다",
     "stroke_count": 0,
-    "jlpt_level": "N2"
+    "jlpt_level": "N4"
   },
   {
     "character": "氏",
@@ -7901,7 +7901,7 @@
     "kun_reading": "たも.つ",
     "korean_meaning": "지키다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "派",
@@ -7917,7 +7917,7 @@
     "kun_reading": "つくえ",
     "korean_meaning": "책상, 안, 생각",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "策",
@@ -7933,7 +7933,7 @@
     "kun_reading": "もと·もとい",
     "korean_meaning": "터, 기초",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "価",
@@ -7941,7 +7941,7 @@
     "kun_reading": "あたい",
     "korean_meaning": "값",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "挙",
@@ -7957,7 +7957,7 @@
     "kun_reading": "あた.る·まさに·こた.える",
     "korean_meaning": "응하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "企",
@@ -7973,7 +7973,7 @@
     "kun_reading": "しら.べる",
     "korean_meaning": "검사하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "藤",
@@ -7987,7 +7987,7 @@
     "character": "裁",
     "on_reading": "サイ",
     "kun_reading": "た.つ·さば.く",
-    "korean_meaning": "마르다, 재판하다",
+    "korean_meaning": "재단하다, 재판하다",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -7997,7 +7997,7 @@
     "kun_reading": "あかし",
     "korean_meaning": "증거, 증명하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "井",
@@ -8013,7 +8013,7 @@
     "kun_reading": "",
     "korean_meaning": "펴다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "態",
@@ -8021,7 +8021,7 @@
     "kun_reading": "わざ.と",
     "korean_meaning": "모양, 태도",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "視",
@@ -8029,7 +8029,7 @@
     "kun_reading": "み.る",
     "korean_meaning": "보다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "条",
@@ -8053,7 +8053,7 @@
     "kun_reading": "ひと.り",
     "korean_meaning": "홀로",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "衛",
@@ -8061,7 +8061,7 @@
     "kun_reading": "",
     "korean_meaning": "지키다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "監",
@@ -8085,7 +8085,7 @@
     "kun_reading": "つまび.らか·つぶさ.に",
     "korean_meaning": "살피다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "姿",
@@ -8093,7 +8093,7 @@
     "kun_reading": "すがた",
     "korean_meaning": "모양, 맵시",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "閣",
@@ -8106,7 +8106,7 @@
   {
     "character": "韓",
     "on_reading": "カン",
-    "kun_reading": "から·いげた",
+    "kun_reading": "から",
     "korean_meaning": "한국",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -8125,7 +8125,7 @@
     "kun_reading": "",
     "korean_meaning": "평하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "岡",
@@ -8141,7 +8141,7 @@
     "kun_reading": "かげ",
     "korean_meaning": "그림자",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "松",
@@ -8189,7 +8189,7 @@
     "kun_reading": "",
     "korean_meaning": "짓다, 만들다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "票",
@@ -8197,7 +8197,7 @@
     "kun_reading": "",
     "korean_meaning": "표",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "渉",
@@ -8221,7 +8221,7 @@
     "kun_reading": "こ.う·う.ける",
     "korean_meaning": "청하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "器",
@@ -8237,7 +8237,7 @@
     "kun_reading": "さむらい",
     "korean_meaning": "선비",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "攻",
@@ -8245,12 +8245,12 @@
     "kun_reading": "せ.める",
     "korean_meaning": "치다, 공격하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "催",
     "on_reading": "サイ",
-    "kun_reading": "もよう.す·もよお.す",
+    "kun_reading": "もよお.す",
     "korean_meaning": "재촉하다, 열다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -8261,7 +8261,7 @@
     "kun_reading": "",
     "korean_meaning": "법",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "激",
@@ -8277,7 +8277,7 @@
     "kun_reading": "つ.む",
     "korean_meaning": "따다, 들추다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "系",
@@ -8293,7 +8293,7 @@
     "kun_reading": "",
     "korean_meaning": "비평하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "郎",
@@ -8325,7 +8325,7 @@
     "kun_reading": "したが.う·したが.える·より",
     "korean_meaning": "따르다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "修",
@@ -8333,7 +8333,7 @@
     "kun_reading": "おさ.める·おさ.まる",
     "korean_meaning": "닦다, 고치다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "隊",
@@ -8346,10 +8346,10 @@
   {
     "character": "織",
     "on_reading": "ショク·シキ",
-    "kun_reading": "お.る·お.り·おり",
+    "kun_reading": "お.る·おり",
     "korean_meaning": "짜다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "拡",
@@ -8365,15 +8365,15 @@
     "kun_reading": "ゆえ·ふる.い·もと",
     "korean_meaning": "연고, 옛, 일부러",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "弁",
     "on_reading": "ベン·ヘン",
     "kun_reading": "かんむり·わきま.える·わ.ける·はなびら·あらそ.う",
-    "korean_meaning": "말씀, 분별하다",
+    "korean_meaning": "변명하다, 분별하다, 판막(밸브), 도시락",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "就",
@@ -8389,7 +8389,7 @@
     "kun_reading": "こと·こと.なる·け",
     "korean_meaning": "다르다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "献",
@@ -8397,7 +8397,7 @@
     "kun_reading": "たてまつ.る",
     "korean_meaning": "바치다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "維",
@@ -8429,7 +8429,7 @@
     "kun_reading": "もと",
     "korean_meaning": "본디, 바탕",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "遣",
@@ -8525,7 +8525,7 @@
     "kun_reading": "むす.ぶ·ゆ.う·ゆ.わえる",
     "korean_meaning": "맺다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "盛",
@@ -8533,7 +8533,7 @@
     "kun_reading": "も.る·さか.る·さか.ん",
     "korean_meaning": "성하다, 담다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "皇",
@@ -8549,7 +8549,7 @@
     "kun_reading": "のぞ.む",
     "korean_meaning": "임하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "踏",
@@ -8557,7 +8557,7 @@
     "kun_reading": "ふ.む·ふ.まえる",
     "korean_meaning": "밟다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "壊",
@@ -8565,7 +8565,7 @@
     "kun_reading": "こわ.す·こわ.れる·やぶ.る",
     "korean_meaning": "무너지다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "債",
@@ -8581,7 +8581,7 @@
     "kun_reading": "おこ.る·おこ.す",
     "korean_meaning": "일으키다, 흥",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "源",
@@ -8589,7 +8589,7 @@
     "kun_reading": "みなもと",
     "korean_meaning": "근원",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "障",
@@ -8597,7 +8597,7 @@
     "kun_reading": "さわ.る",
     "korean_meaning": "막다, 거리끼다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "継",
@@ -8613,7 +8613,7 @@
     "kun_reading": "すじ",
     "korean_meaning": "힘줄, 줄기",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "葬",
@@ -8629,7 +8629,7 @@
     "kun_reading": "さ.ける·よ.ける",
     "korean_meaning": "피하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "司",
@@ -8653,7 +8653,7 @@
     "kun_reading": "",
     "korean_meaning": "미치다, 잡다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "迫",
@@ -8685,7 +8685,7 @@
     "kun_reading": "ぬ.ぐ·ぬ.げる",
     "korean_meaning": "벗다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "救",
@@ -8701,7 +8701,7 @@
     "kun_reading": "ふさ",
     "korean_meaning": "방, 송이",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "撤",
@@ -8730,7 +8730,7 @@
   {
     "character": "志",
     "on_reading": "シ",
-    "kun_reading": "シリング·こころざ.す·こころざし",
+    "kun_reading": "こころざ.す·こころざし",
     "korean_meaning": "뜻",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -8754,10 +8754,10 @@
   {
     "character": "我",
     "on_reading": "ガ",
-    "kun_reading": "われ·わ·わ.が·わが",
+    "kun_reading": "われ·わ·わ.が",
     "korean_meaning": "나",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "為",
@@ -8765,7 +8765,7 @@
     "kun_reading": "ため·な.る·な.す·す.る·たり·つく.る·なり",
     "korean_meaning": "하다, 위하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "抑",
@@ -8781,7 +8781,7 @@
     "kun_reading": "とばり",
     "korean_meaning": "장막",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "奈",
@@ -8797,7 +8797,7 @@
     "kun_reading": "しるし",
     "korean_meaning": "부르다, 징조",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "功",
@@ -8901,7 +8901,7 @@
     "kun_reading": "か.ける·か.かる",
     "korean_meaning": "매달다, 걸다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "匂",
@@ -8909,7 +8909,7 @@
     "kun_reading": "にお.う·にお.い·にお.わせる",
     "korean_meaning": "향기, 냄새",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "掲",
@@ -8917,7 +8917,7 @@
     "kun_reading": "かか.げる",
     "korean_meaning": "걸다, 내걸다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "躍",
@@ -8973,7 +8973,7 @@
     "kun_reading": "おもんぱく.る·おもんぱか.る",
     "korean_meaning": "생각하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "恵",
@@ -8981,7 +8981,7 @@
     "kun_reading": "めぐ.む·めぐ.み",
     "korean_meaning": "은혜, 베풀다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "露",
@@ -9029,7 +9029,7 @@
     "kun_reading": "みつ.ぐ",
     "korean_meaning": "바치다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "鹿",
@@ -9085,7 +9085,7 @@
     "kun_reading": "",
     "korean_meaning": "통하다, 꿰뚫다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "貴",
@@ -9093,7 +9093,7 @@
     "kun_reading": "たっと.い·とうと.い·たっと.ぶ·とうと.ぶ",
     "korean_meaning": "귀하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "遺",
@@ -9117,7 +9117,7 @@
     "kun_reading": "つ.く",
     "korean_meaning": "부딪치다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "焦",
@@ -9133,7 +9133,7 @@
     "kun_reading": "わざわ.い",
     "korean_meaning": "재앙",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "譲",
@@ -9165,7 +9165,7 @@
     "kun_reading": "いど.む",
     "korean_meaning": "돋우다, 도전하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "至",
@@ -9173,7 +9173,7 @@
     "kun_reading": "いた.る",
     "korean_meaning": "이르다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "致",
@@ -9213,7 +9213,7 @@
     "kun_reading": "にぎ.る",
     "korean_meaning": "쥐다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "宙",
@@ -9221,7 +9221,7 @@
     "kun_reading": "",
     "korean_meaning": "하늘, 공중",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "銭",
@@ -9237,7 +9237,7 @@
     "kun_reading": "しぶ·しぶ.い·しぶ.る",
     "korean_meaning": "떫다, 꺼리다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "操",
@@ -9245,7 +9245,7 @@
     "kun_reading": "みさお·あやつ.る",
     "korean_meaning": "잡다, 부리다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "診",
@@ -9253,12 +9253,12 @@
     "kun_reading": "み.る",
     "korean_meaning": "진찰하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "託",
     "on_reading": "タク",
-    "kun_reading": "かこつ.ける·かこ.つ·かこ.つける",
+    "kun_reading": "かこつ.ける·かこ.つ",
     "korean_meaning": "부탁하다, 맡기다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -9269,7 +9269,7 @@
     "kun_reading": "",
     "korean_meaning": "태어나다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "孝",
@@ -9301,7 +9301,7 @@
     "kun_reading": "かべ",
     "korean_meaning": "벽",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "稲",
@@ -9333,7 +9333,7 @@
     "kun_reading": "これ·この·ここ",
     "korean_meaning": "옳다, 이",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "提",
@@ -9341,7 +9341,7 @@
     "kun_reading": "さ.げる",
     "korean_meaning": "끌다, 내놓다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "排",
@@ -9373,7 +9373,7 @@
     "kun_reading": "ふみ·のり",
     "korean_meaning": "법, 의식",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "賀",
@@ -9397,7 +9397,7 @@
     "kun_reading": "み.る",
     "korean_meaning": "보다, 지키다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "訟",
@@ -9437,7 +9437,7 @@
     "kun_reading": "よろこ.ぶ",
     "korean_meaning": "기뻐하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "奏",
@@ -9445,7 +9445,7 @@
     "kun_reading": "かな.でる",
     "korean_meaning": "아뢰다, 연주하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "勧",
@@ -9453,7 +9453,7 @@
     "kun_reading": "すす.める",
     "korean_meaning": "권하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "甲",
@@ -9477,7 +9477,7 @@
     "kun_reading": "さと",
     "korean_meaning": "시골, 고향",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "響",
@@ -9485,7 +9485,7 @@
     "kun_reading": "ひび.く",
     "korean_meaning": "울리다, 소리",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "揺",
@@ -9493,7 +9493,7 @@
     "kun_reading": "ゆ.れる·ゆ.る·ゆ.らぐ·ゆ.るぐ·ゆ.する·ゆ.さぶる·ゆ.すぶる·うご.く",
     "korean_meaning": "흔들다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "免",
@@ -9501,7 +9501,7 @@
     "kun_reading": "まぬか.れる·まぬが.れる",
     "korean_meaning": "면하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "既",
@@ -9509,7 +9509,7 @@
     "kun_reading": "すで.に",
     "korean_meaning": "이미",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "薦",
@@ -9525,7 +9525,7 @@
     "kun_reading": "とな.る·となり",
     "korean_meaning": "이웃",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "華",
@@ -9541,7 +9541,7 @@
     "kun_reading": "",
     "korean_meaning": "법, 본보기",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "隠",
@@ -9549,7 +9549,7 @@
     "kun_reading": "かく.す·かく.し·かく.れる·よ.る",
     "korean_meaning": "숨다, 숨기다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "徳",
@@ -9573,7 +9573,7 @@
     "kun_reading": "おのれ·つちのと·な",
     "korean_meaning": "몸, 자기",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "紀",
@@ -9621,7 +9621,7 @@
     "kun_reading": "とどこお.る",
     "korean_meaning": "막히다, 머무르다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "微",
@@ -9645,7 +9645,7 @@
     "kun_reading": "",
     "korean_meaning": "증세",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "忠",
@@ -9666,7 +9666,7 @@
   {
     "character": "創",
     "on_reading": "ソウ·ショウ",
-    "kun_reading": "つく.る·はじ.める·きず·けず.しける",
+    "kun_reading": "つく.る·はじ.める·きず",
     "korean_meaning": "비롯하다, 다치다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -9701,7 +9701,7 @@
     "kun_reading": "そ.う·ぞ.い",
     "korean_meaning": "따르다, 물을 따라가다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "妙",
@@ -9753,7 +9753,7 @@
   },
   {
     "character": "麻",
-    "on_reading": "マ·マア",
+    "on_reading": "マ",
     "kun_reading": "あさ",
     "korean_meaning": "삼",
     "stroke_count": 0,
@@ -9789,7 +9789,7 @@
     "kun_reading": "おちい.る·おとしい.れる",
     "korean_meaning": "빠지다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "貫",
@@ -9801,7 +9801,7 @@
   },
   {
     "character": "仙",
-    "on_reading": "セン·セント",
+    "on_reading": "セン",
     "kun_reading": "",
     "korean_meaning": "신선",
     "stroke_count": 0,
@@ -9810,7 +9810,7 @@
   {
     "character": "序",
     "on_reading": "ジョ",
-    "kun_reading": "つい.で·ついで",
+    "kun_reading": "ついで",
     "korean_meaning": "차례, 머리말",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -9861,7 +9861,7 @@
     "kun_reading": "ふし·ぶし·のっと",
     "korean_meaning": "마디, 철",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "舎",
@@ -9869,7 +9869,7 @@
     "kun_reading": "やど.る",
     "korean_meaning": "집",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "偽",
@@ -9901,7 +9901,7 @@
     "kun_reading": "",
     "korean_meaning": "막다, 다다르다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "脅",
@@ -9957,7 +9957,7 @@
     "kun_reading": "かざ.る·かざ.り",
     "korean_meaning": "꾸미다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "網",
@@ -9970,7 +9970,7 @@
   {
     "character": "竜",
     "on_reading": "リュウ·リョウ·ロウ",
-    "kun_reading": "たつ·いせ",
+    "kun_reading": "たつ",
     "korean_meaning": "용",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -10029,7 +10029,7 @@
     "kun_reading": "きら.う·きら.い·いや",
     "korean_meaning": "싫어하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "斉",
@@ -10101,7 +10101,7 @@
     "kun_reading": "あし",
     "korean_meaning": "다리",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "潮",
@@ -10117,7 +10117,7 @@
     "kun_reading": "うめ",
     "korean_meaning": "매화",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "僕",
@@ -10125,7 +10125,7 @@
     "kun_reading": "しもべ",
     "korean_meaning": "종, 나",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "桜",
@@ -10141,7 +10141,7 @@
     "kun_reading": "すべ.る·なめ.らか",
     "korean_meaning": "미끄럽다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "孤",
@@ -10157,7 +10157,7 @@
     "kun_reading": "ほのお",
     "korean_meaning": "불꽃, 염증",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "賠",
@@ -10173,7 +10173,7 @@
     "kun_reading": "",
     "korean_meaning": "구절",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "驚",
@@ -10181,7 +10181,7 @@
     "kun_reading": "おどろ.く·おどろ.かす",
     "korean_meaning": "놀라다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "鋼",
@@ -10197,7 +10197,7 @@
     "kun_reading": "かたく.な",
     "korean_meaning": "완고하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "鎖",
@@ -10205,7 +10205,7 @@
     "kun_reading": "くさり·とざ.す",
     "korean_meaning": "쇠사슬, 잠그다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "摩",
@@ -10229,7 +10229,7 @@
     "kun_reading": "たて",
     "korean_meaning": "세로, 늘어지다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "輝",
@@ -10317,7 +10317,7 @@
     "kun_reading": "し.まる·し.まり·し.める·し.め·じ.め",
     "korean_meaning": "맺다, 죄다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "宏",
@@ -10363,7 +10363,7 @@
     "character": "絞",
     "on_reading": "コウ",
     "kun_reading": "しぼ.る·し.める·し.まる",
-    "korean_meaning": "목매다, 짜다",
+    "korean_meaning": "짜다, 조르다, 좁히다",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -10373,7 +10373,7 @@
     "kun_reading": "ふち·ふち.どる·ゆかり·よすが·へり·えにし",
     "korean_meaning": "인연, 가장자리",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "唯",
@@ -10381,7 +10381,7 @@
     "kun_reading": "ただ",
     "korean_meaning": "오직",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "矢",
@@ -10461,7 +10461,7 @@
     "kun_reading": "ひのと",
     "korean_meaning": "장정, 거리",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "阿",
@@ -10477,7 +10477,7 @@
     "kun_reading": "おか.す",
     "korean_meaning": "무릅쓰다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "之",
@@ -10493,7 +10493,7 @@
     "kun_reading": "しば",
     "korean_meaning": "잔디",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "曽",
@@ -10525,7 +10525,7 @@
     "kun_reading": "",
     "korean_meaning": "생각하다, 기억하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "潜",
@@ -10539,7 +10539,7 @@
     "character": "梨",
     "on_reading": "リ",
     "kun_reading": "なし",
-    "korean_meaning": "배",
+    "korean_meaning": "배(과일)",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -10581,7 +10581,7 @@
     "kun_reading": "はか",
     "korean_meaning": "무덤",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "黙",
@@ -10589,7 +10589,7 @@
     "kun_reading": "だま.る·もだ.す",
     "korean_meaning": "잠잠하다, 입 다물다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "須",
@@ -10629,7 +10629,7 @@
     "kun_reading": "せま.い·せば.める·せば.まる·さ",
     "korean_meaning": "좁다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "卓",
@@ -10685,7 +10685,7 @@
     "kun_reading": "ばら·やから·やかい·ともがら",
     "korean_meaning": "무리",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "穴",
@@ -10757,7 +10757,7 @@
     "kun_reading": "",
     "korean_meaning": "치다, 박자",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "朗",
@@ -10773,7 +10773,7 @@
     "kun_reading": "たけ·だけ",
     "korean_meaning": "길이, 열 자",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "寛",
@@ -10805,7 +10805,7 @@
     "kun_reading": "な.く",
     "korean_meaning": "울다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "隔",
@@ -10869,7 +10869,7 @@
     "kun_reading": "かげ·かげ.る",
     "korean_meaning": "그늘, 음",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "銘",
@@ -10885,7 +10885,7 @@
     "kun_reading": "まにま.に·したが.う",
     "korean_meaning": "따르다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "烈",
@@ -10941,7 +10941,7 @@
     "kun_reading": "くろ·くろ.い",
     "korean_meaning": "검다, 오묘하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "率",
@@ -10949,7 +10949,7 @@
     "kun_reading": "ひき.いる",
     "korean_meaning": "비율, 거느리다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "蓄",
@@ -10989,7 +10989,7 @@
     "kun_reading": "",
     "korean_meaning": "은혜",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "騰",
@@ -11013,7 +11013,7 @@
     "kun_reading": "まめ",
     "korean_meaning": "콩",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "膨",
@@ -11034,7 +11034,7 @@
   {
     "character": "狂",
     "on_reading": "キョウ",
-    "kun_reading": "くる.う·くる.おしい·くるお.しい",
+    "kun_reading": "くる.う·くる.おしい",
     "korean_meaning": "미치다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -11085,7 +11085,7 @@
     "kun_reading": "かが.む·かが.める",
     "korean_meaning": "굽히다, 굽다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "堀",
@@ -11157,7 +11157,7 @@
     "kun_reading": "あつ.い",
     "korean_meaning": "덥다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "磯",
@@ -11253,7 +11253,7 @@
     "kun_reading": "ひるがえ.る·ひるがえ.す",
     "korean_meaning": "뒤집다, 번역하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "墜",
@@ -11293,7 +11293,7 @@
     "kun_reading": "",
     "korean_meaning": "엿, 설탕",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "搭",
@@ -11403,7 +11403,7 @@
     "character": "駄",
     "on_reading": "ダ·タ",
     "kun_reading": "",
-    "korean_meaning": "짐 싣다, 짐",
+    "korean_meaning": "쓸데없다, 소용없다, 짐",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -11421,7 +11421,7 @@
     "kun_reading": "かがみ",
     "korean_meaning": "거울",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "聡",
@@ -11453,7 +11453,7 @@
     "kun_reading": "み.る",
     "korean_meaning": "보다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "詐",
@@ -11498,7 +11498,7 @@
   {
     "character": "卸",
     "on_reading": "シャ",
-    "kun_reading": "おろ.す·おろし·おろ.し",
+    "kun_reading": "おろ.す·おろし",
     "korean_meaning": "도매, 내리다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -11509,7 +11509,7 @@
     "kun_reading": "ふる.う",
     "korean_meaning": "떨치다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "欄",
@@ -11541,7 +11541,7 @@
     "kun_reading": "まなこ·め",
     "korean_meaning": "눈",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "獄",
@@ -11651,7 +11651,7 @@
     "character": "栗",
     "on_reading": "リツ·リ",
     "kun_reading": "くり·おののく",
-    "korean_meaning": "밤",
+    "korean_meaning": "밤(열매)",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -11685,7 +11685,7 @@
     "kun_reading": "おに",
     "korean_meaning": "귀신, 도깨비",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "魅",
@@ -11701,7 +11701,7 @@
     "kun_reading": "",
     "korean_meaning": "마귀",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "庶",
@@ -11714,7 +11714,7 @@
   {
     "character": "稚",
     "on_reading": "チ·ジ",
-    "kun_reading": "いとけない·おさない·おくて·おでる",
+    "kun_reading": "いとけない·おさない·おくて",
     "korean_meaning": "어리다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -11741,7 +11741,7 @@
     "kun_reading": "に.る·に·に.える·に.やす",
     "korean_meaning": "삶다, 끓이다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "姫",
@@ -11778,7 +11778,7 @@
   {
     "character": "仰",
     "on_reading": "ギョウ·コウ",
-    "kun_reading": "あお.ぐ·おお.せ·お.っしゃる·おっしゃ.る",
+    "kun_reading": "あお.ぐ·おお.せ·おっしゃ.る",
     "korean_meaning": "우러러보다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -11813,7 +11813,7 @@
     "kun_reading": "うた.い·うた.う",
     "korean_meaning": "노래, 노래하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "嫁",
@@ -11869,7 +11869,7 @@
     "kun_reading": "す·す.くう",
     "korean_meaning": "둥지",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "頻",
@@ -11909,7 +11909,7 @@
     "kun_reading": "",
     "korean_meaning": "복도, 행랑",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "辰",
@@ -11925,7 +11925,7 @@
     "kun_reading": "ふ.る·ふ.れる·ふ.るう",
     "korean_meaning": "흔들다, 떨치다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "伏",
@@ -11941,7 +11941,7 @@
     "kun_reading": "",
     "korean_meaning": "바둑",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "俗",
@@ -11957,7 +11957,7 @@
     "kun_reading": "",
     "korean_meaning": "사막, 아득하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "邪",
@@ -11965,7 +11965,7 @@
     "kun_reading": "よこし.ま",
     "korean_meaning": "간사하다, 사악하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "晶",
@@ -12117,7 +12117,7 @@
     "kun_reading": "とら",
     "korean_meaning": "범, 호랑이",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "晋",
@@ -12145,8 +12145,8 @@
   },
   {
     "character": "荘",
-    "on_reading": "ソウ·ショウ·チャン",
-    "kun_reading": "ほうき·おごそ.か",
+    "on_reading": "ソウ·ショウ",
+    "kun_reading": "おごそ.か",
     "korean_meaning": "별장, 장엄하다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -12202,7 +12202,7 @@
   {
     "character": "癒",
     "on_reading": "ユ",
-    "kun_reading": "い.える·いや.す·い.やす",
+    "kun_reading": "い.える·いや.す",
     "korean_meaning": "낫다, 고치다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -12245,7 +12245,7 @@
     "kun_reading": "い.る·さ.す·う.つ",
     "korean_meaning": "쏘다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "奪",
@@ -12269,7 +12269,7 @@
     "kun_reading": "あやま.る",
     "korean_meaning": "사례하다, 사과하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "詩",
@@ -12277,7 +12277,7 @@
     "kun_reading": "うた",
     "korean_meaning": "시",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "腐",
@@ -12309,7 +12309,7 @@
     "kun_reading": "たず.ねる·ひろ",
     "korean_meaning": "찾다, 묻다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "奨",
@@ -12317,7 +12317,7 @@
     "kun_reading": "すす.める",
     "korean_meaning": "권하다, 장려하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "冠",
@@ -12349,7 +12349,7 @@
     "kun_reading": "はな.れる·はな.す",
     "korean_meaning": "떠나다, 떨어지다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "吐",
@@ -12386,7 +12386,7 @@
   {
     "character": "虜",
     "on_reading": "リョ·ロ",
-    "kun_reading": "とりこ·とりく",
+    "kun_reading": "とりこ",
     "korean_meaning": "사로잡다, 포로",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -12405,7 +12405,7 @@
     "kun_reading": "かね",
     "korean_meaning": "종",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "憾",
@@ -12493,7 +12493,7 @@
     "kun_reading": "かさ",
     "korean_meaning": "우산",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "騎",
@@ -12509,7 +12509,7 @@
     "kun_reading": "むし.ろ",
     "korean_meaning": "차라리, 편안하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "循",
@@ -12557,7 +12557,7 @@
     "kun_reading": "なまり",
     "korean_meaning": "납",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "凝",
@@ -12581,7 +12581,7 @@
     "kun_reading": "えが.く·か.く",
     "korean_meaning": "그리다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "獣",
@@ -12610,7 +12610,7 @@
   {
     "character": "垂",
     "on_reading": "スイ",
-    "kun_reading": "た.れる·た.らす·た.れ·なんなんと.す",
+    "kun_reading": "た.れる·た.らす·た.れ",
     "korean_meaning": "드리우다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -12629,7 +12629,7 @@
     "kun_reading": "す.む·す.ます",
     "korean_meaning": "맑다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "縫",
@@ -12653,7 +12653,7 @@
     "kun_reading": "なが.める",
     "korean_meaning": "바라보다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "呉",
@@ -12666,7 +12666,7 @@
   {
     "character": "凡",
     "on_reading": "ボン·ハン",
-    "kun_reading": "およ.そ·おうよ.そ·すべ.て",
+    "kun_reading": "およ.そ·すべ.て",
     "korean_meaning": "무릇, 평범하다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -12693,7 +12693,7 @@
     "kun_reading": "か.る",
     "korean_meaning": "베다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "睡",
@@ -12701,7 +12701,7 @@
     "kun_reading": "ねむ.る·ねむ.い",
     "korean_meaning": "졸다, 자다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "錯",
@@ -12717,7 +12717,7 @@
     "kun_reading": "",
     "korean_meaning": "맏이, 백작",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "笹",
@@ -12731,7 +12731,7 @@
     "character": "柿",
     "on_reading": "シ",
     "kun_reading": "かき",
-    "korean_meaning": "감",
+    "korean_meaning": "감(과일)",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -12805,7 +12805,7 @@
     "kun_reading": "うるわ.しい·うら.らか",
     "korean_meaning": "곱다, 아름답다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "綾",
@@ -12877,7 +12877,7 @@
     "kun_reading": "さる",
     "korean_meaning": "원숭이",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "稔",
@@ -12901,7 +12901,7 @@
     "kun_reading": "た.く·だ.き",
     "korean_meaning": "불 때다, 밥 짓다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "洪",
@@ -13045,7 +13045,7 @@
     "kun_reading": "",
     "korean_meaning": "안개, 분위기",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "沼",
@@ -13069,7 +13069,7 @@
     "kun_reading": "いさぎよ.い",
     "korean_meaning": "깨끗하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "盆",
@@ -13114,7 +13114,7 @@
   {
     "character": "旋",
     "on_reading": "セン",
-    "kun_reading": "め.ぐる·いばり",
+    "kun_reading": "め.ぐる",
     "korean_meaning": "돌다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -13133,7 +13133,7 @@
     "kun_reading": "は.る·は.り·ば.り",
     "korean_meaning": "베풀다, 펴다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "弾",
@@ -13141,7 +13141,7 @@
     "kun_reading": "ひ.く·ひ.き·はず.む·たま·はじ.く·はじ.ける·ただ.す·はじ.きゆみ",
     "korean_meaning": "탄알, 튕기다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "弘",
@@ -13205,7 +13205,7 @@
     "kun_reading": "わき·わけ",
     "korean_meaning": "겨드랑이, 옆",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "鍋",
@@ -13242,7 +13242,7 @@
   {
     "character": "漬",
     "on_reading": "シ",
-    "kun_reading": "つ.ける·つ.かる·づ.け·づけ",
+    "kun_reading": "つ.ける·つ.かる·づ.け",
     "korean_meaning": "담그다, 절이다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -13293,7 +13293,7 @@
     "kun_reading": "あわ.てる·あわ.ただしい",
     "korean_meaning": "당황하다, 허둥대다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "娯",
@@ -13437,7 +13437,7 @@
     "kun_reading": "",
     "korean_meaning": "차례, 집",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "乙",
@@ -13485,7 +13485,7 @@
     "kun_reading": "ほどこ.す",
     "korean_meaning": "베풀다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "旭",
@@ -13525,7 +13525,7 @@
     "kun_reading": "しり",
     "korean_meaning": "엉덩이",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "粋",
@@ -13578,8 +13578,8 @@
   {
     "character": "瓦",
     "on_reading": "ガ",
-    "kun_reading": "かわら·ぐらむ",
-    "korean_meaning": "기와, 그램",
+    "kun_reading": "かわら",
+    "korean_meaning": "기와",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -13605,7 +13605,7 @@
     "kun_reading": "あざ.やか",
     "korean_meaning": "곱다, 신선하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "義",
@@ -13613,7 +13613,7 @@
     "kun_reading": "",
     "korean_meaning": "옳다, 의",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "儀",
@@ -13621,7 +13621,7 @@
     "kun_reading": "",
     "korean_meaning": "예절, 의식",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "善",
@@ -13709,7 +13709,7 @@
     "kun_reading": "おごそ.か·きび.しい·いか.めしい·いつくし",
     "korean_meaning": "엄하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "胎",
@@ -13733,7 +13733,7 @@
     "kun_reading": "ぶた",
     "korean_meaning": "돼지",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "遮",
@@ -13749,7 +13749,7 @@
     "kun_reading": "とびら",
     "korean_meaning": "문짝",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "硫",
@@ -13813,7 +13813,7 @@
     "kun_reading": "",
     "korean_meaning": "돕다, 끌다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "護",
@@ -13821,7 +13821,7 @@
     "kun_reading": "まも.る",
     "korean_meaning": "지키다, 보호하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "撃",
@@ -13829,7 +13829,7 @@
     "kun_reading": "う.つ",
     "korean_meaning": "치다, 공격하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "阪",
@@ -13845,15 +13845,15 @@
     "kun_reading": "さず.ける·さず.かる",
     "korean_meaning": "주다, 가르치다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "及",
     "on_reading": "キュウ",
-    "kun_reading": "およ.ぶ·およ.び·および·およ.ぼす",
+    "kun_reading": "およ.ぶ·およ.び·およ.ぼす",
     "korean_meaning": "미치다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "緊",
@@ -13901,7 +13901,7 @@
     "kun_reading": "と.る·つま.む·ど.り",
     "korean_meaning": "찍다, 집다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "侵",
@@ -13917,7 +13917,7 @@
     "kun_reading": "かり",
     "korean_meaning": "거짓, 임시",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "堅",
@@ -13925,7 +13925,7 @@
     "kun_reading": "かた.い·がた.い",
     "korean_meaning": "굳다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "扱",
@@ -13941,7 +13941,7 @@
     "kun_reading": "さわ.ぐ·うれい·さわ.がしい",
     "korean_meaning": "떠들다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "趣",
@@ -13949,7 +13949,7 @@
     "kun_reading": "おもむき·おもむ.く",
     "korean_meaning": "뜻, 취향",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "慢",
@@ -13965,7 +13965,7 @@
     "kun_reading": "あたた.か·あたた.かい·あたた.まる·あたた.める",
     "korean_meaning": "따뜻하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "没",
@@ -13981,7 +13981,7 @@
     "kun_reading": "ひま·いとま",
     "korean_meaning": "틈, 겨를",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "漫",
@@ -13989,7 +13989,7 @@
     "kun_reading": "みだり.に·そぞ.ろ",
     "korean_meaning": "흩어지다, 만화",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "岐",
@@ -14029,7 +14029,7 @@
     "kun_reading": "なぐ.る",
     "korean_meaning": "때리다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "怪",
@@ -14269,7 +14269,7 @@
     "kun_reading": "から·がら",
     "korean_meaning": "껍질",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "享",
@@ -14283,7 +14283,7 @@
     "character": "塾",
     "on_reading": "ジュク",
     "kun_reading": "",
-    "korean_meaning": "글방",
+    "korean_meaning": "학원",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -14357,7 +14357,7 @@
     "kun_reading": "にわとり·とり",
     "korean_meaning": "닭",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "禅",
@@ -14387,7 +14387,7 @@
     "character": "迭",
     "on_reading": "テツ",
     "kun_reading": "",
-    "korean_meaning": "갈마들다",
+    "korean_meaning": "번갈아 들다, 교체하다",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -14405,7 +14405,7 @@
     "kun_reading": "あらし",
     "korean_meaning": "폭풍, 산바람",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "椎",
@@ -14517,7 +14517,7 @@
     "kun_reading": "だれ·たれ·た",
     "korean_meaning": "누구, 어떤 사람",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "錠",
@@ -14581,7 +14581,7 @@
     "kun_reading": "さわ·うるお.い·うるお.す·つや",
     "korean_meaning": "못, 윤",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "択",
@@ -14597,7 +14597,7 @@
     "kun_reading": "わけ",
     "korean_meaning": "번역하다, 까닭",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "釈",
@@ -14661,7 +14661,7 @@
     "kun_reading": "",
     "korean_meaning": "아재비, 삼촌",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "督",
@@ -14677,7 +14677,7 @@
     "kun_reading": "さび·さび.しい·さび.れる·さみ.しい",
     "korean_meaning": "고요하다, 쓸쓸하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "淑",
@@ -14723,7 +14723,7 @@
     "character": "逓",
     "on_reading": "テイ",
     "kun_reading": "かわ.る·たがいに",
-    "korean_meaning": "갈마들다, 차례로 보내다",
+    "korean_meaning": "차례로 보내다",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -14765,7 +14765,7 @@
     "kun_reading": "",
     "korean_meaning": "헤아리다, 직감",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "堪",
@@ -14829,7 +14829,7 @@
     "kun_reading": "くせ·くせ.に",
     "korean_meaning": "버릇",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "愉",
@@ -14837,7 +14837,7 @@
     "kun_reading": "たの.しい·たの.しむ",
     "korean_meaning": "즐겁다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "寅",
@@ -14898,7 +14898,7 @@
   {
     "character": "透",
     "on_reading": "トウ",
-    "kun_reading": "す.く·す.かす·す.ける·とう.る·とう.す",
+    "kun_reading": "す.く·す.かす·す.ける",
     "korean_meaning": "통하다, 투명하다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -14931,7 +14931,7 @@
     "character": "槙",
     "on_reading": "テン·シン",
     "kun_reading": "まき·こずえ",
-    "korean_meaning": "나무 이름",
+    "korean_meaning": "나한송(삼나무과)",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -15157,7 +15157,7 @@
     "kun_reading": "ころ·ごろ·しばら.く",
     "korean_meaning": "무렵, 즈음",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "帥",
@@ -15173,7 +15173,7 @@
     "kun_reading": "",
     "korean_meaning": "김, 증기",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "謎",
@@ -15181,7 +15181,7 @@
     "kun_reading": "なぞ",
     "korean_meaning": "수수께끼",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "琢",
@@ -15213,7 +15213,7 @@
     "kun_reading": "かぎ",
     "korean_meaning": "열쇠",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "襟",
@@ -15293,7 +15293,7 @@
     "kun_reading": "たな·だな",
     "korean_meaning": "시렁, 선반",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "鵬",
@@ -15389,7 +15389,7 @@
     "kun_reading": "せぼね",
     "korean_meaning": "등뼈, 음률",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "宮",
@@ -15413,7 +15413,7 @@
     "kun_reading": "むすめ",
     "korean_meaning": "아가씨",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "苑",
@@ -15501,7 +15501,7 @@
     "kun_reading": "ほ.める",
     "korean_meaning": "기리다, 칭찬하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "升",
@@ -15765,7 +15765,7 @@
     "kun_reading": "",
     "korean_meaning": "액, 재앙",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "藻",
@@ -15917,7 +15917,7 @@
     "kun_reading": "はし",
     "korean_meaning": "젓가락",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "勅",
@@ -16269,7 +16269,7 @@
     "kun_reading": "",
     "korean_meaning": "의자",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "惟",
@@ -16309,7 +16309,7 @@
     "kun_reading": "しか.る",
     "korean_meaning": "꾸짖다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "渥",
@@ -16325,7 +16325,7 @@
     "kun_reading": "ひら.く",
     "korean_meaning": "다가가다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "憧",
@@ -16371,7 +16371,7 @@
     "character": "甫",
     "on_reading": "ホ·フ",
     "kun_reading": "はじ.めて",
-    "korean_meaning": "비로소, 클",
+    "korean_meaning": "비로소, 크다",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -16381,7 +16381,7 @@
     "kun_reading": "",
     "korean_meaning": "넓다, 박사",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "浦",
@@ -16445,7 +16445,7 @@
     "kun_reading": "うれ.しい·たの.しむ",
     "korean_meaning": "기쁘다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "蒼",
@@ -16485,7 +16485,7 @@
     "kun_reading": "ただ",
     "korean_meaning": "다만",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "肢",
@@ -16565,7 +16565,7 @@
     "kun_reading": "さむ.い·すご.い·すさ.まじい",
     "korean_meaning": "소름 끼치다, 무섭다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "汐",
@@ -16757,7 +16757,7 @@
     "kun_reading": "す.べる",
     "korean_meaning": "거느리다, 계통",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "俊",
@@ -16861,7 +16861,7 @@
     "kun_reading": "け.る",
     "korean_meaning": "차다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "訃",
@@ -16893,7 +16893,7 @@
     "kun_reading": "またた.く·まじろ.ぐ",
     "korean_meaning": "눈 깜짝이다, 순간",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "蓋",
@@ -16917,7 +16917,7 @@
     "kun_reading": "のど",
     "korean_meaning": "목구멍, 목소리",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "瑛",
@@ -16973,7 +16973,7 @@
     "kun_reading": "あや",
     "korean_meaning": "비단, 아름답다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "芋",
@@ -16989,7 +16989,7 @@
     "kun_reading": "ぬぐ.う·ふ.く",
     "korean_meaning": "닦다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "茜",
@@ -17053,7 +17053,7 @@
     "kun_reading": "は.る·つ.く",
     "korean_meaning": "붙이다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N5"
   },
   {
     "character": "鯛",
@@ -17099,7 +17099,7 @@
     "character": "諦",
     "on_reading": "テイ·タイ",
     "kun_reading": "あきら.める·つまびらか·まこと",
-    "korean_meaning": "진리, 분명하다",
+    "korean_meaning": "포기하다, 단념하다, 진리",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -17165,7 +17165,7 @@
     "kun_reading": "す.い",
     "korean_meaning": "시다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "酬",
@@ -17269,7 +17269,7 @@
     "kun_reading": "か.ぐ",
     "korean_meaning": "냄새 맡다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "蔑",
@@ -17309,7 +17309,7 @@
     "kun_reading": "つ.る·つ.り",
     "korean_meaning": "낚다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "酌",
@@ -17418,7 +17418,7 @@
   {
     "character": "漸",
     "on_reading": "ゼン",
-    "kun_reading": "ようや.く·やや·ようよ.う·すす.む",
+    "kun_reading": "ようや.く·やや·すす.む",
     "korean_meaning": "점점",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -17453,7 +17453,7 @@
     "kun_reading": "うった.える",
     "korean_meaning": "호소하다, 소송하다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "勾",
@@ -17533,7 +17533,7 @@
     "kun_reading": "きず·いた.む·いた.める",
     "korean_meaning": "상처, 다치다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "揚",
@@ -17549,7 +17549,7 @@
     "kun_reading": "かて",
     "korean_meaning": "양식",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "胆",
@@ -17581,7 +17581,7 @@
     "kun_reading": "のたま.う",
     "korean_meaning": "베풀다, 널리 알리다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "恒",
@@ -17883,7 +17883,7 @@
     "character": "刹",
     "on_reading": "セチ·セツ·サツ",
     "kun_reading": "",
-    "korean_meaning": "절",
+    "korean_meaning": "찰나(순간), 절",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -17891,7 +17891,7 @@
     "character": "拉",
     "on_reading": "ラツ·ラ·ロウ",
     "kun_reading": "らっ.する·ひし.ぐ·くだ.く",
-    "korean_meaning": "라틴, 납치하다",
+    "korean_meaning": "납치하다, 끌다",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -17957,7 +17957,7 @@
     "kun_reading": "せま.る",
     "korean_meaning": "다가가다, 바싹 닥치다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "柊",
@@ -18083,7 +18083,7 @@
     "character": "桁",
     "on_reading": "コウ",
     "kun_reading": "けた",
-    "korean_meaning": "들보, 도리",
+    "korean_meaning": "자릿수, 들보",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -18170,7 +18170,7 @@
   {
     "character": "萎",
     "on_reading": "イ",
-    "kun_reading": "な·しお.れる·しな.びる·しぼ.む·な.える",
+    "kun_reading": "しお.れる·しな.びる·しぼ.む·な.える",
     "korean_meaning": "시들다, 처지다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -18219,7 +18219,7 @@
     "character": "梗",
     "on_reading": "コウ·キョウ",
     "kun_reading": "ふさぐ·やまにれ·おおむね",
-    "korean_meaning": "대개, 가까이 다가가다",
+    "korean_meaning": "막히다, 줄기, 대개",
     "stroke_count": 0,
     "jlpt_level": "N1"
   },
@@ -18282,7 +18282,7 @@
   {
     "character": "捻",
     "on_reading": "ネン·ジョウ",
-    "kun_reading": "ね.じる·ねじ.る·ひね.くる·ひね.る",
+    "kun_reading": "ね.じる·ひね.くる·ひね.る",
     "korean_meaning": "비틀다, 꼬다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -18353,8 +18353,8 @@
   },
   {
     "character": "竣",
-    "on_reading": "ドウ·シュン",
-    "kun_reading": "わらわ·わらべ·おわ.る",
+    "on_reading": "シュン",
+    "kun_reading": "おわ.る",
     "korean_meaning": "마치다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -18365,7 +18365,7 @@
     "kun_reading": "や.せる",
     "korean_meaning": "여위다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N4"
   },
   {
     "character": "脹",
@@ -18509,7 +18509,7 @@
     "kun_reading": "うらや.む·あまり",
     "korean_meaning": "부러워하다, 샘내다",
     "stroke_count": 0,
-    "jlpt_level": "N1"
+    "jlpt_level": "N3"
   },
   {
     "character": "腺",
@@ -18546,7 +18546,7 @@
   {
     "character": "溺",
     "on_reading": "デキ·ジョウ·ニョウ",
-    "kun_reading": "いばり·おぼ.れる",
+    "kun_reading": "おぼ.れる",
     "korean_meaning": "빠지다, 익사하다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -18578,7 +18578,7 @@
   {
     "character": "彙",
     "on_reading": "イ",
-    "kun_reading": "はりねずみ",
+    "kun_reading": "",
     "korean_meaning": "같은 종류, 모으다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -18936,14 +18936,6 @@
     "jlpt_level": "N1"
   },
   {
-    "character": "頰",
-    "on_reading": "キョウ",
-    "kun_reading": "ほお·ほほ",
-    "korean_meaning": "뺨, 턱",
-    "stroke_count": 0,
-    "jlpt_level": "N1"
-  },
-  {
     "character": "瞭",
     "on_reading": "リョウ",
     "kun_reading": "あきらか",
@@ -18970,7 +18962,7 @@
   {
     "character": "燦",
     "on_reading": "サン",
-    "kun_reading": "さん.たる·あき.らか·きらめ.く·きら.めく",
+    "kun_reading": "さん.たる·あき.らか·きらめ.く",
     "korean_meaning": "빛나다",
     "stroke_count": 0,
     "jlpt_level": "N1"
@@ -19068,7 +19060,7 @@
     "on_reading": "イ·シ",
     "kun_reading": "あめ",
     "korean_meaning": "엿, 사탕",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N5",
     "stroke_count": 0
   },
   {
@@ -19076,7 +19068,7 @@
     "on_reading": "ショウ",
     "kun_reading": "ひしお",
     "korean_meaning": "장, 간장",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N5",
     "stroke_count": 0
   },
   {
@@ -19084,7 +19076,7 @@
     "on_reading": "ケン",
     "kun_reading": "あく",
     "korean_meaning": "비누, 잿물",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N5",
     "stroke_count": 0
   },
   {
@@ -19092,7 +19084,7 @@
     "on_reading": "ワン",
     "kun_reading": "はち",
     "korean_meaning": "사발, 그릇",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N5",
     "stroke_count": 0
   },
   {
@@ -19100,7 +19092,7 @@
     "on_reading": "コウ",
     "kun_reading": "か.む",
     "korean_meaning": "씹다, 물다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N4",
     "stroke_count": 0
   },
   {
@@ -19108,7 +19100,7 @@
     "on_reading": "キョ·コ",
     "kun_reading": "うそ·ふ.く",
     "korean_meaning": "거짓말",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N4",
     "stroke_count": 0
   },
   {
@@ -19116,7 +19108,7 @@
     "on_reading": "ソウ·ゾウ",
     "kun_reading": "かまびす.しい",
     "korean_meaning": "시끄럽다, 된장(음차)",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N4",
     "stroke_count": 0
   },
   {
@@ -19124,7 +19116,7 @@
     "on_reading": "ジュ·ニュ",
     "kun_reading": "ぬ.れる·ぬ.らす",
     "korean_meaning": "젖다, 적시다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N4",
     "stroke_count": 0
   },
   {
@@ -19132,7 +19124,7 @@
     "on_reading": "ソン",
     "kun_reading": "うわさ",
     "korean_meaning": "소문",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N3",
     "stroke_count": 0
   },
   {
@@ -19140,7 +19132,7 @@
     "on_reading": "チョウ",
     "kun_reading": "しゃべ.る",
     "korean_meaning": "재잘거리다, 수다 떨다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N3",
     "stroke_count": 0
   },
   {
@@ -19148,7 +19140,7 @@
     "on_reading": "キュウ",
     "kun_reading": "く.む",
     "korean_meaning": "긷다, 퍼 올리다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19156,7 +19148,7 @@
     "on_reading": "キ·テツ",
     "kun_reading": "くわ.える",
     "korean_meaning": "입에 물다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19164,7 +19156,7 @@
     "on_reading": "ジン·チン",
     "kun_reading": "ちり·ごみ",
     "korean_meaning": "먼지, 티끌",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N3",
     "stroke_count": 0
   },
   {
@@ -19172,7 +19164,7 @@
     "on_reading": "ジョ·ニョ",
     "kun_reading": "ゆ.でる·ゆ.だる",
     "korean_meaning": "삶다, 데치다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N3",
     "stroke_count": 0
   },
   {
@@ -19180,7 +19172,7 @@
     "on_reading": "キョウ",
     "kun_reading": "そば",
     "korean_meaning": "메밀",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N3",
     "stroke_count": 0
   },
   {
@@ -19188,7 +19180,7 @@
     "on_reading": "セン",
     "kun_reading": "そろ.う·そろ.える",
     "korean_meaning": "가지런하다, 갖추다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N3",
     "stroke_count": 0
   },
   {
@@ -19196,7 +19188,7 @@
     "on_reading": "リュウ",
     "kun_reading": "た.まる·た.める",
     "korean_meaning": "고이다, 쌓이다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N3",
     "stroke_count": 0
   },
   {
@@ -19204,7 +19196,7 @@
     "on_reading": "カク",
     "kun_reading": "つか.む",
     "korean_meaning": "움켜쥐다, 잡다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N3",
     "stroke_count": 0
   },
   {
@@ -19212,7 +19204,7 @@
     "on_reading": "ケイ",
     "kun_reading": "つな.ぐ·つな.がる",
     "korean_meaning": "잇다, 묶다, 연결하다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N3",
     "stroke_count": 0
   },
   {
@@ -19220,7 +19212,7 @@
     "on_reading": "ジュン·クン",
     "kun_reading": "な.れる·な.らす",
     "korean_meaning": "길들다, 익숙해지다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N3",
     "stroke_count": 0
   },
   {
@@ -19228,7 +19220,7 @@
     "on_reading": "チュウ·ジュウ",
     "kun_reading": "ひも",
     "korean_meaning": "끈, 줄",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N3",
     "stroke_count": 0
   },
   {
@@ -19236,7 +19228,7 @@
     "on_reading": "アイ",
     "kun_reading": "ほこり",
     "korean_meaning": "먼지, 티끌",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N3",
     "stroke_count": 0
   },
   {
@@ -19244,7 +19236,7 @@
     "on_reading": "キョウ",
     "kun_reading": "ほお·ほほ",
     "korean_meaning": "뺨, 볼",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N3",
     "stroke_count": 0
   },
   {
@@ -19252,7 +19244,7 @@
     "on_reading": "ケン",
     "kun_reading": "まく.る·めく.る",
     "korean_meaning": "걷어 올리다, 넘기다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N3",
     "stroke_count": 0
   },
   {
@@ -19260,7 +19252,7 @@
     "on_reading": "キン",
     "kun_reading": "う.える",
     "korean_meaning": "흉년, 굶주리다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N2",
     "stroke_count": 0
   },
   {
@@ -19268,7 +19260,7 @@
     "on_reading": "セツ",
     "kun_reading": "くず",
     "korean_meaning": "부스러기, 쓰레기",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N2",
     "stroke_count": 0
   },
   {
@@ -19276,7 +19268,7 @@
     "on_reading": "コウ",
     "kun_reading": "しま",
     "korean_meaning": "줄무늬",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N2",
     "stroke_count": 0
   },
   {
@@ -19284,7 +19276,7 @@
     "on_reading": "シャ·サイ",
     "kun_reading": "そそ.ぐ·あかぬ.ける",
     "korean_meaning": "뿌리다, 세련되다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N2",
     "stroke_count": 0
   },
   {
@@ -19292,7 +19284,7 @@
     "on_reading": "コウ",
     "kun_reading": "ずる.い·わるがしこ.い",
     "korean_meaning": "교활하다, 약삭빠르다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N2",
     "stroke_count": 0
   },
   {
@@ -19300,7 +19292,7 @@
     "on_reading": "テイ",
     "kun_reading": "そ.る·す.る",
     "korean_meaning": "면도하다, 깎다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N2",
     "stroke_count": 0
   },
   {
@@ -19308,7 +19300,7 @@
     "on_reading": "ゲイ",
     "kun_reading": "にら.む",
     "korean_meaning": "노려보다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N2",
     "stroke_count": 0
   },
   {
@@ -19316,7 +19308,7 @@
     "on_reading": "レイ·レツ",
     "kun_reading": "ねじ.る·もじ.る",
     "korean_meaning": "비틀다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N2",
     "stroke_count": 0
   },
   {
@@ -19324,7 +19316,7 @@
     "on_reading": "ショウ·ビン",
     "kun_reading": "はかり",
     "korean_meaning": "저울",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N2",
     "stroke_count": 0
   },
   {
@@ -19332,7 +19324,7 @@
     "on_reading": "テイ",
     "kun_reading": "はしご",
     "korean_meaning": "사다리",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N2",
     "stroke_count": 0
   },
   {
@@ -19340,7 +19332,7 @@
     "on_reading": "ソウ·シュウ",
     "kun_reading": "ほうき",
     "korean_meaning": "빗자루",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N2",
     "stroke_count": 0
   },
   {
@@ -19348,7 +19340,7 @@
     "on_reading": "テツ·チツ",
     "kun_reading": "めい",
     "korean_meaning": "여자 조카",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N2",
     "stroke_count": 0
   },
   {
@@ -19356,7 +19348,7 @@
     "on_reading": "チョ",
     "kun_reading": "もう.かる·もう.ける",
     "korean_meaning": "돈을 벌다, 쌓다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N2",
     "stroke_count": 0
   },
   {
@@ -19364,7 +19356,7 @@
     "on_reading": "ヒョウ",
     "kun_reading": "もた.れる·よ.る",
     "korean_meaning": "기대다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N2",
     "stroke_count": 0
   },
   {
@@ -19372,7 +19364,7 @@
     "on_reading": "ケン",
     "kun_reading": "やかま.しい·かまびす.しい",
     "korean_meaning": "시끄럽다, 떠들썩하다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N2",
     "stroke_count": 0
   },
   {
@@ -19380,7 +19372,7 @@
     "on_reading": "トウ",
     "kun_reading": "ただ.す",
     "korean_meaning": "바로잡다, 골동품",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19388,7 +19380,7 @@
     "on_reading": "シン",
     "kun_reading": "し.みる·にじ.む",
     "korean_meaning": "스며들다, 번지다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19396,7 +19388,7 @@
     "on_reading": "キョウ",
     "kun_reading": "ひる.む·おび.える",
     "korean_meaning": "겁내다, 주눅 들다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19404,7 +19396,7 @@
     "on_reading": "シュク·イク",
     "kun_reading": "かゆ",
     "korean_meaning": "죽",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19412,7 +19404,7 @@
     "on_reading": "ダ",
     "kun_reading": "しずく",
     "korean_meaning": "물방울",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19420,7 +19412,7 @@
     "on_reading": "サイ",
     "kun_reading": "せがれ",
     "korean_meaning": "아들(겸양)",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19428,7 +19420,7 @@
     "on_reading": "ショウ",
     "kun_reading": "そび.える",
     "korean_meaning": "우뚝 솟다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19436,7 +19428,7 @@
     "on_reading": "テン",
     "kun_reading": "たど.る",
     "korean_meaning": "더듬어 가다, 찾아가다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19444,7 +19436,7 @@
     "on_reading": "ジョウ",
     "kun_reading": "つえ",
     "korean_meaning": "지팡이",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19452,7 +19444,7 @@
     "on_reading": "ゲン",
     "kun_reading": "つぶや.く",
     "korean_meaning": "중얼거리다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19460,7 +19452,7 @@
     "on_reading": "ライ",
     "kun_reading": "つぼみ",
     "korean_meaning": "꽃봉오리",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19468,7 +19460,7 @@
     "on_reading": "カツ",
     "kun_reading": "はず",
     "korean_meaning": "오늬, ~할 리/예정",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19476,7 +19468,7 @@
     "on_reading": "コウ",
     "kun_reading": "わら",
     "korean_meaning": "짚",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19484,7 +19476,7 @@
     "on_reading": "シ",
     "kun_reading": "くそ",
     "korean_meaning": "똥, 배설물",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19492,7 +19484,7 @@
     "on_reading": "タン",
     "kun_reading": "ふけ.る",
     "korean_meaning": "탐닉하다, 빠지다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19500,7 +19492,7 @@
     "on_reading": "ヘキ",
     "kun_reading": "きみ·さ.ける",
     "korean_meaning": "임금, 피하다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19508,7 +19500,7 @@
     "on_reading": "ホウ·ボウ",
     "kun_reading": "あき.れる·ぼ.ける",
     "korean_meaning": "어이없어하다, 멍하다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19516,7 +19508,7 @@
     "on_reading": "コツ",
     "kun_reading": "ほ.れる·ぼ.ける",
     "korean_meaning": "반하다, 황홀하다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19524,7 +19516,7 @@
     "on_reading": "テン",
     "kun_reading": "まと.う·まと.める",
     "korean_meaning": "두르다, 정리하다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19532,7 +19524,7 @@
     "on_reading": "ヒ",
     "kun_reading": "しび.れる",
     "korean_meaning": "저리다, 마비되다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
   },
   {
@@ -19540,7 +19532,71 @@
     "on_reading": "ワイ",
     "kun_reading": "ゆが.む·ひず.む",
     "korean_meaning": "일그러지다, 왜곡되다",
-    "jlpt_level": "NONE",
+    "jlpt_level": "N1",
     "stroke_count": 0
+  },
+  {
+    "character": "呑",
+    "on_reading": "トン·ドン",
+    "kun_reading": "の.む",
+    "korean_meaning": "삼키다, 마시다",
+    "stroke_count": 0,
+    "jlpt_level": "N1"
+  },
+  {
+    "character": "壺",
+    "on_reading": "コ",
+    "kun_reading": "つぼ",
+    "korean_meaning": "항아리, 단지",
+    "stroke_count": 0,
+    "jlpt_level": "N1"
+  },
+  {
+    "character": "惹",
+    "on_reading": "ジャク·ニャク",
+    "kun_reading": "ひ.く",
+    "korean_meaning": "끌다, 일으키다",
+    "stroke_count": 0,
+    "jlpt_level": "N1"
+  },
+  {
+    "character": "捧",
+    "on_reading": "ホウ",
+    "kun_reading": "ささ.げる",
+    "korean_meaning": "받들다, 바치다",
+    "stroke_count": 0,
+    "jlpt_level": "N1"
+  },
+  {
+    "character": "晦",
+    "on_reading": "カイ",
+    "kun_reading": "つごもり·くら.い",
+    "korean_meaning": "그믐, 어둡다",
+    "stroke_count": 0,
+    "jlpt_level": "N1"
+  },
+  {
+    "character": "淹",
+    "on_reading": "エン",
+    "kun_reading": "い.れる·ひた.す",
+    "korean_meaning": "(차를) 우리다, 담그다",
+    "stroke_count": 0,
+    "jlpt_level": "N1"
+  },
+  {
+    "character": "絆",
+    "on_reading": "ハン",
+    "kun_reading": "きずな·ほだ.す",
+    "korean_meaning": "유대, 인연, 얽어매다",
+    "stroke_count": 0,
+    "jlpt_level": "N1"
+  },
+  {
+    "character": "賑",
+    "on_reading": "シン",
+    "kun_reading": "にぎ.わう·にぎ.やか",
+    "korean_meaning": "번화하다, 붐비다",
+    "stroke_count": 0,
+    "jlpt_level": "N1"
   }
 ]

@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS master_meta (
 
 -- 2. 품사 코드 마스터 테이블
 CREATE TABLE IF NOT EXISTS pos_codes (
-    code        TEXT PRIMARY KEY NOT NULL, -- NOUN, VERB_1, VERB_5, VERB_IRR, ADJ_I, ADJ_NA, ADV, PARTICLE, CONJ, INTERJ, PRON, PREFIX_SUFFIX, EXPR, OTHER
+    code        TEXT PRIMARY KEY NOT NULL, -- NOUN, VERB, ADJ_I, ADJ_NA, ADV, PRON, PARTICLE, CONJ, INTERJ, PREFIX_SUFFIX, EXPR, OTHER
     name_ko     TEXT NOT NULL,
     name_ja     TEXT NOT NULL,
     sort_order  INTEGER NOT NULL DEFAULT 0
@@ -67,7 +67,7 @@ CREATE TABLE IF NOT EXISTS hanja (
     character       TEXT PRIMARY KEY NOT NULL,      -- 단일 일본어 한자 (예: 今)
     on_reading      TEXT NOT NULL DEFAULT '',       -- 음독 (가타카나/히라가나, 중점 구분)
     kun_reading     TEXT NOT NULL DEFAULT '',       -- 훈독 (히라가나, 중점 구분)
-    korean_meaning  TEXT NOT NULL DEFAULT '',       -- 한국어 훈음 (예: 이제 금)
+    korean_meaning  TEXT NOT NULL DEFAULT '',       -- 한국어 뜻 풀이 (예: 이제, 나누다)
     stroke_count    INTEGER NOT NULL DEFAULT 0,     -- 획수
     jlpt_level      TEXT NOT NULL DEFAULT 'NONE'    -- N5, N4, N3, N2, N1, NONE
 );

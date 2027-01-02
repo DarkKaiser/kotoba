@@ -1745,7 +1745,7 @@
   },
   {
     "master_id": "N5_0110",
-    "expression": "伯父;叔父さん",
+    "expression": "伯父さん;叔父さん",
     "reading": "おじさん",
     "jlpt_level": "N5",
     "meaning": "아저씨, 삼촌, 외삼촌",
@@ -2193,7 +2193,7 @@
   },
   {
     "master_id": "N5_0138",
-    "expression": "終る",
+    "expression": "終わる",
     "reading": "おわる",
     "jlpt_level": "N5",
     "meaning": "끝나다, 마치다",
@@ -3794,7 +3794,7 @@
   {
     "master_id": "N5_0238",
     "expression": "結婚",
-    "reading": "けっこん(する)",
+    "reading": "けっこん",
     "jlpt_level": "N5",
     "meaning": "결혼(하다)",
     "pos_codes": "NOUN,VERB",
@@ -4610,7 +4610,7 @@
   {
     "master_id": "N5_0289",
     "expression": "散歩",
-    "reading": "さんぽ(する)",
+    "reading": "さんぽ",
     "jlpt_level": "N5",
     "meaning": "산책, 산책하다",
     "pos_codes": "NOUN,VERB",
@@ -4867,7 +4867,7 @@
     "master_id": "N5_0305",
     "expression": "字引",
     "reading": "じびき",
-    "jlpt_level": "N5",
+    "jlpt_level": "N2",
     "meaning": "자전, 사전",
     "pos_codes": "NOUN",
     "examples": [
@@ -5571,7 +5571,7 @@
     "master_id": "N5_0349",
     "expression": "背広",
     "reading": "せびろ",
-    "jlpt_level": "N5",
+    "jlpt_level": "N3",
     "meaning": "양복, 정장",
     "pos_codes": "NOUN",
     "examples": [
@@ -5730,7 +5730,7 @@
   {
     "master_id": "N5_0359",
     "expression": "掃除",
-    "reading": "そうじ(する)",
+    "reading": "そうじ",
     "jlpt_level": "N5",
     "meaning": "청소, 청소하다",
     "pos_codes": "NOUN,VERB",
@@ -5993,7 +5993,7 @@
     "examples": [
       {
         "example_id": "EX_N5_0375_1",
-        "sentence_ruby": "{私|わたし}は{音楽|おんがく}が{大好き|だいすき}です。",
+        "sentence_ruby": "{私|わたし}は{音楽|おんがく}が{大好|だいす}きです。",
         "translation": "저는 음악을 매우 좋아합니다.",
         "sort_order": 0
       }
@@ -6362,7 +6362,7 @@
       {
         "example_id": "EX_N5_0398_1",
         "sentence_ruby": "{段々|だんだん}{暖|あたた}かくなってきました。",
-        "translation": "점점 따뜻해져 왔습니다.",
+        "translation": "점점 따뜻해지고 있습니다.",
         "sort_order": 0
       }
     ]
@@ -7202,7 +7202,7 @@
   {
     "master_id": "N5_0451",
     "expression": "十",
-    "reading": "(〜を)とお",
+    "reading": "とお",
     "jlpt_level": "N5",
     "meaning": "열, 열 개",
     "pos_codes": "NOUN",
@@ -8099,7 +8099,7 @@
     "master_id": "N5_0507",
     "expression": "温い",
     "reading": "ぬるい",
-    "jlpt_level": "N5",
+    "jlpt_level": "N3",
     "meaning": "미지근하다",
     "pos_codes": "ADJ_I",
     "examples": [
@@ -9570,7 +9570,7 @@
   {
     "master_id": "N5_0599",
     "expression": "勉強",
-    "reading": "べんきょう(する)",
+    "reading": "べんきょう",
     "jlpt_level": "N5",
     "meaning": "공부, 공부하다",
     "pos_codes": "NOUN,VERB",
@@ -9645,7 +9645,8 @@
         "translation": "다른 사람에게도 물어보겠습니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "is_active": 0
   },
   {
     "master_id": "N5_0604",
@@ -9953,7 +9954,7 @@
   },
   {
     "master_id": "N5_0623",
-    "expression": "曲る",
+    "expression": "曲がる",
     "reading": "まがる",
     "jlpt_level": "N5",
     "meaning": "돌다, 꺾다, 구부러지다",
@@ -10131,7 +10132,7 @@
     "master_id": "N5_0634",
     "expression": "万年筆",
     "reading": "まんねんひつ",
-    "jlpt_level": "N5",
+    "jlpt_level": "N3",
     "meaning": "만년필",
     "pos_codes": "NOUN",
     "examples": [
@@ -10521,7 +10522,7 @@
     "examples": [
       {
         "example_id": "EX_N5_0658_1",
-        "sentence_ruby": "もう{宿題|しゅくだい}を{終|お}わりましたか。",
+        "sentence_ruby": "もう{宿題|しゅくだい}は{終|お}わりましたか。",
         "translation": "벌써 숙제를 끝냈습니까?",
         "sort_order": 0
       }
@@ -11241,8 +11242,8 @@
     "examples": [
       {
         "example_id": "EX_N5_0703_1",
-        "sentence_ruby": "{今朝|けさ}の{気温|きおん}は{零|れい}に{近|ちか}いです。",
-        "translation": "오늘 아침 기온은 0에 가깝습니다.",
+        "sentence_ruby": "{今朝|けさ}の{気温|きおん}は{零度|れいど}に{近|ちか}いです。",
+        "translation": "오늘 아침 기온은 영도(0도)에 가깝습니다.",
         "sort_order": 0
       }
     ]
@@ -11298,7 +11299,7 @@
   {
     "master_id": "N5_0707",
     "expression": "練習",
-    "reading": "れんしゅう(する)",
+    "reading": "れんしゅう",
     "jlpt_level": "N5",
     "meaning": "연습, 연습하다",
     "pos_codes": "NOUN,VERB",
@@ -11523,7 +11524,7 @@
     "master_id": "N4_0003",
     "expression": "すっと",
     "reading": "すっと",
-    "jlpt_level": "N4",
+    "jlpt_level": "N2",
     "meaning": "쑥, 훌쩍, 선뜻",
     "pos_codes": "ADV",
     "examples": [
@@ -11837,7 +11838,8 @@
         "translation": "선생님께 성함을 여쭈었습니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "is_active": 0
   },
   {
     "master_id": "N4_0023",
@@ -11954,7 +11956,7 @@
   {
     "master_id": "N4_0030",
     "expression": "運動",
-    "reading": "うんどうする",
+    "reading": "うんどう",
     "jlpt_level": "N4",
     "meaning": "운동",
     "pos_codes": "NOUN,VERB",
@@ -12066,7 +12068,7 @@
   {
     "master_id": "N4_0037",
     "expression": "心配",
-    "reading": "しんぱいする",
+    "reading": "しんぱい",
     "jlpt_level": "N4",
     "meaning": "걱정, 염려",
     "pos_codes": "NOUN,VERB,ADJ_NA",
@@ -12841,8 +12843,8 @@
     "examples": [
       {
         "example_id": "EX_N4_0085_1",
-        "sentence_ruby": "ボタンを{押|お}した、するとすぐにお{湯|ゆ}が{出|で}てきました。",
-        "translation": "버튼을 눌렀다, 그러자 곧 뜨거운 물이 나왔습니다.",
+        "sentence_ruby": "ボタンを{押|お}しました。するとすぐにお{湯|ゆ}が{出|で}てきました。",
+        "translation": "버튼을 눌렀습니다. 그러자 곧 뜨거운 물이 나왔습니다.",
         "sort_order": 0
       }
     ]
@@ -12963,7 +12965,7 @@
     "master_id": "N4_0093",
     "expression": "絹",
     "reading": "きぬ",
-    "jlpt_level": "N4",
+    "jlpt_level": "N2",
     "meaning": "비단, 명주",
     "pos_codes": "NOUN",
     "examples": [
@@ -13041,7 +13043,7 @@
   },
   {
     "master_id": "N4_0098",
-    "expression": "落る",
+    "expression": "落ちる",
     "reading": "おちる",
     "jlpt_level": "N4",
     "meaning": "떨어지다, 낙하하다",
@@ -13049,7 +13051,7 @@
     "examples": [
       {
         "example_id": "EX_N4_0098_1",
-        "sentence_ruby": "{机|つくえ}から{ペン|ペン}が{落|お}ちました。",
+        "sentence_ruby": "{机|つくえ}からペンが{落|お}ちました。",
         "translation": "책상에서 펜이 떨어졌습니다.",
         "sort_order": 0
       }
@@ -13187,7 +13189,7 @@
     "master_id": "N4_0107",
     "expression": "致す",
     "reading": "いたす",
-    "jlpt_level": "N4",
+    "jlpt_level": "N2",
     "meaning": "하다(겸양어), 드리다",
     "pos_codes": "VERB",
     "examples": [
@@ -13345,8 +13347,8 @@
   },
   {
     "master_id": "N4_0117",
-    "expression": "パート(タイム)",
-    "reading": "パート(タイム)",
+    "expression": "パートタイム",
+    "reading": "パートタイム",
     "jlpt_level": "N4",
     "meaning": "파트타임, 시간제 근무",
     "pos_codes": "NOUN",
@@ -13357,7 +13359,8 @@
         "translation": "어머니는 낮에 마트에서 시간제 근무를 하고 계십니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "pitch_hint": "약칭: パート"
   },
   {
     "master_id": "N4_0118",
@@ -13410,7 +13413,7 @@
   {
     "master_id": "N4_0121",
     "expression": "出席",
-    "reading": "しゅっせきする",
+    "reading": "しゅっせき",
     "jlpt_level": "N4",
     "meaning": "출석, 출석하다",
     "pos_codes": "NOUN,VERB",
@@ -13473,7 +13476,7 @@
   },
   {
     "master_id": "N4_0125",
-    "expression": "建て",
+    "expression": "～建て",
     "reading": "～だて",
     "jlpt_level": "N4",
     "meaning": "~층, ~채",
@@ -13897,7 +13900,7 @@
     "examples": [
       {
         "example_id": "EX_N4_0151_1",
-        "sentence_ruby": "みんなの前で{間違|まちが}えて{恥|は}ずかしかったです。",
+        "sentence_ruby": "みんなの{前|まえ}で{間違|まちが}えて{恥|は}ずかしかったです。",
         "translation": "모두의 앞에서 실수해서 부끄러웠습니다.",
         "sort_order": 0
       }
@@ -13993,7 +13996,7 @@
     "examples": [
       {
         "example_id": "EX_N4_0157_1",
-        "sentence_ruby": "{犬|いぬ}に向かってボールを{投|な}げました。",
+        "sentence_ruby": "{犬|いぬ}に{向|む}かってボールを{投|な}げました。",
         "translation": "강아지를 향해 공을 던졌습니다.",
         "sort_order": 0
       }
@@ -14002,7 +14005,7 @@
   {
     "master_id": "N4_0158",
     "expression": "故障",
-    "reading": "こしょうする",
+    "reading": "こしょう",
     "jlpt_level": "N4",
     "meaning": "고장, 고장 나다",
     "pos_codes": "NOUN,VERB",
@@ -14185,7 +14188,7 @@
     "examples": [
       {
         "example_id": "EX_N4_0169_1",
-        "sentence_ruby": "お{見舞|みま}いに甘くておいしいぶどうを{買|か}いました。",
+        "sentence_ruby": "お{見舞|みま}いに{甘|あま}くておいしいぶどうを{買|か}いました。",
         "translation": "병문안 선물로 달고 맛있는 포도를 샀습니다.",
         "sort_order": 0
       }
@@ -14210,7 +14213,7 @@
   {
     "master_id": "N4_0171",
     "expression": "準備",
-    "reading": "じゅんびする",
+    "reading": "じゅんび",
     "jlpt_level": "N4",
     "meaning": "준비, 준비하다",
     "pos_codes": "NOUN,VERB",
@@ -14481,8 +14484,8 @@
   },
   {
     "master_id": "N4_0188",
-    "expression": "～(て)しまう",
-    "reading": "～(て)しまう",
+    "expression": "～てしまう",
+    "reading": "～てしまう",
     "jlpt_level": "N4",
     "meaning": "~해 버리다",
     "pos_codes": "EXPR",
@@ -15233,8 +15236,8 @@
   },
   {
     "master_id": "N4_0235",
-    "expression": "いただく",
-    "reading": "頂く",
+    "expression": "頂く",
+    "reading": "いただく",
     "jlpt_level": "N4",
     "meaning": "받다, 먹다, 마시다",
     "pos_codes": "VERB",
@@ -15281,7 +15284,7 @@
   },
   {
     "master_id": "N4_0238",
-    "expression": "答",
+    "expression": "答え",
     "reading": "こたえ",
     "jlpt_level": "N4",
     "meaning": "대답, 답",
@@ -15315,7 +15318,7 @@
     "master_id": "N4_0240",
     "expression": "漬ける",
     "reading": "つける",
-    "jlpt_level": "N4",
+    "jlpt_level": "N2",
     "meaning": "담그다, 절이다",
     "pos_codes": "VERB",
     "examples": [
@@ -15538,7 +15541,7 @@
   {
     "master_id": "N4_0254",
     "expression": "挨拶",
-    "reading": "あいさつする",
+    "reading": "あいさつ",
     "jlpt_level": "N4",
     "meaning": "인사",
     "pos_codes": "NOUN,VERB",
@@ -15906,7 +15909,7 @@
   {
     "master_id": "N4_0277",
     "expression": "運転",
-    "reading": "うんてんする",
+    "reading": "うんてん",
     "jlpt_level": "N4",
     "meaning": "운전, 운전하다",
     "pos_codes": "NOUN,VERB",
@@ -16114,7 +16117,7 @@
   {
     "master_id": "N4_0290",
     "expression": "案内",
-    "reading": "あんないする",
+    "reading": "あんない",
     "jlpt_level": "N4",
     "meaning": "안내, 안내하다",
     "pos_codes": "NOUN,VERB",
@@ -16226,7 +16229,7 @@
   {
     "master_id": "N4_0297",
     "expression": "招待",
-    "reading": "しょうたいする",
+    "reading": "しょうたい",
     "jlpt_level": "N4",
     "meaning": "초대, 초대하다",
     "pos_codes": "NOUN,VERB",
@@ -16305,7 +16308,7 @@
   },
   {
     "master_id": "N4_0302",
-    "expression": "楽む",
+    "expression": "楽しむ",
     "reading": "たのしむ",
     "jlpt_level": "N4",
     "meaning": "즐기다",
@@ -16356,7 +16359,7 @@
     "expression": "おる",
     "reading": "おる",
     "jlpt_level": "N4",
-    "meaning": "있다, 계시다",
+    "meaning": "있다(겸양·정중)",
     "pos_codes": "VERB",
     "examples": [
       {
@@ -16802,7 +16805,7 @@
   {
     "master_id": "N4_0333",
     "expression": "遠慮",
-    "reading": "えんりょする",
+    "reading": "えんりょ",
     "jlpt_level": "N4",
     "meaning": "사양, 사양하다, 조심하다",
     "pos_codes": "NOUN,VERB",
@@ -16962,7 +16965,7 @@
   {
     "master_id": "N4_0343",
     "expression": "入学",
-    "reading": "にゅうがくする",
+    "reading": "にゅうがく",
     "jlpt_level": "N4",
     "meaning": "입학, 입학하다",
     "pos_codes": "NOUN,VERB",
@@ -17170,7 +17173,7 @@
   {
     "master_id": "N4_0356",
     "expression": "生産",
-    "reading": "せいさんする",
+    "reading": "せいさん",
     "jlpt_level": "N4",
     "meaning": "생산, 생산하다",
     "pos_codes": "NOUN,VERB",
@@ -17428,7 +17431,7 @@
     "expression": "伺う",
     "reading": "うかがう",
     "jlpt_level": "N4",
-    "meaning": "여쭙다, 찾아뵙다",
+    "meaning": "여쭙다, 묻다, 찾아뵙다",
     "pos_codes": "VERB",
     "examples": [
       {
@@ -17795,7 +17798,7 @@
     "master_id": "N4_0395",
     "expression": "講堂",
     "reading": "こうどう",
-    "jlpt_level": "N4",
+    "jlpt_level": "N2",
     "meaning": "강당",
     "pos_codes": "NOUN",
     "examples": [
@@ -17906,7 +17909,7 @@
   {
     "master_id": "N4_0402",
     "expression": "計画",
-    "reading": "けいかくする",
+    "reading": "けいかく",
     "jlpt_level": "N4",
     "meaning": "계획, 계획하다",
     "pos_codes": "NOUN,VERB",
@@ -18162,7 +18165,7 @@
   {
     "master_id": "N4_0418",
     "expression": "支度",
-    "reading": "したくする",
+    "reading": "したく",
     "jlpt_level": "N4",
     "meaning": "준비, 채비, 준비하다",
     "pos_codes": "NOUN,VERB",
@@ -18577,8 +18580,8 @@
   },
   {
     "master_id": "N4_0444",
-    "expression": "～(に)よると",
-    "reading": "～(に)よると",
+    "expression": "～によると",
+    "reading": "～によると",
     "jlpt_level": "N4",
     "meaning": "~에 의하면, ~에 따르면",
     "pos_codes": "EXPR",
@@ -18641,7 +18644,7 @@
   },
   {
     "master_id": "N4_0448",
-    "expression": "堅;硬;固い",
+    "expression": "堅い;硬い;固い",
     "reading": "かたい",
     "jlpt_level": "N4",
     "meaning": "딱딱하다, 단단하다, 굳다",
@@ -18914,7 +18917,7 @@
   {
     "master_id": "N4_0465",
     "expression": "放送",
-    "reading": "ほうそうする",
+    "reading": "ほうそう",
     "jlpt_level": "N4",
     "meaning": "방송, 방송하다",
     "pos_codes": "NOUN,VERB",
@@ -19170,8 +19173,8 @@
   {
     "master_id": "N4_0481",
     "expression": "承知",
-    "reading": "しょうちする",
-    "jlpt_level": "N4",
+    "reading": "しょうち",
+    "jlpt_level": "N2",
     "meaning": "승낙, 양해, 알고 있음",
     "pos_codes": "NOUN,VERB",
     "examples": [
@@ -19569,7 +19572,7 @@
   },
   {
     "master_id": "N4_0506",
-    "expression": "下る",
+    "expression": "下がる",
     "reading": "さがる",
     "jlpt_level": "N4",
     "meaning": "내려가다, 떨어지다",
@@ -19746,7 +19749,7 @@
   {
     "master_id": "N4_0517",
     "expression": "退院",
-    "reading": "たいいんする",
+    "reading": "たいいん",
     "jlpt_level": "N4",
     "meaning": "퇴원, 퇴원하다",
     "pos_codes": "NOUN,VERB",
@@ -20082,7 +20085,7 @@
   {
     "master_id": "N4_0538",
     "expression": "世話",
-    "reading": "せわする",
+    "reading": "せわ",
     "jlpt_level": "N4",
     "meaning": "돌봄, 보살핌, 신세",
     "pos_codes": "NOUN,VERB",
@@ -20337,7 +20340,7 @@
   },
   {
     "master_id": "N4_0554",
-    "expression": "落す",
+    "expression": "落とす",
     "reading": "おとす",
     "jlpt_level": "N4",
     "meaning": "떨어뜨리다, 잃어버리다",
@@ -20370,7 +20373,7 @@
   {
     "master_id": "N4_0556",
     "expression": "出発",
-    "reading": "しゅっぱつする",
+    "reading": "しゅっぱつ",
     "jlpt_level": "N4",
     "meaning": "출발, 출발하다",
     "pos_codes": "NOUN,VERB",
@@ -20386,8 +20389,8 @@
   {
     "master_id": "N4_0557",
     "expression": "拝見",
-    "reading": "はいけんする",
-    "jlpt_level": "N4",
+    "reading": "はいけん",
+    "jlpt_level": "N2",
     "meaning": "삼가 봄, 뵘",
     "pos_codes": "NOUN,VERB",
     "examples": [
@@ -20465,16 +20468,16 @@
   },
   {
     "master_id": "N4_0562",
-    "expression": "回る、回す",
-    "reading": "まわる、まわす",
+    "expression": "回る",
+    "reading": "まわる",
     "jlpt_level": "N4",
-    "meaning": "돌다, 돌리다",
+    "meaning": "돌다, 회전하다",
     "pos_codes": "VERB",
     "examples": [
       {
         "example_id": "EX_N4_0562_1",
-        "sentence_ruby": "{鍵|かぎ}を{右|みぎ}に{回|まわ}してドアを{開|あ}けます。",
-        "translation": "열쇠를 오른쪽으로 돌려 문을 엽니다.",
+        "sentence_ruby": "{地球|ちきゅう}は{太陽|たいよう}の{周|まわ}りを{回|まわ}っています。",
+        "translation": "지구는 태양의 주위를 돌고 있습니다.",
         "sort_order": 0
       }
     ]
@@ -20561,8 +20564,8 @@
   },
   {
     "master_id": "N4_0568",
-    "expression": "スーパー(マーケット)",
-    "reading": "スーパー(マーケット)",
+    "expression": "スーパーマーケット",
+    "reading": "スーパーマーケット",
     "jlpt_level": "N4",
     "meaning": "슈퍼마켓",
     "pos_codes": "NOUN",
@@ -20573,7 +20576,8 @@
         "translation": "돌아오는 길에 슈퍼마켓에서 우유를 샀습니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "pitch_hint": "약칭: スーパー"
   },
   {
     "master_id": "N4_0569",
@@ -20881,8 +20885,8 @@
   },
   {
     "master_id": "N4_0588",
-    "expression": "～(に)ついて",
-    "reading": "～(に)ついて",
+    "expression": "～について",
+    "reading": "～について",
     "jlpt_level": "N4",
     "meaning": "~에 대해, ~에 관하여",
     "pos_codes": "EXPR",
@@ -20932,7 +20936,7 @@
     "expression": "優しい",
     "reading": "やさしい",
     "jlpt_level": "N4",
-    "meaning": "친절하다, 상냥하다, 쉽다",
+    "meaning": "친절하다, 상냥하다, 다정하다",
     "pos_codes": "ADJ_I",
     "examples": [
       {
@@ -21026,7 +21030,7 @@
   {
     "master_id": "N4_0597",
     "expression": "経験",
-    "reading": "けいけんする",
+    "reading": "けいけん",
     "jlpt_level": "N4",
     "meaning": "경험, 경험하다",
     "pos_codes": "NOUN,VERB",
@@ -21249,7 +21253,7 @@
   },
   {
     "master_id": "N4_0611",
-    "expression": "真中",
+    "expression": "真ん中",
     "reading": "まんなか",
     "jlpt_level": "N4",
     "meaning": "한가운데, 중앙",
@@ -21426,7 +21430,7 @@
   {
     "master_id": "N4_0622",
     "expression": "入院",
-    "reading": "にゅういんする",
+    "reading": "にゅういん",
     "jlpt_level": "N4",
     "meaning": "입원, 입원하다",
     "pos_codes": "NOUN,VERB",
@@ -21538,7 +21542,7 @@
   {
     "master_id": "N4_0629",
     "expression": "相談",
-    "reading": "そうだんする",
+    "reading": "そうだん",
     "jlpt_level": "N4",
     "meaning": "상담, 의논",
     "pos_codes": "NOUN,VERB",
@@ -21634,7 +21638,7 @@
   {
     "master_id": "N4_0635",
     "expression": "食事",
-    "reading": "しょくじする",
+    "reading": "しょくじ",
     "jlpt_level": "N4",
     "meaning": "식사, 식사하다",
     "pos_codes": "NOUN,VERB",
@@ -21657,8 +21661,8 @@
     "examples": [
       {
         "example_id": "EX_N4_0636_1",
-        "sentence_ruby": "みなさんの{陰|かげ}ではなく、お{陰|かげ}で{合格|ごうかく}しました。",
-        "translation": "여러분 덕분에 합격했습니다.",
+        "sentence_ruby": "みなさんのお{陰|かげ}で{試験|しけん}に{合格|ごうかく}しました。",
+        "translation": "여러분 덕분에 시험에 합격했습니다.",
         "sort_order": 0
       }
     ]
@@ -21778,7 +21782,7 @@
   {
     "master_id": "N4_0644",
     "expression": "生活",
-    "reading": "せいかつする",
+    "reading": "せいかつ",
     "jlpt_level": "N4",
     "meaning": "생활, 생활하다",
     "pos_codes": "NOUN,VERB",
@@ -21907,7 +21911,7 @@
     "master_id": "N4_0652",
     "expression": "木綿",
     "reading": "もめん",
-    "jlpt_level": "N4",
+    "jlpt_level": "N2",
     "meaning": "무명, 면",
     "pos_codes": "NOUN",
     "examples": [
@@ -21922,7 +21926,7 @@
   {
     "master_id": "N4_0653",
     "expression": "輸出",
-    "reading": "ゆしゅつする",
+    "reading": "ゆしゅつ",
     "jlpt_level": "N4",
     "meaning": "수출, 수출하다",
     "pos_codes": "NOUN,VERB",
@@ -21955,7 +21959,7 @@
     "master_id": "N4_0655",
     "expression": "すり",
     "reading": "すり",
-    "jlpt_level": "N4",
+    "jlpt_level": "N2",
     "meaning": "소매치기",
     "pos_codes": "NOUN",
     "examples": [
@@ -22083,7 +22087,7 @@
     "master_id": "N4_0663",
     "expression": "電報",
     "reading": "でんぽう",
-    "jlpt_level": "N4",
+    "jlpt_level": "N2",
     "meaning": "전보",
     "pos_codes": "NOUN",
     "examples": [
@@ -22171,6 +22175,22 @@
         "example_id": "EX_N4_0668_1",
         "sentence_ruby": "{来年|らいねん}から{社会|しゃかい}に{出|で}て{働|はたら}きます。",
         "translation": "내년부터 사회에 나가 일합니다.",
+        "sort_order": 0
+      }
+    ]
+  },
+  {
+    "master_id": "N4_0669",
+    "expression": "回す",
+    "reading": "まわす",
+    "meaning": "돌리다, 회전시키다",
+    "jlpt_level": "N4",
+    "pos_codes": "VERB",
+    "examples": [
+      {
+        "example_id": "EX_N4_0669_1",
+        "sentence_ruby": "{鍵|かぎ}を{右|みぎ}に{回|まわ}してドアを{開|あ}けます。",
+        "translation": "열쇠를 오른쪽으로 돌려 문을 엽니다.",
         "sort_order": 0
       }
     ]
@@ -22609,7 +22629,7 @@
   },
   {
     "master_id": "N3_0028",
-    "expression": "支払",
+    "expression": "支払い",
     "reading": "しはらい",
     "jlpt_level": "N3",
     "meaning": "지불, 지급",
@@ -22641,8 +22661,8 @@
   },
   {
     "master_id": "N3_0030",
-    "expression": "しまった(かん)",
-    "reading": "しまった(かん)",
+    "expression": "しまった",
+    "reading": "しまった",
     "jlpt_level": "N3",
     "meaning": "아차, 큰일났다",
     "pos_codes": "INTERJ",
@@ -22777,7 +22797,7 @@
     "examples": [
       {
         "example_id": "EX_N3_0038_1",
-        "sentence_ruby": "{朝|あさ}は{道路|どうろ}が{渋滞|じゅうたい}して{遅|おそ}れました。",
+        "sentence_ruby": "{朝|あさ}は{道路|どうろ}が{渋滞|じゅうたい}して{遅|おく}れました。",
         "translation": "아침에는 도로가 정체되어 늦었습니다.",
         "sort_order": 0
       }
@@ -23193,8 +23213,8 @@
     "examples": [
       {
         "example_id": "EX_N3_0064_1",
-        "sentence_ruby": "{災害|さいがい}に{備|そな}えて{食糧|しょくりょう}を{準備|じゅんび}しておく。",
-        "translation": "재해에 대비해 식량을 준비해 두다.",
+        "sentence_ruby": "{災害|さいがい}に{備|そな}えて{食糧|しょくりょう}を{準備|じゅんび}しておきます。",
+        "translation": "재해에 대비해 식량을 준비해 둡니다.",
         "sort_order": 0
       }
     ]
@@ -23645,7 +23665,8 @@
         "translation": "방 구석에 작은 책상을 놓았습니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "is_active": 0
   },
   {
     "master_id": "N3_0093",
@@ -23971,7 +23992,7 @@
     "master_id": "N3_0113",
     "expression": "アイスクリーム",
     "reading": "アイスクリーム",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "아이스크림",
     "pos_codes": "NOUN",
     "examples": [
@@ -24004,7 +24025,7 @@
     "expression": "アウト",
     "reading": "アウト",
     "jlpt_level": "N3",
-    "meaning": "아웃, 외출",
+    "meaning": "아웃(스포츠), 탈락, 불가",
     "pos_codes": "NOUN",
     "examples": [
       {
@@ -24057,8 +24078,8 @@
     "examples": [
       {
         "example_id": "EX_N3_0118_1",
-        "sentence_ruby": "{夜|よ}が{明|あ}けて、{外|そと}がだんだん{明|あか}るくなってきた。",
-        "translation": "날이 밝아 밖이 점점 환해져 왔다.",
+        "sentence_ruby": "{夜|よ}が{明|あ}けて、{外|そと}がだんだん{明|あか}るくなってきました。",
+        "translation": "날이 밝아 밖이 점점 환해졌습니다.",
         "sort_order": 0
       }
     ]
@@ -24269,7 +24290,8 @@
         "translation": "마당 구석에 오래된 우물이 있습니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "is_active": 0
   },
   {
     "master_id": "N3_0132",
@@ -24387,7 +24409,7 @@
     "master_id": "N3_0139",
     "expression": "いけない",
     "reading": "いけない",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "안 되다, 나쁘다",
     "pos_codes": "EXPR,ADJ_I",
     "examples": [
@@ -24675,7 +24697,7 @@
     "master_id": "N3_0157",
     "expression": "否",
     "reading": "いや",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "아니요, 거부, 부정",
     "pos_codes": "INTERJ,NOUN",
     "examples": [
@@ -24714,7 +24736,7 @@
       {
         "example_id": "EX_N3_0159_1",
         "sentence_ruby": "この{地域|ちいき}では{医療|いりょう}の{充実|じゅうじつ}が{求|もと}められています。",
-        "translation": "이 지역에서는 의료의 충실화가 요구되고 있습니다.",
+        "translation": "이 지역에서는 의료 서비스 확충이 요구되고 있습니다.",
         "sort_order": 0
       }
     ]
@@ -24787,7 +24809,7 @@
     "master_id": "N3_0164",
     "expression": "魚",
     "reading": "うお",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "물고기, 생선",
     "pos_codes": "NOUN",
     "examples": [
@@ -24819,7 +24841,7 @@
     "master_id": "N3_0166",
     "expression": "牛",
     "reading": "うし",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "소",
     "pos_codes": "NOUN",
     "examples": [
@@ -24899,7 +24921,7 @@
     "master_id": "N3_0171",
     "expression": "馬",
     "reading": "うま",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "말",
     "pos_codes": "NOUN",
     "examples": [
@@ -24963,7 +24985,7 @@
     "master_id": "N3_0175",
     "expression": "柄",
     "reading": "え",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "자루, 손잡이",
     "pos_codes": "NOUN",
     "examples": [
@@ -25043,7 +25065,7 @@
     "master_id": "N3_0180",
     "expression": "円",
     "reading": "えん",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "원, 엔(화폐 단위)",
     "pos_codes": "NOUN",
     "examples": [
@@ -25283,7 +25305,7 @@
     "master_id": "N3_0195",
     "expression": "男の人",
     "reading": "おとこのひと",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "남자, 남성",
     "pos_codes": "NOUN",
     "examples": [
@@ -26013,7 +26035,8 @@
         "translation": "햇볕이 강해서 모자를 씁니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "is_active": 0
   },
   {
     "master_id": "N3_0241",
@@ -26129,7 +26152,7 @@
   },
   {
     "master_id": "N3_0248",
-    "expression": "代る",
+    "expression": "代わる",
     "reading": "かわる",
     "jlpt_level": "N3",
     "meaning": "대신하다, 교대하다",
@@ -26931,7 +26954,7 @@
     "master_id": "N3_0298",
     "expression": "汲む",
     "reading": "くむ",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "긷다, 푸다, 헤아리다",
     "pos_codes": "VERB",
     "examples": [
@@ -26947,7 +26970,7 @@
     "master_id": "N3_0299",
     "expression": "位",
     "reading": "くらい",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "정도, 쯤, 지위",
     "pos_codes": "NOUN,PARTICLE",
     "examples": [
@@ -26977,15 +27000,15 @@
   },
   {
     "master_id": "N3_0301",
-    "expression": "グランド",
-    "reading": "グランド",
+    "expression": "グラウンド",
+    "reading": "グラウンド",
     "jlpt_level": "N3",
     "meaning": "운동장, 그라운드",
     "pos_codes": "NOUN",
     "examples": [
       {
         "example_id": "EX_N3_0301_1",
-        "sentence_ruby": "{放課後|ほうかご}にみんなでグランドで{練習|れんしゅう}します。",
+        "sentence_ruby": "{放課後|ほうかご}にみんなでグラウンドで{練習|れんしゅう}します。",
         "translation": "방과 후에 다 함께 운동장에서 연습합니다.",
         "sort_order": 0
       }
@@ -26995,7 +27018,7 @@
     "master_id": "N3_0302",
     "expression": "クリスマス",
     "reading": "クリスマス",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "크리스마스",
     "pos_codes": "NOUN",
     "examples": [
@@ -27043,7 +27066,7 @@
     "master_id": "N3_0305",
     "expression": "咥える",
     "reading": "くわえる",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "입에 물다",
     "pos_codes": "VERB",
     "examples": [
@@ -27075,7 +27098,7 @@
     "master_id": "N3_0307",
     "expression": "郡",
     "reading": "ぐん",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "군",
     "pos_codes": "NOUN,PREFIX_SUFFIX",
     "examples": [
@@ -27891,7 +27914,7 @@
     "master_id": "N3_0358",
     "expression": "こんにちは",
     "reading": "こんにちは",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "안녕하세요",
     "pos_codes": "INTERJ",
     "examples": [
@@ -28035,7 +28058,7 @@
     "master_id": "N3_0367",
     "expression": "酒",
     "reading": "さけ",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "술",
     "pos_codes": "NOUN",
     "examples": [
@@ -28179,7 +28202,7 @@
     "master_id": "N3_0376",
     "expression": "丸",
     "reading": "まる",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "원, 동그라미",
     "pos_codes": "NOUN",
     "examples": [
@@ -28291,7 +28314,7 @@
     "master_id": "N3_0383",
     "expression": "明後日",
     "reading": "みょうごにち",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "모레",
     "pos_codes": "NOUN",
     "examples": [
@@ -28562,14 +28585,14 @@
   {
     "master_id": "N3_0400",
     "expression": "文字",
-    "reading": "もんじ",
+    "reading": "もじ",
     "jlpt_level": "N3",
     "meaning": "문자, 글자",
     "pos_codes": "NOUN",
     "examples": [
       {
         "example_id": "EX_N3_0400_1",
-        "sentence_ruby": "{古|ふる}い{本|ほん}に{書|か}かれた{文字|もんじ}を{読|よ}み{解|と}きました。",
+        "sentence_ruby": "{古|ふる}い{本|ほん}に{書|か}かれた{文字|もじ}を{読|よ}み{解|と}きました。",
         "translation": "오래된 책에 적힌 문자를 해독했습니다.",
         "sort_order": 0
       }
@@ -29059,14 +29082,14 @@
     "master_id": "N3_0431",
     "expression": "より",
     "reading": "より",
-    "jlpt_level": "N3",
-    "meaning": "꼬임, 꼰 가닥",
-    "pos_codes": "NOUN",
+    "jlpt_level": "N4",
+    "meaning": "~보다, ~부터",
+    "pos_codes": "PARTICLE",
     "examples": [
       {
         "example_id": "EX_N3_0431_1",
-        "sentence_ruby": "{丈夫|じょうぶ}にするため{糸|いと}によりをかける。",
-        "translation": "튼튼하게 하기 위해 실에 꼬임을 준다.",
+        "sentence_ruby": "{今日|きょう}は{昨日|きのう}より{暖|あたた}かいです。",
+        "translation": "오늘은 어제보다 따뜻합니다.",
         "sort_order": 0
       }
     ]
@@ -29089,9 +29112,9 @@
   },
   {
     "master_id": "N3_0433",
-    "expression": "来",
+    "expression": "来～",
     "reading": "らい～",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "다음, 오는",
     "pos_codes": "PREFIX_SUFFIX",
     "examples": [
@@ -29619,7 +29642,7 @@
     "master_id": "N3_0466",
     "expression": "加味",
     "reading": "かみ",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "가미, 고려하여 더함",
     "pos_codes": "NOUN,VERB",
     "examples": [
@@ -29651,7 +29674,7 @@
     "master_id": "N3_0468",
     "expression": "刊行",
     "reading": "かんこう",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "간행, 발간",
     "pos_codes": "NOUN,VERB",
     "examples": [
@@ -29683,7 +29706,7 @@
     "master_id": "N3_0470",
     "expression": "季刊",
     "reading": "きかん",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "계간",
     "pos_codes": "NOUN",
     "examples": [
@@ -29715,7 +29738,7 @@
     "master_id": "N3_0472",
     "expression": "丘陵",
     "reading": "きゅうりょう",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "구릉, 언덕",
     "pos_codes": "NOUN",
     "examples": [
@@ -29779,7 +29802,7 @@
     "master_id": "N3_0476",
     "expression": "計器",
     "reading": "けいき",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "계기, 계측기",
     "pos_codes": "NOUN",
     "examples": [
@@ -29811,7 +29834,7 @@
     "master_id": "N3_0478",
     "expression": "決行",
     "reading": "けっこう",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "결행, 단행",
     "pos_codes": "NOUN,VERB",
     "examples": [
@@ -29843,7 +29866,7 @@
     "master_id": "N3_0480",
     "expression": "拘束",
     "reading": "こうそく",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "구속, 속박",
     "pos_codes": "NOUN,VERB",
     "examples": [
@@ -30125,7 +30148,8 @@
         "translation": "그는 음악을 듣고, 그리고 책을 읽는 것을 좋아한다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "is_active": 0
   },
   {
     "master_id": "N3_0498",
@@ -30137,8 +30161,8 @@
     "examples": [
       {
         "example_id": "EX_N3_0498_1",
-        "sentence_ruby": "{彼女|かのじょ}は{お母|かあ}さんにそっくりだ。",
-        "translation": "그녀는 어머니를 꼭 닮았다.",
+        "sentence_ruby": "{彼女|かのじょ}はお{母|かあ}さんにそっくりです。",
+        "translation": "그녀는 어머니를 꼭 닮았습니다.",
         "sort_order": 0
       }
     ]
@@ -30467,7 +30491,7 @@
     "master_id": "N3_0519",
     "expression": "タオル",
     "reading": "タオル",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "수건, 타월",
     "pos_codes": "NOUN",
     "examples": [
@@ -31185,7 +31209,7 @@
   },
   {
     "master_id": "N3_0564",
-    "expression": "付合う",
+    "expression": "付き合う",
     "reading": "つきあう",
     "jlpt_level": "N3",
     "meaning": "사귀다, 어울리다, 교제하다",
@@ -31193,7 +31217,7 @@
     "examples": [
       {
         "example_id": "EX_N3_0564_1",
-        "sentence_ruby": "{彼|かれ}とは{長|なが}い{間|あいだ}{付|つ}{合|あ}っています。",
+        "sentence_ruby": "{彼|かれ}とは{長|なが}い{間|あいだ}{付|つ}き{合|あ}っています。",
         "translation": "그와는 오랫동안 사귀고(교제하고) 있습니다.",
         "sort_order": 0
       }
@@ -31603,7 +31627,7 @@
     "master_id": "N3_0590",
     "expression": "銅貨",
     "reading": "どうか",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "동전, 동화",
     "pos_codes": "NOUN",
     "examples": [
@@ -31635,7 +31659,7 @@
     "master_id": "N3_0592",
     "expression": "どうぞよろしく",
     "reading": "どうぞよろしく",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "잘 부탁드립니다",
     "pos_codes": "EXPR",
     "examples": [
@@ -32173,7 +32197,8 @@
         "translation": "내년부터 대학생이 됩니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "is_active": 0
   },
   {
     "master_id": "N3_0626",
@@ -32259,7 +32284,7 @@
     "master_id": "N3_0631",
     "expression": "日本",
     "reading": "にっぽん",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "일본",
     "pos_codes": "NOUN",
     "examples": [
@@ -32435,7 +32460,7 @@
     "master_id": "N3_0642",
     "expression": "軒",
     "reading": "のき",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "처마",
     "pos_codes": "NOUN",
     "examples": [
@@ -32578,14 +32603,14 @@
   {
     "master_id": "N3_0651",
     "expression": "梅雨",
-    "reading": "ばいう",
+    "reading": "つゆ",
     "jlpt_level": "N3",
     "meaning": "장마",
     "pos_codes": "NOUN",
     "examples": [
       {
         "example_id": "EX_N3_0651_1",
-        "sentence_ruby": "{梅雨|ばいう}の{時期|じき}は{洗濯物|せんたくもの}がなかなか{乾|かわ}きません。",
+        "sentence_ruby": "{梅雨|つゆ}の{時期|じき}は{洗濯物|せんたくもの}がなかなか{乾|かわ}きません。",
         "translation": "장마철에는 빨래가 좀처럼 마르지 않습니다.",
         "sort_order": 0
       }
@@ -32633,7 +32658,7 @@
     "examples": [
       {
         "example_id": "EX_N3_0654_1",
-        "sentence_ruby": "{毎年|まいとし}お{盆|ぼん}に{お墓|はか}へお{参|まい}りに{行|い}きます。",
+        "sentence_ruby": "{毎年|まいとし}お{盆|ぼん}にお{墓|はか}へお{参|まい}りに{行|い}きます。",
         "translation": "매년 오본에 성묘하러 갑니다.",
         "sort_order": 0
       }
@@ -33123,7 +33148,7 @@
     "master_id": "N3_0685",
     "expression": "独り",
     "reading": "ひとり",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "혼자, 독신",
     "pos_codes": "NOUN,ADV",
     "examples": [
@@ -33466,7 +33491,7 @@
       {
         "example_id": "EX_N3_0706_1",
         "sentence_ruby": "{台風|たいふう}で{電車|でんしゃ}が{不通|ふつう}になりました。",
-        "translation": "태풍으로 전철이 불통되었습니다.",
+        "translation": "태풍으로 전철 운행이 중단되었습니다.",
         "sort_order": 0
       }
     ]
@@ -33699,7 +33724,7 @@
     "master_id": "N3_0721",
     "expression": "方",
     "reading": "ほう",
-    "jlpt_level": "N3",
+    "jlpt_level": "N5",
     "meaning": "쪽, 편",
     "pos_codes": "NOUN",
     "examples": [
@@ -33875,7 +33900,7 @@
     "master_id": "N3_0732",
     "expression": "堀",
     "reading": "ほり",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "해자, 수로",
     "pos_codes": "NOUN",
     "examples": [
@@ -34131,7 +34156,7 @@
     "master_id": "N3_0748",
     "expression": "柵",
     "reading": "さく",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "울타리, 난간",
     "pos_codes": "NOUN",
     "examples": [
@@ -34147,7 +34172,7 @@
     "master_id": "N3_0749",
     "expression": "裁く",
     "reading": "さばく",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "재판하다, 심판하다",
     "pos_codes": "VERB",
     "examples": [
@@ -34179,7 +34204,7 @@
     "master_id": "N3_0751",
     "expression": "磁気",
     "reading": "じき",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "자기, 자성",
     "pos_codes": "NOUN",
     "examples": [
@@ -34227,7 +34252,7 @@
     "master_id": "N3_0754",
     "expression": "衆",
     "reading": "しゅう",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "대중, 무리, 중",
     "pos_codes": "NOUN,PREFIX_SUFFIX",
     "examples": [
@@ -34291,7 +34316,7 @@
     "master_id": "N3_0758",
     "expression": "女史",
     "reading": "じょし",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "여사",
     "pos_codes": "NOUN,PREFIX_SUFFIX",
     "examples": [
@@ -34403,7 +34428,7 @@
     "master_id": "N3_0765",
     "expression": "膳",
     "reading": "ぜん",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "밥상, 쟁반, 그릇",
     "pos_codes": "NOUN,PREFIX_SUFFIX",
     "examples": [
@@ -34451,7 +34476,7 @@
     "master_id": "N3_0768",
     "expression": "僧",
     "reading": "そう",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "승려, 스님",
     "pos_codes": "NOUN",
     "examples": [
@@ -34515,7 +34540,7 @@
     "master_id": "N3_0772",
     "expression": "盾",
     "reading": "たて",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "방패",
     "pos_codes": "NOUN",
     "examples": [
@@ -34547,7 +34572,7 @@
     "master_id": "N3_0774",
     "expression": "対",
     "reading": "つい",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "한 쌍, 한 짝",
     "pos_codes": "NOUN,PREFIX_SUFFIX",
     "examples": [
@@ -34627,7 +34652,7 @@
     "master_id": "N3_0779",
     "expression": "棟",
     "reading": "とう",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "동, 건물 채, 지붕 마루",
     "pos_codes": "NOUN,PREFIX_SUFFIX",
     "examples": [
@@ -34675,7 +34700,7 @@
     "master_id": "N3_0782",
     "expression": "供",
     "reading": "とも",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "수행, 동행, 시종",
     "pos_codes": "NOUN",
     "examples": [
@@ -34738,7 +34763,7 @@
   {
     "master_id": "N3_0786",
     "expression": "～敗",
-    "reading": "はい",
+    "reading": "～はい",
     "jlpt_level": "N3",
     "meaning": "~패",
     "pos_codes": "PREFIX_SUFFIX",
@@ -34771,7 +34796,7 @@
     "master_id": "N3_0788",
     "expression": "判",
     "reading": "はん",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "판형, 판, 도장",
     "pos_codes": "NOUN,PREFIX_SUFFIX",
     "examples": [
@@ -34787,7 +34812,7 @@
     "master_id": "N3_0789",
     "expression": "碑",
     "reading": "ひ",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "비, 비석",
     "pos_codes": "NOUN",
     "examples": [
@@ -34915,7 +34940,7 @@
     "master_id": "N3_0797",
     "expression": "優",
     "reading": "ゆう",
-    "jlpt_level": "N3",
+    "jlpt_level": "N1",
     "meaning": "우, 우수함, 최상 등급",
     "pos_codes": "NOUN",
     "examples": [
@@ -34977,8 +35002,8 @@
   },
   {
     "master_id": "N2_0001",
-    "expression": "〜(まる)ごと",
-    "reading": "〜(まる)ごと",
+    "expression": "～ごと",
+    "reading": "～ごと",
     "jlpt_level": "N2",
     "meaning": "~통째로, ~채로",
     "pos_codes": "PREFIX_SUFFIX",
@@ -34989,12 +35014,13 @@
         "translation": "큰 토마토를 통째로 먹었습니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "pitch_hint": "예: まるごと"
   },
   {
     "master_id": "N2_0002",
-    "expression": "〜(日本)式",
-    "reading": "～(にほん)しき",
+    "expression": "～式",
+    "reading": "～しき",
     "jlpt_level": "N2",
     "meaning": "~식, ~방식",
     "pos_codes": "PREFIX_SUFFIX",
@@ -35005,12 +35031,14 @@
         "translation": "일본식 인사를 외웠습니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "pitch_hint": "예: 日本式",
+    "is_active": 0
   },
   {
     "master_id": "N2_0003",
-    "expression": "～いち(にほんいち)",
-    "reading": "～いち(にほんいち)",
+    "expression": "～いち",
+    "reading": "～いち",
     "jlpt_level": "N2",
     "meaning": "~제일, ~에서 최고",
     "pos_codes": "PREFIX_SUFFIX",
@@ -35021,13 +35049,14 @@
         "translation": "후지산은 일본에서 가장 높은 산입니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "pitch_hint": "예: 日本一"
   },
   {
     "master_id": "N2_0004",
     "expression": "～日",
     "reading": "～か",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "~일",
     "pos_codes": "PREFIX_SUFFIX",
     "examples": [
@@ -35091,7 +35120,7 @@
     "master_id": "N2_0008",
     "expression": "～間",
     "reading": "～かん",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "~간, ~동안",
     "pos_codes": "PREFIX_SUFFIX",
     "examples": [
@@ -35107,7 +35136,7 @@
     "master_id": "N2_0009",
     "expression": "～館",
     "reading": "～かん",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "~관",
     "pos_codes": "PREFIX_SUFFIX",
     "examples": [
@@ -35395,7 +35424,7 @@
     "master_id": "N2_0027",
     "expression": "～過ぎる",
     "reading": "～すぎる",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "너무 ~하다, 지나치게 ~하다",
     "pos_codes": "PREFIX_SUFFIX,VERB",
     "examples": [
@@ -35443,7 +35472,7 @@
     "master_id": "N2_0030",
     "expression": "～足",
     "reading": "～そく",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "~켤레",
     "pos_codes": "PREFIX_SUFFIX",
     "examples": [
@@ -35539,7 +35568,7 @@
     "master_id": "N2_0036",
     "expression": "～点",
     "reading": "～てん",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "~점",
     "pos_codes": "PREFIX_SUFFIX",
     "examples": [
@@ -35683,7 +35712,7 @@
     "master_id": "N2_0045",
     "expression": "～みたい",
     "reading": "～みたい",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "~같다, ~인 듯하다",
     "pos_codes": "PREFIX_SUFFIX,ADJ_NA",
     "examples": [
@@ -36227,7 +36256,7 @@
     "master_id": "N2_0079",
     "expression": "いってまいります",
     "reading": "いってまいります",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "다녀오겠습니다",
     "pos_codes": "EXPR",
     "examples": [
@@ -36369,7 +36398,7 @@
   },
   {
     "master_id": "N2_0088",
-    "expression": "受取",
+    "expression": "受け取り",
     "reading": "うけとり",
     "jlpt_level": "N2",
     "meaning": "영수증, 수령",
@@ -36481,7 +36510,7 @@
   },
   {
     "master_id": "N2_0095",
-    "expression": "売上",
+    "expression": "売り上げ",
     "reading": "うりあげ",
     "jlpt_level": "N2",
     "meaning": "매출, 매상",
@@ -36563,7 +36592,7 @@
     "master_id": "N2_0100",
     "expression": "ええと",
     "reading": "ええと",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "음, 저기, 그러니까",
     "pos_codes": "INTERJ",
     "examples": [
@@ -36739,7 +36768,7 @@
     "master_id": "N2_0111",
     "expression": "お帰り",
     "reading": "おかえり",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "귀가, 돌아옴, 어서 오세요",
     "pos_codes": "NOUN,EXPR",
     "examples": [
@@ -36755,7 +36784,7 @@
     "master_id": "N2_0112",
     "expression": "おかげさまで",
     "reading": "おかげさまで",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "덕분에, 덕택에",
     "pos_codes": "EXPR",
     "examples": [
@@ -36877,14 +36906,15 @@
         "translation": "옆집 아저씨가 채소를 주셨습니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "is_active": 0
   },
   {
     "master_id": "N2_0120",
     "expression": "お世話になりました",
     "reading": "おせわになりました",
-    "jlpt_level": "N2",
-    "meaning": "신세를 졌습니다,お世話になりました -> 신세를 졌습니다, 그동안 감사했습니다",
+    "jlpt_level": "N4",
+    "meaning": "신세를 졌습니다, 그동안 감사했습니다",
     "pos_codes": "EXPR",
     "examples": [
       {
@@ -36931,7 +36961,7 @@
     "master_id": "N2_0123",
     "expression": "お願いします",
     "reading": "おねがいします",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "부탁합니다, 부탁드립니다",
     "pos_codes": "EXPR",
     "examples": [
@@ -36963,7 +36993,7 @@
     "master_id": "N2_0125",
     "expression": "おはよう",
     "reading": "おはよう",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "안녕, 좋은 아침",
     "pos_codes": "EXPR",
     "examples": [
@@ -36979,7 +37009,7 @@
     "master_id": "N2_0126",
     "expression": "お待たせしました",
     "reading": "おまたせしました",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "오래 기다리셨습니다",
     "pos_codes": "EXPR",
     "examples": [
@@ -37037,13 +37067,14 @@
         "translation": "바다를 향해 힘껏 소리쳤습니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "is_active": 0
   },
   {
     "master_id": "N2_0130",
     "expression": "お休み",
     "reading": "おやすみ",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "휴일, 결석, 안녕히 주무세요",
     "pos_codes": "NOUN,EXPR",
     "examples": [
@@ -37107,7 +37138,7 @@
     "master_id": "N2_0134",
     "expression": "女の人",
     "reading": "おんなのひと",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "여자, 여성",
     "pos_codes": "NOUN",
     "examples": [
@@ -37281,7 +37312,7 @@
   },
   {
     "master_id": "N2_0145",
-    "expression": "書取",
+    "expression": "書き取り",
     "reading": "かきとり",
     "jlpt_level": "N2",
     "meaning": "받아쓰기",
@@ -37443,7 +37474,7 @@
     "master_id": "N2_0155",
     "expression": "かしこまりました",
     "reading": "かしこまりました",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "알겠습니다, 잘 알겠습니다",
     "pos_codes": "EXPR",
     "examples": [
@@ -37539,7 +37570,7 @@
     "master_id": "N2_0161",
     "expression": "かたかな",
     "reading": "かたかな",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "가타카나",
     "pos_codes": "NOUN",
     "examples": [
@@ -37681,8 +37712,8 @@
   },
   {
     "master_id": "N2_0170",
-    "expression": "かび(～がはえる)",
-    "reading": "かび(～がはえる)",
+    "expression": "かび",
+    "reading": "かび",
     "jlpt_level": "N2",
     "meaning": "곰팡이",
     "pos_codes": "NOUN",
@@ -37693,7 +37724,8 @@
         "translation": "장마철에는 빵에 곰팡이가 피기 쉽습니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "pitch_hint": "かびが生える"
   },
   {
     "master_id": "N2_0171",
@@ -37715,7 +37747,7 @@
     "master_id": "N2_0172",
     "expression": "神様",
     "reading": "かみさま",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "신, 하느님",
     "pos_codes": "NOUN",
     "examples": [
@@ -37731,7 +37763,7 @@
     "master_id": "N2_0173",
     "expression": "ガム",
     "reading": "ガム",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "껌",
     "pos_codes": "NOUN",
     "examples": [
@@ -38211,7 +38243,7 @@
     "master_id": "N2_0203",
     "expression": "気を付ける",
     "reading": "きをつける",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "조심하다, 주의하다, 신경 쓰다",
     "pos_codes": "EXPR,VERB",
     "examples": [
@@ -38227,7 +38259,7 @@
     "master_id": "N2_0204",
     "expression": "クーラー",
     "reading": "クーラー",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "에어컨, 냉방기",
     "pos_codes": "NOUN",
     "examples": [
@@ -38417,7 +38449,7 @@
   },
   {
     "master_id": "N2_0216",
-    "expression": "組合せ",
+    "expression": "組み合わせ",
     "reading": "くみあわせ",
     "jlpt_level": "N2",
     "meaning": "조합, 배합",
@@ -38641,8 +38673,8 @@
   },
   {
     "master_id": "N2_0230",
-    "expression": "下品(な)",
-    "reading": "げひん(な)",
+    "expression": "下品",
+    "reading": "げひん",
     "jlpt_level": "N2",
     "meaning": "저속하다, 상스럽다, 천박하다",
     "pos_codes": "ADJ_NA",
@@ -39037,7 +39069,8 @@
         "translation": "가을이 되면 공원의 단풍이 예쁘게 물듭니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "is_active": 0
   },
   {
     "master_id": "N2_0255",
@@ -39121,7 +39154,7 @@
   },
   {
     "master_id": "N2_0260",
-    "expression": "腰掛",
+    "expression": "腰掛け",
     "reading": "こしかけ",
     "jlpt_level": "N2",
     "meaning": "걸상, 벤치, 의자",
@@ -39235,7 +39268,7 @@
     "master_id": "N2_0267",
     "expression": "ごめんください",
     "reading": "ごめんください",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "실례합니다, 계십니까",
     "pos_codes": "EXPR",
     "examples": [
@@ -39331,7 +39364,7 @@
     "master_id": "N2_0273",
     "expression": "こんばんは",
     "reading": "こんばんは",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "안녕하세요",
     "pos_codes": "INTERJ,EXPR",
     "examples": [
@@ -39539,7 +39572,7 @@
     "master_id": "N2_0286",
     "expression": "刺身",
     "reading": "さしみ",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "생선회, 회",
     "pos_codes": "NOUN",
     "examples": [
@@ -39603,7 +39636,7 @@
     "master_id": "N2_0290",
     "expression": "さようなら",
     "reading": "さようなら",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "안녕히 가세요, 안녕히 계세요, 잘 가",
     "pos_codes": "INTERJ,EXPR",
     "examples": [
@@ -39697,8 +39730,8 @@
   },
   {
     "master_id": "N2_0296",
-    "expression": "しいんと(する)",
-    "reading": "しいんと(する)",
+    "expression": "しいんと",
+    "reading": "しいんと",
     "jlpt_level": "N2",
     "meaning": "고요하다, 쥐 죽은 듯 조용하다",
     "pos_codes": "ADV,VERB",
@@ -39709,7 +39742,8 @@
         "translation": "밤의 숲은 쥐 죽은 듯 고요했습니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "pitch_hint": "しいんとする"
   },
   {
     "master_id": "N2_0297",
@@ -39729,16 +39763,16 @@
   },
   {
     "master_id": "N2_0298",
-    "expression": "しかくしかくい",
-    "reading": "しかくしかくい",
+    "expression": "四角",
+    "reading": "しかく",
     "jlpt_level": "N2",
-    "meaning": "네모, 네모나다",
-    "pos_codes": "NOUN,ADJ_I",
+    "meaning": "네모, 사각형",
+    "pos_codes": "NOUN",
     "examples": [
       {
         "example_id": "EX_N2_0298_1",
-        "sentence_ruby": "{四角|しかく}いお{皿|さら}にケーキを{載|の}せました。",
-        "translation": "네모난 접시에 케이크를 올렸습니다.",
+        "sentence_ruby": "{紙|かみ}を{四角|しかく}に{切|き}りました。",
+        "translation": "종이를 네모 모양으로 잘랐습니다.",
         "sort_order": 0
       }
     ]
@@ -40241,8 +40275,8 @@
   },
   {
     "master_id": "N2_0330",
-    "expression": "じゅうたん(カーペット)",
-    "reading": "じゅうたん(カーペット)",
+    "expression": "じゅうたん",
+    "reading": "じゅうたん",
     "jlpt_level": "N2",
     "meaning": "융단, 카펫",
     "pos_codes": "NOUN",
@@ -40451,7 +40485,7 @@
     "master_id": "N2_0343",
     "expression": "小学生",
     "reading": "しょうがくせい",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "초등학생",
     "pos_codes": "NOUN",
     "examples": [
@@ -40691,7 +40725,7 @@
     "master_id": "N2_0358",
     "expression": "ショップ",
     "reading": "ショップ",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "숍, 상점, 가게",
     "pos_codes": "NOUN",
     "examples": [
@@ -40979,7 +41013,7 @@
     "master_id": "N2_0376",
     "expression": "水曜",
     "reading": "すいよう",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "수요일",
     "pos_codes": "NOUN",
     "examples": [
@@ -41713,7 +41747,7 @@
   },
   {
     "master_id": "N2_0422",
-    "expression": "卒直",
+    "expression": "率直",
     "reading": "そっちょく",
     "jlpt_level": "N2",
     "meaning": "솔직함, 허심탄회함",
@@ -41721,7 +41755,7 @@
     "examples": [
       {
         "example_id": "EX_N2_0422_1",
-        "sentence_ruby": "{卒直|そっちょく}な{意見|いけん}を{聞|き}かせてください。",
+        "sentence_ruby": "{率直|そっちょく}な{意見|いけん}を{聞|き}かせてください。",
         "translation": "솔직한 의견을 들려주세요.",
         "sort_order": 0
       }
@@ -41761,9 +41795,9 @@
   },
   {
     "master_id": "N2_0425",
-    "expression": "それはいけませんね(かん)",
-    "reading": "それはいけませんね(かん)",
-    "jlpt_level": "N2",
+    "expression": "それはいけませんね",
+    "reading": "それはいけませんね",
+    "jlpt_level": "N4",
     "meaning": "그거 안됐네요, 그거 참 곤란하네요",
     "pos_codes": "EXPR",
     "examples": [
@@ -41809,15 +41843,15 @@
   },
   {
     "master_id": "N2_0428",
-    "expression": "タイア",
-    "reading": "タイア",
+    "expression": "タイヤ",
+    "reading": "タイヤ",
     "jlpt_level": "N2",
     "meaning": "타이어",
     "pos_codes": "NOUN",
     "examples": [
       {
         "example_id": "EX_N2_0428_1",
-        "sentence_ruby": "{車|くるま}のタイアを{新|あたら}しいものに{交換|こうかん}しました。",
+        "sentence_ruby": "{車|くるま}のタイヤを{新|あたら}しいものに{交換|こうかん}しました。",
         "translation": "자동차 타이어를 새것으로 교체했습니다.",
         "sort_order": 0
       }
@@ -42019,7 +42053,7 @@
     "master_id": "N2_0441",
     "expression": "建つ",
     "reading": "たつ",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "세워지다, 지어지다",
     "pos_codes": "VERB",
     "examples": [
@@ -42817,7 +42851,7 @@
   },
   {
     "master_id": "N2_0491",
-    "expression": "適確",
+    "expression": "的確",
     "reading": "てきかく",
     "jlpt_level": "N2",
     "meaning": "적확, 정확함",
@@ -42825,7 +42859,7 @@
     "examples": [
       {
         "example_id": "EX_N2_0491_1",
-        "sentence_ruby": "{医者|いしゃ}の{適確|てきかく}な{判断|はんだん}のおかげで{助|たす}かりました。",
+        "sentence_ruby": "{医者|いしゃ}の{的確|てきかく}な{判断|はんだん}のおかげで{助|たす}かりました。",
         "translation": "의사의 적확한 판단 덕분에 살았습니다.",
         "sort_order": 0
       }
@@ -43041,9 +43075,9 @@
   },
   {
     "master_id": "N2_0505",
-    "expression": "どういたしまして(かん)",
-    "reading": "どういたしまして(かん)",
-    "jlpt_level": "N2",
+    "expression": "どういたしまして",
+    "reading": "どういたしまして",
+    "jlpt_level": "N5",
     "meaning": "천만에요, 별말씀을요",
     "pos_codes": "EXPR",
     "examples": [
@@ -43205,7 +43239,7 @@
     "reading": "とくてい",
     "jlpt_level": "N2",
     "meaning": "특정, 지정함",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N2_0515_1",
@@ -43313,7 +43347,7 @@
   },
   {
     "master_id": "N2_0522",
-    "expression": "捕える",
+    "expression": "捕らえる",
     "reading": "とらえる",
     "jlpt_level": "N2",
     "meaning": "잡다, 체포하다, 포착하다",
@@ -43465,7 +43499,7 @@
     "examples": [
       {
         "example_id": "EX_N2_0531_1",
-        "sentence_ruby": "{壁|かべ}に{掛|か}けた{絵|え}が少し{斜|なな}めになっています。",
+        "sentence_ruby": "{壁|かべ}に{掛|か}けた{絵|え}が{少|すこ}し{斜|なな}めになっています。",
         "translation": "벽에 건 그림이 조금 비스듬해져 있습니다.",
         "sort_order": 0
       }
@@ -43561,7 +43595,7 @@
     "examples": [
       {
         "example_id": "EX_N2_0537_1",
-        "sentence_ruby": "いつか{南米|なんべい}の国々を{旅行|りょこう}してみたいです。",
+        "sentence_ruby": "いつか{南米|なんべい}の{国々|くにぐに}を{旅行|りょこう}してみたいです。",
         "translation": "언젠가 남미의 여러 나라를 여행해 보고 싶습니다.",
         "sort_order": 0
       }
@@ -43577,8 +43611,8 @@
     "examples": [
       {
         "example_id": "EX_N2_0538_1",
-        "sentence_ruby": "{庭|にわ}からいい{花|はな}の{香|かお}りが{匂|にお}ってきます。",
-        "translation": "정원에서 좋은 꽃향기가 풍겨 옵니다.",
+        "sentence_ruby": "{台所|だいどころ}からおいしそうなカレーが{匂|にお}ってきます。",
+        "translation": "부엌에서 맛있어 보이는 카레 냄새가 풍겨 옵니다.",
         "sort_order": 0
       }
     ]
@@ -43593,7 +43627,7 @@
     "examples": [
       {
         "example_id": "EX_N2_0539_1",
-        "sentence_ruby": "{人|ひと}を{憎|にく}むよりも、許すほうが{大切|たいせつ}だと{思|おも}います。",
+        "sentence_ruby": "{人|ひと}を{憎|にく}むよりも、{許|ゆる}すほうが{大切|たいせつ}だと{思|おも}います。",
         "translation": "사람을 미워하기보다 용서하는 편이 중요하다고 생각합니다.",
         "sort_order": 0
       }
@@ -43653,7 +43687,7 @@
     "reading": "にゅうしゃ",
     "jlpt_level": "N2",
     "meaning": "입사",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N2_0543_1",
@@ -43828,7 +43862,7 @@
     "expression": "鈍い",
     "reading": "のろい",
     "jlpt_level": "N2",
-    "meaning": "느리다, 둔하다, 무디다",
+    "meaning": "느리다, 굼뜨다, 둔하다",
     "pos_codes": "ADJ_I",
     "examples": [
       {
@@ -43841,8 +43875,8 @@
   },
   {
     "master_id": "N2_0555",
-    "expression": "はい(かん)",
-    "reading": "はい(かん)",
+    "expression": "はい",
+    "reading": "はい",
     "jlpt_level": "N2",
     "meaning": "네, 예",
     "pos_codes": "INTERJ",
@@ -43853,7 +43887,8 @@
         "translation": "네, 내일 오후에 찾아뵙겠습니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "is_active": 0
   },
   {
     "master_id": "N2_0556",
@@ -43877,7 +43912,7 @@
     "reading": "ばいばい",
     "jlpt_level": "N2",
     "meaning": "매매, 사고팜",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N2_0557_1",
@@ -43889,7 +43924,7 @@
   },
   {
     "master_id": "N2_0558",
-    "expression": "剥す",
+    "expression": "剥がす",
     "reading": "はがす",
     "jlpt_level": "N2",
     "meaning": "떼어 내다, 벗기다",
@@ -43971,7 +44006,7 @@
     "master_id": "N2_0563",
     "expression": "はじめまして",
     "reading": "はじめまして",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "처음 뵙겠습니다",
     "pos_codes": "INTERJ,EXPR",
     "examples": [
@@ -44001,7 +44036,7 @@
   },
   {
     "master_id": "N2_0565",
-    "expression": "果して",
+    "expression": "果たして",
     "reading": "はたして",
     "jlpt_level": "N2",
     "meaning": "과연, 역시, 정말로",
@@ -44025,7 +44060,7 @@
     "examples": [
       {
         "example_id": "EX_N2_0566_1",
-        "sentence_ruby": "{ベランダ|べらんだ}の{鉢|はち}に{小|ちい}さな{花|はな}を{植|う}えました。",
+        "sentence_ruby": "ベランダの{鉢|はち}に{小|ちい}さな{花|はな}を{植|う}えました。",
         "translation": "베란다 화분에 작은 꽃을 심었습니다.",
         "sort_order": 0
       }
@@ -44037,7 +44072,7 @@
     "reading": "はっき",
     "jlpt_level": "N2",
     "meaning": "발휘",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N2_0567_1",
@@ -44053,7 +44088,7 @@
     "reading": "はっそう",
     "jlpt_level": "N2",
     "meaning": "발상, 착상",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N2_0568_1",
@@ -44201,7 +44236,7 @@
     "examples": [
       {
         "example_id": "EX_N2_0577_1",
-        "sentence_ruby": "{半径|はんけい}が５センチの{円|えん}を{描|えが}いてください。",
+        "sentence_ruby": "{半径|はんけい}が5センチの{円|えん}を{描|えが}いてください。",
         "translation": "반지름이 5센티미터인 원을 그려 주세요.",
         "sort_order": 0
       }
@@ -44337,7 +44372,7 @@
   },
   {
     "master_id": "N2_0586",
-    "expression": "引分け",
+    "expression": "引き分け",
     "reading": "ひきわけ",
     "jlpt_level": "N2",
     "meaning": "무승부, 비김",
@@ -44409,7 +44444,7 @@
     "examples": [
       {
         "example_id": "EX_N2_0590_1",
-        "sentence_ruby": "テーブルの上のコップを{引|ひ}っ{繰|く}り{返|かえ}してしまいました。",
+        "sentence_ruby": "テーブルの{上|うえ}のコップを{引|ひ}っ{繰|く}り{返|かえ}してしまいました。",
         "translation": "테이블 위의 컵을 엎어 버렸습니다.",
         "sort_order": 0
       }
@@ -44633,7 +44668,7 @@
     "examples": [
       {
         "example_id": "EX_N2_0604_1",
-        "sentence_ruby": "{昼|ひる}ごはんのあとに、{３０|さんじゅっ}{分|ぷん}ほど{昼寝|ひるね}をしました。",
+        "sentence_ruby": "{昼|ひる}ごはんのあとに、30{分|ぷん}ほど{昼寝|ひるね}をしました。",
         "translation": "점심 식사 후에 30분 정도 낮잠을 잤습니다.",
         "sort_order": 0
       }
@@ -44659,7 +44694,7 @@
     "master_id": "N2_0606",
     "expression": "ピンク",
     "reading": "ピンク",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "분홍색, 핑크",
     "pos_codes": "NOUN,ADJ_NA",
     "examples": [
@@ -44673,7 +44708,7 @@
   },
   {
     "master_id": "N2_0607",
-    "expression": "瓶詰",
+    "expression": "瓶詰め",
     "reading": "びんづめ",
     "jlpt_level": "N2",
     "meaning": "병조림",
@@ -44834,14 +44869,14 @@
   {
     "master_id": "N2_0617",
     "expression": "蒸す",
-    "reading": "ふす",
+    "reading": "むす",
     "jlpt_level": "N2",
     "meaning": "찌다, 무덥다",
     "pos_codes": "VERB",
     "examples": [
       {
         "example_id": "EX_N2_0617_1",
-        "sentence_ruby": "{肉|にく}まんを{蒸|ふ}して{温|あたた}めます。",
+        "sentence_ruby": "{肉|にく}まんを{蒸|む}して{温|あたた}めます。",
         "translation": "고기만두를 쪄서 데웁니다.",
         "sort_order": 0
       }
@@ -44915,7 +44950,7 @@
     "master_id": "N2_0622",
     "expression": "フライパン",
     "reading": "フライパン",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "프라이팬",
     "pos_codes": "NOUN",
     "examples": [
@@ -44993,7 +45028,7 @@
   },
   {
     "master_id": "N2_0627",
-    "expression": "振舞う",
+    "expression": "振る舞う",
     "reading": "ふるまう",
     "jlpt_level": "N2",
     "meaning": "행동하다, 처신하다, 대접하다",
@@ -45459,7 +45494,7 @@
     "master_id": "N2_0656",
     "expression": "毎～",
     "reading": "まい～",
-    "jlpt_level": "N2",
+    "jlpt_level": "N5",
     "meaning": "매~",
     "pos_codes": "PREFIX_SUFFIX",
     "examples": [
@@ -45523,7 +45558,7 @@
     "master_id": "N2_0660",
     "expression": "マスク",
     "reading": "マスク",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "마스크",
     "pos_codes": "NOUN",
     "examples": [
@@ -45562,7 +45597,7 @@
       {
         "example_id": "EX_N2_0662_1",
         "sentence_ruby": "{改札|かいさつ}の{前|まえ}で{友達|ともだち}と{待|ま}ち{合|あ}わせました。",
-        "translation": "개찰구 앞에서 친구와 만나기로 했습니다.",
+        "translation": "개찰구 앞에서 친구와 약속해 만났습니다.",
         "sort_order": 0
       }
     ]
@@ -46001,7 +46036,7 @@
   },
   {
     "master_id": "N2_0690",
-    "expression": "目覚し",
+    "expression": "目覚まし",
     "reading": "めざまし",
     "jlpt_level": "N2",
     "meaning": "자명종, 알람 시계",
@@ -46245,7 +46280,7 @@
     "reading": "もんどう",
     "jlpt_level": "N2",
     "meaning": "문답, 묻고 답함",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N2_0705_1",
@@ -46339,7 +46374,7 @@
     "master_id": "N2_0711",
     "expression": "薬局",
     "reading": "やっきょく",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "약국",
     "pos_codes": "NOUN",
     "examples": [
@@ -46355,7 +46390,7 @@
     "master_id": "N2_0712",
     "expression": "やっぱり",
     "reading": "やっぱり",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "역시, 어쨌든, 아무래도",
     "pos_codes": "ADV",
     "examples": [
@@ -46739,7 +46774,7 @@
     "master_id": "N2_0736",
     "expression": "リボン",
     "reading": "リボン",
-    "jlpt_level": "N2",
+    "jlpt_level": "N4",
     "meaning": "리본",
     "pos_codes": "NOUN",
     "examples": [
@@ -46976,6 +47011,22 @@
     ]
   },
   {
+    "master_id": "N2_0751",
+    "expression": "四角い",
+    "reading": "しかくい",
+    "meaning": "네모나다, 사각형이다",
+    "jlpt_level": "N2",
+    "pos_codes": "ADJ_I",
+    "examples": [
+      {
+        "example_id": "EX_N2_0751_1",
+        "sentence_ruby": "{四角|しかく}いお{皿|さら}にケーキを{載|の}せました。",
+        "translation": "네모난 접시에 케이크를 올렸습니다.",
+        "sort_order": 0
+      }
+    ]
+  },
+  {
     "master_id": "N1_0001",
     "expression": "現像",
     "reading": "げんぞう",
@@ -46986,7 +47037,7 @@
       {
         "example_id": "EX_N1_0001_1",
         "sentence_ruby": "{撮|と}ったフィルムを{写真屋|しゃしんや}で{現像|げんぞう}してもらいました。",
-        "translation": "찍은 필름을 사진관에서 현상해 받았습니다.",
+        "translation": "찍은 필름을 사진관에서 현상했습니다.",
         "sort_order": 0
       }
     ]
@@ -46995,7 +47046,7 @@
     "master_id": "N1_0002",
     "expression": "限定",
     "reading": "げんてい",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "한정, 제한",
     "pos_codes": "NOUN,VERB",
     "examples": [
@@ -47251,7 +47302,7 @@
     "master_id": "N1_0018",
     "expression": "効率",
     "reading": "こうりつ",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "효율",
     "pos_codes": "NOUN",
     "examples": [
@@ -47283,7 +47334,7 @@
     "master_id": "N1_0020",
     "expression": "告白",
     "reading": "こくはく",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "고백",
     "pos_codes": "NOUN,VERB",
     "examples": [
@@ -47489,9 +47540,9 @@
   },
   {
     "master_id": "N1_0033",
-    "expression": "ごらんなさい(かん)",
-    "reading": "ごらんなさい(かん)",
-    "jlpt_level": "N1",
+    "expression": "ごらんなさい",
+    "reading": "ごらんなさい",
+    "jlpt_level": "N4",
     "meaning": "보세요, ~해 보세요",
     "pos_codes": "EXPR",
     "examples": [
@@ -47539,7 +47590,7 @@
     "master_id": "N1_0036",
     "expression": "コンパス",
     "reading": "コンパス",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "컴퍼스, 나침반",
     "pos_codes": "NOUN",
     "examples": [
@@ -47555,7 +47606,7 @@
     "master_id": "N1_0037",
     "expression": "災害",
     "reading": "さいがい",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "재해, 재난",
     "pos_codes": "NOUN",
     "examples": [
@@ -47571,7 +47622,7 @@
     "master_id": "N1_0038",
     "expression": "サイクル",
     "reading": "サイクル",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "사이클, 순환, 주기",
     "pos_codes": "NOUN",
     "examples": [
@@ -47665,8 +47716,8 @@
   },
   {
     "master_id": "N1_0044",
-    "expression": "さきに(いぜん)",
-    "reading": "さきに(いぜん)",
+    "expression": "さきに",
+    "reading": "さきに",
     "jlpt_level": "N1",
     "meaning": "이전에, 앞서, 전에",
     "pos_codes": "ADV",
@@ -47677,7 +47728,8 @@
         "translation": "앞서 말씀드린 대로 계획을 변경합니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "pitch_hint": "以前・先に"
   },
   {
     "master_id": "N1_0045",
@@ -47713,8 +47765,8 @@
   },
   {
     "master_id": "N1_0047",
-    "expression": "さぞ(さぞや。さぞかし)",
-    "reading": "さぞ(さぞや。さぞかし)",
+    "expression": "さぞ",
+    "reading": "さぞ",
     "jlpt_level": "N1",
     "meaning": "필시, 틀림없이, 아마도",
     "pos_codes": "ADV",
@@ -47725,7 +47777,8 @@
         "translation": "긴 여행 뒤라 필시 피곤하실 겁니다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "pitch_hint": "さぞや・さぞかし"
   },
   {
     "master_id": "N1_0048",
@@ -47779,7 +47832,7 @@
     "master_id": "N1_0051",
     "expression": "様",
     "reading": "さま",
-    "jlpt_level": "N1",
+    "jlpt_level": "N4",
     "meaning": "모양, 모습, 님",
     "pos_codes": "NOUN,PREFIX_SUFFIX",
     "examples": [
@@ -47955,7 +48008,7 @@
     "master_id": "N1_0062",
     "expression": "事業",
     "reading": "じぎょう",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "사업",
     "pos_codes": "NOUN",
     "examples": [
@@ -48019,7 +48072,7 @@
     "master_id": "N1_0066",
     "expression": "決勝",
     "reading": "けっしょう",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "결승",
     "pos_codes": "NOUN",
     "examples": [
@@ -48371,7 +48424,7 @@
     "master_id": "N1_0088",
     "expression": "扉",
     "reading": "とびら",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "문, 대문",
     "pos_codes": "NOUN",
     "examples": [
@@ -48419,7 +48472,7 @@
     "master_id": "N1_0091",
     "expression": "ドライバー",
     "reading": "ドライバー",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "드라이버, 운전사",
     "pos_codes": "NOUN",
     "examples": [
@@ -48435,7 +48488,7 @@
     "master_id": "N1_0092",
     "expression": "とりあえず",
     "reading": "とりあえず",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "우선, 일단",
     "pos_codes": "ADV",
     "examples": [
@@ -48659,7 +48712,7 @@
     "master_id": "N1_0106",
     "expression": "名札",
     "reading": "なふだ",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "명찰, 이름표",
     "pos_codes": "NOUN",
     "examples": [
@@ -48723,7 +48776,7 @@
     "master_id": "N1_0110",
     "expression": "ナンセンス",
     "reading": "ナンセンス",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "넌센스, 무의미, 터무니없음",
     "pos_codes": "NOUN,ADJ_NA",
     "examples": [
@@ -48803,7 +48856,7 @@
     "master_id": "N1_0115",
     "expression": "ニュー",
     "reading": "ニュー",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "뉴, 새로운",
     "pos_codes": "PREFIX_SUFFIX,NOUN",
     "examples": [
@@ -48915,7 +48968,7 @@
     "master_id": "N1_0122",
     "expression": "眠たい",
     "reading": "ねむたい",
-    "jlpt_level": "N1",
+    "jlpt_level": "N4",
     "meaning": "졸리다",
     "pos_codes": "ADJ_I",
     "examples": [
@@ -48977,7 +49030,7 @@
   },
   {
     "master_id": "N1_0126",
-    "expression": "軒並",
+    "expression": "軒並み",
     "reading": "のきなみ",
     "jlpt_level": "N1",
     "meaning": "줄지은 집, 나란히, 모두",
@@ -49037,7 +49090,8 @@
         "translation": "어머니는 근처 슈퍼에서 파트타임 일을 하고 있다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "is_active": 0
   },
   {
     "master_id": "N1_0130",
@@ -49267,7 +49321,7 @@
     "master_id": "N1_0144",
     "expression": "インターチェンジ",
     "reading": "インターチェンジ",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "인터체인지, 나들목",
     "pos_codes": "NOUN",
     "examples": [
@@ -49283,7 +49337,7 @@
     "master_id": "N1_0145",
     "expression": "インフォメーション",
     "reading": "インフォメーション",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "안내, 정보",
     "pos_codes": "NOUN",
     "examples": [
@@ -49313,7 +49367,7 @@
   },
   {
     "master_id": "N1_0147",
-    "expression": "受持ち",
+    "expression": "受け持ち",
     "reading": "うけもち",
     "jlpt_level": "N1",
     "meaning": "담당, 맡은 일",
@@ -49475,7 +49529,7 @@
     "master_id": "N1_0157",
     "expression": "エアメール",
     "reading": "エアメール",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "항공 우편",
     "pos_codes": "NOUN",
     "examples": [
@@ -49619,7 +49673,7 @@
     "master_id": "N1_0166",
     "expression": "オートマチック",
     "reading": "オートマチック",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "자동, 오토매틱",
     "pos_codes": "NOUN,ADJ_NA",
     "examples": [
@@ -49891,7 +49945,7 @@
     "master_id": "N1_0183",
     "expression": "カーペット",
     "reading": "カーペット",
-    "jlpt_level": "N1",
+    "jlpt_level": "N4",
     "meaning": "카펫, 양탄자",
     "pos_codes": "NOUN",
     "examples": [
@@ -50097,8 +50151,8 @@
   },
   {
     "master_id": "N1_0196",
-    "expression": "かく(はじを)",
-    "reading": "かく(はじを)",
+    "expression": "かく",
+    "reading": "かく",
     "jlpt_level": "N1",
     "meaning": "창피를 당하다, 망신을 당하다",
     "pos_codes": "EXPR",
@@ -50109,7 +50163,8 @@
         "translation": "남 앞에서 큰 창피를 당하고 말았다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "pitch_hint": "恥をかく"
   },
   {
     "master_id": "N1_0197",
@@ -50147,7 +50202,7 @@
     "master_id": "N1_0199",
     "expression": "カクテル",
     "reading": "カクテル",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "칵테일",
     "pos_codes": "NOUN",
     "examples": [
@@ -50209,7 +50264,7 @@
   },
   {
     "master_id": "N1_0203",
-    "expression": "箇条書",
+    "expression": "箇条書き",
     "reading": "かじょうがき",
     "jlpt_level": "N1",
     "meaning": "조목별 쓰기, 개조식 서술",
@@ -50307,7 +50362,7 @@
     "master_id": "N1_0209",
     "expression": "勝手",
     "reading": "かって",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "제멋대로임, 사정, 부엌",
     "pos_codes": "NOUN,ADJ_NA",
     "examples": [
@@ -50323,7 +50378,7 @@
     "master_id": "N1_0210",
     "expression": "カテゴリー",
     "reading": "カテゴリー",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "카테고리, 범주",
     "pos_codes": "NOUN",
     "examples": [
@@ -50417,7 +50472,7 @@
   },
   {
     "master_id": "N1_0216",
-    "expression": "交す",
+    "expression": "交わす",
     "reading": "かわす",
     "jlpt_level": "N1",
     "meaning": "주고받다, 나누다",
@@ -50453,7 +50508,7 @@
     "reading": "かんげん",
     "jlpt_level": "N1",
     "meaning": "환원",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0218_1",
@@ -50469,7 +50524,7 @@
     "reading": "かんこく",
     "jlpt_level": "N1",
     "meaning": "권고",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0219_1",
@@ -50565,7 +50620,7 @@
     "reading": "かんよ",
     "jlpt_level": "N1",
     "meaning": "관여",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0225_1",
@@ -50693,7 +50748,7 @@
     "reading": "きじゅつ",
     "jlpt_level": "N1",
     "meaning": "기술, 서술",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0233_1",
@@ -50789,7 +50844,7 @@
     "reading": "きふく",
     "jlpt_level": "N1",
     "meaning": "기복, 높낮이",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0239_1",
@@ -50821,7 +50876,7 @@
     "reading": "きゃくしょく",
     "jlpt_level": "N1",
     "meaning": "각색",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0241_1",
@@ -50853,7 +50908,7 @@
     "reading": "きゅうがく",
     "jlpt_level": "N1",
     "meaning": "휴학",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0243_1",
@@ -50869,7 +50924,7 @@
     "reading": "きゅうさい",
     "jlpt_level": "N1",
     "meaning": "구제",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0244_1",
@@ -50933,7 +50988,7 @@
     "reading": "きょうこう",
     "jlpt_level": "N1",
     "meaning": "강행",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0248_1",
@@ -50981,7 +51036,7 @@
     "reading": "きょうぞん",
     "jlpt_level": "N1",
     "meaning": "공존",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0251_1",
@@ -50995,7 +51050,7 @@
     "master_id": "N1_0252",
     "expression": "業務",
     "reading": "ぎょうむ",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "업무",
     "pos_codes": "NOUN",
     "examples": [
@@ -51029,7 +51084,7 @@
     "reading": "きょぜつ",
     "jlpt_level": "N1",
     "meaning": "거절, 거부",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0254_1",
@@ -51045,7 +51100,7 @@
     "reading": "きょよう",
     "jlpt_level": "N1",
     "meaning": "허용",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0255_1",
@@ -51107,9 +51162,9 @@
     "master_id": "N1_0259",
     "expression": "勤務",
     "reading": "きんむ",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "근무",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0259_1",
@@ -51153,8 +51208,8 @@
   },
   {
     "master_id": "N1_0262",
-    "expression": "くじ(～をひく)",
-    "reading": "くじ(～をひく)",
+    "expression": "くじ",
+    "reading": "くじ",
     "jlpt_level": "N1",
     "meaning": "제비, 제비뽑기, 복권",
     "pos_codes": "NOUN",
@@ -51165,7 +51220,8 @@
         "translation": "축제 순서를 정하기 위해 제비를 뽑았다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "pitch_hint": "くじを引く"
   },
   {
     "master_id": "N1_0263",
@@ -51219,7 +51275,7 @@
     "master_id": "N1_0266",
     "expression": "グレー",
     "reading": "グレー",
-    "jlpt_level": "N1",
+    "jlpt_level": "N4",
     "meaning": "회색, 그레이",
     "pos_codes": "NOUN",
     "examples": [
@@ -51269,7 +51325,7 @@
     "reading": "けいか",
     "jlpt_level": "N1",
     "meaning": "경과",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0269_1",
@@ -51285,7 +51341,7 @@
     "reading": "けいさい",
     "jlpt_level": "N1",
     "meaning": "게재",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0270_1",
@@ -51317,7 +51373,7 @@
     "reading": "てんかん",
     "jlpt_level": "N1",
     "meaning": "전환",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0272_1",
@@ -51331,7 +51387,7 @@
     "master_id": "N1_0273",
     "expression": "電源",
     "reading": "でんげん",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "전원",
     "pos_codes": "NOUN",
     "examples": [
@@ -51347,9 +51403,9 @@
     "master_id": "N1_0274",
     "expression": "展示",
     "reading": "てんじ",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "전시",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0274_1",
@@ -51397,7 +51453,7 @@
     "reading": "てんらく",
     "jlpt_level": "N1",
     "meaning": "추락, 전락",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0277_1",
@@ -51413,7 +51469,7 @@
     "reading": "どうい",
     "jlpt_level": "N1",
     "meaning": "동의, 같은 뜻",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0278_1",
@@ -51429,7 +51485,7 @@
     "reading": "とうぎ",
     "jlpt_level": "N1",
     "meaning": "토의, 토론",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0279_1",
@@ -51445,7 +51501,7 @@
     "reading": "どうきょ",
     "jlpt_level": "N1",
     "meaning": "동거",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0280_1",
@@ -51461,7 +51517,7 @@
     "reading": "どうじょう",
     "jlpt_level": "N1",
     "meaning": "동정",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0281_1",
@@ -51477,7 +51533,7 @@
     "reading": "とうそう",
     "jlpt_level": "N1",
     "meaning": "도주, 도망",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0282_1",
@@ -51505,7 +51561,7 @@
   },
   {
     "master_id": "N1_0284",
-    "expression": "仕組",
+    "expression": "仕組み",
     "reading": "しくみ",
     "jlpt_level": "N1",
     "meaning": "구조, 체계, 얼개",
@@ -51525,7 +51581,7 @@
     "reading": "しこう",
     "jlpt_level": "N1",
     "meaning": "사고, 생각",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0285_1",
@@ -51539,7 +51595,7 @@
     "master_id": "N1_0286",
     "expression": "時刻表",
     "reading": "じこくひょう",
-    "jlpt_level": "N1",
+    "jlpt_level": "N4",
     "meaning": "시간표",
     "pos_codes": "NOUN",
     "examples": [
@@ -51557,7 +51613,7 @@
     "reading": "しさつ",
     "jlpt_level": "N1",
     "meaning": "시찰",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0287_1",
@@ -51573,7 +51629,7 @@
     "reading": "じしゅ",
     "jlpt_level": "N1",
     "meaning": "자수",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0288_1",
@@ -51603,7 +51659,7 @@
     "master_id": "N1_0290",
     "expression": "事前",
     "reading": "じぜん",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "사전, 미리",
     "pos_codes": "NOUN",
     "examples": [
@@ -51729,8 +51785,8 @@
   },
   {
     "master_id": "N1_0298",
-    "expression": "あせる(こえが～)",
-    "reading": "あせる(こえが～)",
+    "expression": "あせる",
+    "reading": "あせる",
     "jlpt_level": "N1",
     "meaning": "바래다, 색이 변하다",
     "pos_codes": "VERB",
@@ -51741,7 +51797,8 @@
         "translation": "오래 입던 셔츠의 색이 바래기 시작했다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "pitch_hint": "色が～"
   },
   {
     "master_id": "N1_0299",
@@ -51765,7 +51822,7 @@
     "reading": "あっとう",
     "jlpt_level": "N1",
     "meaning": "압도",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0300_1",
@@ -51797,7 +51854,7 @@
     "reading": "あとまわし",
     "jlpt_level": "N1",
     "meaning": "뒤로 미룸, 나중으로 미룸",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0302_1",
@@ -51913,8 +51970,8 @@
     "examples": [
       {
         "example_id": "EX_N1_0309_1",
-        "sentence_ruby": "{二人|ふたり}で{力|ちから}を{合|あ}わせて{問題|もんだい}を{解決|かいけつ}した。",
-        "translation": "둘이서 힘을 합쳐 문제를 해결했다.",
+        "sentence_ruby": "{顔|かお}を{合|あ}わす{機会|きかい}が{増|ふ}えた。",
+        "translation": "얼굴을 마주하는 기회가 늘었다.",
         "sort_order": 0
       }
     ]
@@ -51929,7 +51986,7 @@
     "examples": [
       {
         "example_id": "EX_N1_0310_1",
-        "sentence_ruby": "{店員|てんいん}が{暗算|あんざん}で{お釣|つ}りを{計算|けいさん}した。",
+        "sentence_ruby": "{店員|てんいん}が{暗算|あんざん}でお{釣|つ}りを{計算|けいさん}した。",
         "translation": "점원이 암산으로 거스름돈을 계산했다.",
         "sort_order": 0
       }
@@ -52233,7 +52290,7 @@
     "examples": [
       {
         "example_id": "EX_N1_0329_1",
-        "sentence_ruby": "{ルール|ルール}に{違反|いはん}した{選手|せんしゅ}を{試合|しあい}から{除外|じょがい}した。",
+        "sentence_ruby": "ルールに{違反|いはん}した{選手|せんしゅ}を{試合|しあい}から{除外|じょがい}した。",
         "translation": "규칙을 위반한 선수를 경기에서 제외했다.",
         "sort_order": 0
       }
@@ -52249,7 +52306,7 @@
     "examples": [
       {
         "example_id": "EX_N1_0330_1",
-        "sentence_ruby": "{諸君|しょくん}、これから{新|あたら}しい{プロジェクト|プロジェクト}を{始|はじ}めよう。",
+        "sentence_ruby": "{諸君|しょくん}、これから{新|あたら}しいプロジェクトを{始|はじ}めよう。",
         "translation": "제군, 지금부터 새로운 프로젝트를 시작합시다.",
         "sort_order": 0
       }
@@ -52361,7 +52418,7 @@
     "examples": [
       {
         "example_id": "EX_N1_0337_1",
-        "sentence_ruby": "{電車|でんしゃ}で{見|み}知らぬ{紳士|しんし}が{席|せき}を{譲|ゆず}ってくれた。",
+        "sentence_ruby": "{電車|でんしゃ}で{見知|みし}らぬ{紳士|しんし}が{席|せき}を{譲|ゆず}ってくれた。",
         "translation": "전철에서 낯선 신사가 자리를 양보해 주었다.",
         "sort_order": 0
       }
@@ -52531,7 +52588,7 @@
     "master_id": "N1_0348",
     "expression": "スチーム",
     "reading": "スチーム",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "스팀, 증기",
     "pos_codes": "NOUN",
     "examples": [
@@ -52563,7 +52620,7 @@
     "master_id": "N1_0350",
     "expression": "スプリング",
     "reading": "スプリング",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "스프링, 용수철",
     "pos_codes": "NOUN",
     "examples": [
@@ -52851,13 +52908,13 @@
     "master_id": "N1_0368",
     "expression": "ゼリー",
     "reading": "ゼリー",
-    "jlpt_level": "N1",
+    "jlpt_level": "N4",
     "meaning": "젤리",
     "pos_codes": "NOUN",
     "examples": [
       {
         "example_id": "EX_N1_0368_1",
-        "sentence_ruby": "デザートにフルーツ入りのゼリーを{食|た}べた。",
+        "sentence_ruby": "デザートにフルーツ{入|い}りのゼリーを{食|た}べた。",
         "translation": "디저트로 과일이 들어간 젤리를 먹었다.",
         "sort_order": 0
       }
@@ -52921,7 +52978,7 @@
     "examples": [
       {
         "example_id": "EX_N1_0372_1",
-        "sentence_ruby": "{契約|けいやく}を結ぶ{前提|ぜんてい}として、{身元|みもと}を{確認|かくにん}する。",
+        "sentence_ruby": "{契約|けいやく}を{結|むす}ぶ{前提|ぜんてい}として、{身元|みもと}を{確認|かくにん}する。",
         "translation": "계약을 맺기 위한 전제로서 신원을 확인한다.",
         "sort_order": 0
       }
@@ -53017,7 +53074,7 @@
     "examples": [
       {
         "example_id": "EX_N1_0378_1",
-        "sentence_ruby": "クリスマスに向けて{部屋|へや}を{装飾|そうしょく}した。",
+        "sentence_ruby": "クリスマスに{向|む}けて{部屋|へや}を{装飾|そうしょく}した。",
         "translation": "크리스마스를 맞아 방을 장식했다.",
         "sort_order": 0
       }
@@ -53097,7 +53154,7 @@
     "examples": [
       {
         "example_id": "EX_N1_0383_1",
-        "sentence_ruby": "{彼女|かのじょ}は{育|そだ}ちの良さが{言葉遣|ことばづか}いに{表|あらわ}れている。",
+        "sentence_ruby": "{彼女|かのじょ}は{育|そだ}ちの{良|よ}さが{言葉遣|ことばづか}いに{表|あらわ}れている。",
         "translation": "그녀는 잘 자란 티가 말투에 나타나 있다.",
         "sort_order": 0
       }
@@ -53209,7 +53266,7 @@
     "examples": [
       {
         "example_id": "EX_N1_0390_1",
-        "sentence_ruby": "宝くじで{大金|たいきん}を{手|て}に{入|い}れた。",
+        "sentence_ruby": "{宝|たから}くじで{大金|たいきん}を{手|て}に{入|い}れた。",
         "translation": "복권으로 큰돈을 손에 넣었다.",
         "sort_order": 0
       }
@@ -53235,7 +53292,7 @@
     "master_id": "N1_0392",
     "expression": "退職",
     "reading": "たいしょく",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "퇴직, 퇴사",
     "pos_codes": "NOUN,VERB",
     "examples": [
@@ -53257,7 +53314,7 @@
     "examples": [
       {
         "example_id": "EX_N1_0393_1",
-        "sentence_ruby": "{相手|あいて}と{対等|たいとう}な{立場|たちば}で{交渉|こうしょう}を{進|すすめ}る。",
+        "sentence_ruby": "{相手|あいて}と{対等|たいとう}な{立場|たちば}で{交渉|こうしょう}を{進|すす}める。",
         "translation": "상대와 대등한 입장에서 교섭을 진행한다.",
         "sort_order": 0
       }
@@ -53285,7 +53342,7 @@
     "reading": "たいぼう",
     "jlpt_level": "N1",
     "meaning": "대망, 간절히 바람",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0395_1",
@@ -53299,7 +53356,7 @@
     "master_id": "N1_0396",
     "expression": "タイミング",
     "reading": "タイミング",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "타이밍, 시기",
     "pos_codes": "NOUN",
     "examples": [
@@ -53317,7 +53374,7 @@
     "reading": "だいよう",
     "jlpt_level": "N1",
     "meaning": "대용, 대신 사용함",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0397_1",
@@ -53349,7 +53406,7 @@
     "reading": "だかい",
     "jlpt_level": "N1",
     "meaning": "타개, 돌파",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0399_1",
@@ -53412,8 +53469,8 @@
     "expression": "抱っこ",
     "reading": "だっこ",
     "jlpt_level": "N1",
-    "meaning": "안기, 업기",
-    "pos_codes": "NOUN",
+    "meaning": "안기, 안아주기",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0403_1",
@@ -53429,7 +53486,7 @@
     "reading": "だったい",
     "jlpt_level": "N1",
     "meaning": "탈퇴",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0404_1",
@@ -53523,7 +53580,7 @@
     "master_id": "N1_0410",
     "expression": "タレント",
     "reading": "タレント",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "탤런트, 연예인",
     "pos_codes": "NOUN",
     "examples": [
@@ -53557,7 +53614,7 @@
     "reading": "だんげん",
     "jlpt_level": "N1",
     "meaning": "단언, 확언",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0412_1",
@@ -53653,7 +53710,7 @@
     "reading": "ちっそく",
     "jlpt_level": "N1",
     "meaning": "질식",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0418_1",
@@ -53669,7 +53726,7 @@
     "reading": "ちゃくせき",
     "jlpt_level": "N1",
     "meaning": "착석",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0419_1",
@@ -53701,7 +53758,7 @@
     "reading": "ちゅうがえり",
     "jlpt_level": "N1",
     "meaning": "공중제비, 재주넘기",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0421_1",
@@ -53797,7 +53854,7 @@
     "reading": "ちょうり",
     "jlpt_level": "N1",
     "meaning": "조리, 요리",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0427_1",
@@ -53845,7 +53902,7 @@
     "reading": "ちんでん",
     "jlpt_level": "N1",
     "meaning": "침전",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0430_1",
@@ -53861,7 +53918,7 @@
     "reading": "ついきゅう",
     "jlpt_level": "N1",
     "meaning": "추궁, 규명",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0431_1",
@@ -53877,7 +53934,7 @@
     "reading": "ついらく",
     "jlpt_level": "N1",
     "meaning": "추락",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0432_1",
@@ -54051,9 +54108,9 @@
     "master_id": "N1_0443",
     "expression": "提供",
     "reading": "ていきょう",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "제공",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0443_1",
@@ -54065,15 +54122,15 @@
   },
   {
     "master_id": "N1_0444",
-    "expression": "ティシュペーパー",
-    "reading": "ティシュペーパー",
-    "jlpt_level": "N1",
+    "expression": "ティッシュペーパー",
+    "reading": "ティッシュペーパー",
+    "jlpt_level": "N4",
     "meaning": "티슈, 화장지",
     "pos_codes": "NOUN",
     "examples": [
       {
         "example_id": "EX_N1_0444_1",
-        "sentence_ruby": "{机|つくえ}の{上|うえ}にティシュペーパーを{置|お}いた。",
+        "sentence_ruby": "{机|つくえ}の{上|うえ}にティッシュペーパーを{置|お}いた。",
         "translation": "책상 위에 티슈를 놓았다.",
         "sort_order": 0
       }
@@ -54229,7 +54286,7 @@
     "reading": "てわけ",
     "jlpt_level": "N1",
     "meaning": "분담, 역할 나누기",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0454_1",
@@ -54245,7 +54302,7 @@
     "reading": "てんかい",
     "jlpt_level": "N1",
     "meaning": "선회, 회전",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0455_1",
@@ -54261,7 +54318,7 @@
     "reading": "れんたい",
     "jlpt_level": "N1",
     "meaning": "연대",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0456_1",
@@ -54293,7 +54350,7 @@
     "reading": "ろうひ",
     "jlpt_level": "N1",
     "meaning": "낭비",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0458_1",
@@ -54421,7 +54478,7 @@
     "reading": "ばくは",
     "jlpt_level": "N1",
     "meaning": "폭파",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0466_1",
@@ -54501,7 +54558,7 @@
     "reading": "はついく",
     "jlpt_level": "N1",
     "meaning": "발육, 성장",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0471_1",
@@ -54515,7 +54572,7 @@
     "master_id": "N1_0472",
     "expression": "バッジ",
     "reading": "バッジ",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "배지",
     "pos_codes": "NOUN",
     "examples": [
@@ -54549,7 +54606,7 @@
     "reading": "しつぎ",
     "jlpt_level": "N1",
     "meaning": "질의",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0474_1",
@@ -54643,7 +54700,7 @@
     "master_id": "N1_0480",
     "expression": "始発",
     "reading": "しはつ",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "첫차",
     "pos_codes": "NOUN",
     "examples": [
@@ -54675,7 +54732,7 @@
     "master_id": "N1_0482",
     "expression": "地元",
     "reading": "じもと",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "고향, 현지, 지역",
     "pos_codes": "NOUN",
     "examples": [
@@ -54693,7 +54750,7 @@
     "reading": "しゃぜつ",
     "jlpt_level": "N1",
     "meaning": "사절, 거절",
-    "pos_codes": "NOUN",
+    "pos_codes": "NOUN,VERB",
     "examples": [
       {
         "example_id": "EX_N1_0483_1",
@@ -54723,7 +54780,7 @@
     "master_id": "N1_0485",
     "expression": "ジャンプ",
     "reading": "ジャンプ",
-    "jlpt_level": "N1",
+    "jlpt_level": "N4",
     "meaning": "점프, 도약",
     "pos_codes": "NOUN,VERB",
     "examples": [
@@ -54915,7 +54972,7 @@
     "master_id": "N1_0497",
     "expression": "出産",
     "reading": "しゅっさん",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "출산",
     "pos_codes": "NOUN,VERB",
     "examples": [
@@ -54979,7 +55036,7 @@
     "master_id": "N1_0501",
     "expression": "ファイト",
     "reading": "ファイト",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "투지, 파이팅",
     "pos_codes": "NOUN",
     "examples": [
@@ -54993,15 +55050,15 @@
   },
   {
     "master_id": "N1_0502",
-    "expression": "フィルタ",
-    "reading": "フィルタ",
-    "jlpt_level": "N1",
+    "expression": "フィルター",
+    "reading": "フィルター",
+    "jlpt_level": "N3",
     "meaning": "필터, 여과기",
     "pos_codes": "NOUN",
     "examples": [
       {
         "example_id": "EX_N1_0502_1",
-        "sentence_ruby": "コーヒーを{淹|い}れる{前|まえ}にフィルタをセットする。",
+        "sentence_ruby": "コーヒーを{淹|い}れる{前|まえ}にフィルターをセットする。",
         "translation": "커피를 내리기 전에 필터를 끼운다.",
         "sort_order": 0
       }
@@ -55027,7 +55084,7 @@
     "master_id": "N1_0504",
     "expression": "ブーム",
     "reading": "ブーム",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "붐, 유행, 호황",
     "pos_codes": "NOUN",
     "examples": [
@@ -55091,7 +55148,7 @@
     "master_id": "N1_0508",
     "expression": "ブザー",
     "reading": "ブザー",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "부저, 벨",
     "pos_codes": "NOUN",
     "examples": [
@@ -55252,13 +55309,13 @@
     "expression": "ブル",
     "reading": "ブル",
     "jlpt_level": "N1",
-    "meaning": "황소, 강세장, 불도저",
+    "meaning": "불도저(약칭), 강세장(금융), 황소",
     "pos_codes": "NOUN",
     "examples": [
       {
         "example_id": "EX_N1_0518_1",
-        "sentence_ruby": "{牧場|ぼくじょう}のフェンスの{向|む}こうに{大|おお}きなブルが{立|た}っていた。",
-        "translation": "목장 울타리 너머에 커다란 황소가 서 있었다.",
+        "sentence_ruby": "{工事現場|こうじげんば}で{大型|おおがた}のブルが{土砂|どしゃ}を{押|お}している。",
+        "translation": "공사 현장에서 대형 불도저가 토사를 밀고 있다.",
         "sort_order": 0
       }
     ]
@@ -55267,7 +55324,7 @@
     "master_id": "N1_0519",
     "expression": "フロント",
     "reading": "フロント",
-    "jlpt_level": "N1",
+    "jlpt_level": "N4",
     "meaning": "프런트, 접수처, 정면",
     "pos_codes": "NOUN",
     "examples": [
@@ -55555,7 +55612,7 @@
     "master_id": "N1_0537",
     "expression": "報道",
     "reading": "ほうどう",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "보도",
     "pos_codes": "NOUN,VERB",
     "examples": [
@@ -55795,7 +55852,7 @@
     "master_id": "N1_0552",
     "expression": "ポンプ",
     "reading": "ポンプ",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "펌프",
     "pos_codes": "NOUN",
     "examples": [
@@ -55811,7 +55868,7 @@
     "master_id": "N1_0553",
     "expression": "マイ～",
     "reading": "マイ～",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "마이~, 자기만의~",
     "pos_codes": "PREFIX_SUFFIX",
     "examples": [
@@ -55905,8 +55962,8 @@
   },
   {
     "master_id": "N1_0559",
-    "expression": "またがる(うまを～)",
-    "reading": "またがる(うまを～)",
+    "expression": "またがる",
+    "reading": "またがる",
     "jlpt_level": "N1",
     "meaning": "올라타다, 걸터앉다, 걸치다",
     "pos_codes": "VERB",
@@ -55917,7 +55974,8 @@
         "translation": "말에 올라타 초원을 달려 나가는 것은 상쾌하다.",
         "sort_order": 0
       }
-    ]
+    ],
+    "pitch_hint": "馬に～"
   },
   {
     "master_id": "N1_0560",
@@ -55987,7 +56045,7 @@
     "master_id": "N1_0564",
     "expression": "満月",
     "reading": "まんげつ",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "보름달, 만월",
     "pos_codes": "NOUN",
     "examples": [
@@ -56067,7 +56125,7 @@
     "master_id": "N1_0569",
     "expression": "ミセス",
     "reading": "ミセス",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "미세스, 기혼 여성, 부인",
     "pos_codes": "NOUN",
     "examples": [
@@ -56371,7 +56429,7 @@
     "master_id": "N1_0588",
     "expression": "メディア",
     "reading": "メディア",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "미디어, 매체",
     "pos_codes": "NOUN",
     "examples": [
@@ -56417,9 +56475,9 @@
   },
   {
     "master_id": "N1_0591",
-    "expression": "申込",
+    "expression": "申し込み",
     "reading": "もうしこみ",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "신청, 청약",
     "pos_codes": "NOUN",
     "examples": [
@@ -56563,7 +56621,7 @@
     "master_id": "N1_0600",
     "expression": "野外",
     "reading": "やがい",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "야외, 옥외, 들판",
     "pos_codes": "NOUN",
     "examples": [
@@ -56697,7 +56755,7 @@
     "examples": [
       {
         "example_id": "EX_N1_0608_1",
-        "sentence_ruby": "{彼女|かのじょ}の{優美|ゆうび}な{舞|まい}いに{観客|かんきゃく}は{見|み}とれた。",
+        "sentence_ruby": "{彼女|かのじょ}の{優美|ゆうび}な{舞|ま}いに{観客|かんきゃく}は{見|み}とれた。",
         "translation": "그녀의 우아한 춤에 관객들은 넋을 잃고 바라보았다.",
         "sort_order": 0
       }
@@ -56739,7 +56797,7 @@
     "master_id": "N1_0611",
     "expression": "ユニーク",
     "reading": "ユニーク",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "독특함, 고유함, 기발함",
     "pos_codes": "ADJ_NA",
     "examples": [
@@ -56787,7 +56845,7 @@
     "master_id": "N1_0614",
     "expression": "用紙",
     "reading": "ようし",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "용지, 서식",
     "pos_codes": "NOUN",
     "examples": [
@@ -56850,7 +56908,7 @@
   {
     "master_id": "N1_0618",
     "expression": "欲深い",
-    "reading": "よくふかい",
+    "reading": "よくぶかい",
     "jlpt_level": "N1",
     "meaning": "욕심이 많다, 탐욕스럽다",
     "pos_codes": "ADJ_I",
@@ -57123,7 +57181,7 @@
     "master_id": "N1_0635",
     "expression": "レディー",
     "reading": "レディー",
-    "jlpt_level": "N1",
+    "jlpt_level": "N4",
     "meaning": "숙녀, 레이디",
     "pos_codes": "NOUN",
     "examples": [
@@ -57139,7 +57197,7 @@
     "master_id": "N1_0636",
     "expression": "バット",
     "reading": "バット",
-    "jlpt_level": "N1",
+    "jlpt_level": "N4",
     "meaning": "배트, 방망이, 통",
     "pos_codes": "NOUN",
     "examples": [
@@ -57251,7 +57309,7 @@
     "master_id": "N1_0643",
     "expression": "パンク",
     "reading": "パンク",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "펑크, 파열, 펑크족",
     "pos_codes": "NOUN,VERB",
     "examples": [
@@ -57411,7 +57469,7 @@
     "master_id": "N1_0653",
     "expression": "左利き",
     "reading": "ひだりきき",
-    "jlpt_level": "N1",
+    "jlpt_level": "N3",
     "meaning": "왼손잡이, 애주가",
     "pos_codes": "NOUN",
     "examples": [
@@ -57473,7 +57531,7 @@
   },
   {
     "master_id": "N1_0657",
-    "expression": "雛祭",
+    "expression": "雛祭り",
     "reading": "ひなまつり",
     "jlpt_level": "N1",
     "meaning": "히나마쓰리(여자아이의 날 축제)",
