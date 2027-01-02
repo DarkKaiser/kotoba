@@ -139,6 +139,7 @@ fun StudyScreen(
     val successColor = LocalKotobaColors.current.success
 
     var menuExpanded by remember { mutableStateOf(false) }
+    var scopeMenuExpanded by remember { mutableStateOf(false) }
     var showLongPressDialog by remember { mutableStateOf(false) }
     var showRememorizeDialog by remember { mutableStateOf(false) }
     var showWordbookDialog by remember { mutableStateOf(false) }
@@ -488,6 +489,73 @@ fun StudyScreen(
                     }
                 },
                 actions = {
+                    if (isCompactHeight) {
+                        Box {
+                            FilledTonalButton(
+                                onClick = { scopeMenuExpanded = true },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 34.dp)
+                                    .padding(end = 4.dp)
+                            ) {
+                                Text(
+                                    text = state.scope.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = scopeMenuExpanded,
+                                onDismissRequest = { scopeMenuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            "전체 암기대상" + if (state.scope is StudyScope.AllTargets) " ✓" else ""
+                                        )
+                                    },
+                                    onClick = {
+                                        scopeMenuExpanded = false
+                                        viewModel.selectScope(StudyScope.AllTargets)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            "오늘 복습 (${state.dueReviewCount})" + if (state.scope is StudyScope.SrsDue) " ✓" else ""
+                                        )
+                                    },
+                                    onClick = {
+                                        scopeMenuExpanded = false
+                                        viewModel.selectScope(StudyScope.SrsDue)
+                                    }
+                                )
+                                JlptLevel.graded.forEach { lv ->
+                                    val selected = state.scope == StudyScope.Jlpt(lv)
+                                    DropdownMenuItem(
+                                        text = { Text("JLPT ${lv.label}" + if (selected) " ✓" else "") },
+                                        onClick = {
+                                            scopeMenuExpanded = false
+                                            viewModel.selectScope(StudyScope.Jlpt(lv))
+                                        }
+                                    )
+                                }
+                                state.wordbooks.forEach { wb ->
+                                    val selected = (state.scope as? StudyScope.Wordbook)?.id == wb.id
+                                    DropdownMenuItem(
+                                        text = { Text("${wb.name} (${wb.wordCount})" + if (selected) " ✓" else "") },
+                                        onClick = {
+                                            scopeMenuExpanded = false
+                                            viewModel.selectScope(StudyScope.Wordbook(wb.id, wb.name))
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                     IconButton(onClick = { viewModel.toggleShowMeaning() }) {
                         val alwaysShow = state.prefs.showMeaningByDefault
                         Icon(
@@ -536,7 +604,15 @@ fun StudyScreen(
                             }
                             DropdownMenuItem(
                                 leadingIcon = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
-                                text = { Text("암기대상 단어 모두 재암기") },
+                                text = {
+                                    Text(
+                                        if (state.scope is StudyScope.AllTargets) {
+                                            "암기대상 단어 모두 재암기"
+                                        } else {
+                                            "현재 범위 / 전체 재암기..."
+                                        }
+                                    )
+                                },
                                 onClick = {
                                     menuExpanded = false
                                     showRememorizeDialog = true
@@ -564,78 +640,86 @@ fun StudyScreen(
                     .fillMaxWidth()
                     .height(3.dp)
             )
-            // 학습 범위 선택 칩 바
-            LazyRow(
-                state = scopeListState,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                item {
-                    FilterChip(
-                        selected = state.scope is StudyScope.AllTargets,
-                        onClick = { viewModel.selectScope(StudyScope.AllTargets) },
-                        label = { Text("전체 암기대상") }
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = state.scope is StudyScope.SrsDue,
-                        onClick = { viewModel.selectScope(StudyScope.SrsDue) },
-                        label = { Text("오늘 복습 (${state.dueReviewCount})") }
-                    )
-                }
-                items(JlptLevel.graded) { lv ->
-                    FilterChip(
-                        selected = state.scope == StudyScope.Jlpt(lv),
-                        onClick = { viewModel.selectScope(StudyScope.Jlpt(lv)) },
-                        label = { Text(lv.label) }
-                    )
-                }
-                items(state.wordbooks) { wb ->
-                    FilterChip(
-                        selected = (state.scope as? StudyScope.Wordbook)?.id == wb.id,
-                        onClick = { viewModel.selectScope(StudyScope.Wordbook(wb.id, wb.name)) },
-                        label = { Text("${wb.name} (${wb.wordCount})") }
-                    )
+            val seekSliderSection: @Composable (Modifier) -> Unit = { sliderModifier ->
+                if (state.canSeek) {
+                    var isDraggingSlider by remember { mutableStateOf(false) }
+                    var sliderPosition by remember { mutableFloatStateOf(state.currentIndex.toFloat()) }
+                    LaunchedEffect(state.currentIndex, state.deck.size) {
+                        if (!isDraggingSlider) {
+                            sliderPosition = state.currentIndex.toFloat()
+                        }
+                    }
+                    val displayIndex = sliderPosition.toInt().coerceIn(0, state.deck.lastIndex.coerceAtLeast(0))
+                    Row(
+                        modifier = sliderModifier,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Slider(
+                            value = sliderPosition.coerceIn(0f, state.deck.lastIndex.coerceAtLeast(1).toFloat()),
+                            onValueChange = {
+                                isDraggingSlider = true
+                                sliderPosition = it
+                            },
+                            onValueChangeFinished = {
+                                isDraggingSlider = false
+                                viewModel.seekTo(sliderPosition.toInt())
+                            },
+                            valueRange = 0f..(state.deck.lastIndex.coerceAtLeast(1)).toFloat(),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "${displayIndex + 1} / ${state.deck.size}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
-            // 순차 암기 시 SeekBar 탐색 (드래그 완료 시에만 이동하여 히스토리 오염 및 과도한 저장 방지)
-            if (state.canSeek) {
-                var isDraggingSlider by remember { mutableStateOf(false) }
-                var sliderPosition by remember { mutableFloatStateOf(state.currentIndex.toFloat()) }
-                LaunchedEffect(state.currentIndex, state.deck.size) {
-                    if (!isDraggingSlider) {
-                        sliderPosition = state.currentIndex.toFloat()
+            // 학습 범위 선택 칩 바 (컴팩트 높이에서는 TopAppBar 드롭다운으로 접어 카드 영역 확보)
+            if (!isCompactHeight) {
+                LazyRow(
+                    state = scopeListState,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        FilterChip(
+                            selected = state.scope is StudyScope.AllTargets,
+                            onClick = { viewModel.selectScope(StudyScope.AllTargets) },
+                            label = { Text("전체 암기대상") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.scope is StudyScope.SrsDue,
+                            onClick = { viewModel.selectScope(StudyScope.SrsDue) },
+                            label = { Text("오늘 복습 (${state.dueReviewCount})") }
+                        )
+                    }
+                    items(JlptLevel.graded) { lv ->
+                        FilterChip(
+                            selected = state.scope == StudyScope.Jlpt(lv),
+                            onClick = { viewModel.selectScope(StudyScope.Jlpt(lv)) },
+                            label = { Text(lv.label) }
+                        )
+                    }
+                    items(state.wordbooks) { wb ->
+                        FilterChip(
+                            selected = (state.scope as? StudyScope.Wordbook)?.id == wb.id,
+                            onClick = { viewModel.selectScope(StudyScope.Wordbook(wb.id, wb.name)) },
+                            label = { Text("${wb.name} (${wb.wordCount})") }
+                        )
                     }
                 }
-                val displayIndex = sliderPosition.toInt().coerceIn(0, state.deck.lastIndex.coerceAtLeast(0))
-                Row(
-                    modifier = Modifier
+
+                // 순차 암기 시 SeekBar 탐색 (드래그 완료 시에만 이동하여 히스토리 오염 및 과도한 저장 방지)
+                seekSliderSection(
+                    Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Slider(
-                        value = sliderPosition.coerceIn(0f, state.deck.lastIndex.coerceAtLeast(1).toFloat()),
-                        onValueChange = {
-                            isDraggingSlider = true
-                            sliderPosition = it
-                        },
-                        onValueChangeFinished = {
-                            isDraggingSlider = false
-                            viewModel.seekTo(sliderPosition.toInt())
-                        },
-                        valueRange = 0f..(state.deck.lastIndex.coerceAtLeast(1)).toFloat(),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "${displayIndex + 1} / ${state.deck.size}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                        .padding(horizontal = 16.dp)
+                )
             }
 
             val word = state.currentWord
@@ -1045,6 +1129,7 @@ fun StudyScreen(
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
                         ) {
+                            seekSliderSection(Modifier.fillMaxWidth())
                             srsSection(true)
                             navigationControls(Modifier.fillMaxWidth())
                         }
@@ -1098,19 +1183,65 @@ fun StudyScreen(
     }
 
     if (showRememorizeDialog) {
-        AlertDialog(
-            onDismissRequest = { showRememorizeDialog = false },
-            title = { Text("모두 재암기") },
-            text = { Text("모든 암기대상 단어를 미암기 상태로 되돌리시겠습니까? (누적 암기 횟수는 유지됩니다)") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showRememorizeDialog = false
-                    viewModel.rememorizeAll()
-                }) { Text("초기화") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRememorizeDialog = false }) { Text("취소") }
-            }
-        )
+        val isAllScope = state.scope is StudyScope.AllTargets
+        if (isAllScope || state.deck.isEmpty()) {
+            AlertDialog(
+                onDismissRequest = { showRememorizeDialog = false },
+                title = { Text("모두 재암기") },
+                text = { Text("모든 암기대상 단어를 미암기 상태로 되돌리시겠습니까? (누적 암기 횟수는 유지됩니다)") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showRememorizeDialog = false
+                        viewModel.rememorizeAll()
+                    }) { Text("초기화", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showRememorizeDialog = false }) { Text("취소") }
+                }
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { showRememorizeDialog = false },
+                title = { Text("재암기 범위 선택") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "현재 '${state.scope.label}' 범위를 학습 중입니다. 어느 범위를 미암기 상태로 초기화할까요?\n(누적 암기 횟수는 유지됩니다)"
+                        )
+                        Button(
+                            onClick = {
+                                showRememorizeDialog = false
+                                viewModel.rememorizeCurrentScope()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "현재 범위만 재암기 (${state.deck.size}개)",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                showRememorizeDialog = false
+                                viewModel.rememorizeAll()
+                            },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "전체 암기대상 모두 재암기",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = { showRememorizeDialog = false }) { Text("취소") }
+                }
+            )
+        }
     }
 }

@@ -731,8 +731,8 @@ fun QuizScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(14.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
@@ -745,6 +745,14 @@ fun QuizScreen(
                                             Text(w.meaning, style = MaterialTheme.typography.bodyMedium)
                                         }
                                         JlptBadge(w.jlptLevel)
+                                        SlowableTtsButton(
+                                            onSpeak = { viewModel.speakWord(w) },
+                                            onSpeakSlow = { viewModel.speakWord(w, slow = true) },
+                                            contentDescription = "발음 듣기",
+                                            tonal = false,
+                                            iconSize = 20.dp,
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
                                     }
                                 }
                             }

@@ -559,6 +559,18 @@ class StudyViewModel @Inject constructor(
         }
     }
 
+    fun rememorizeCurrentScope() {
+        val state = uiState.value
+        val ids = state.deck.map { it.id }
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            repository.bulkRememorize(ids)
+            enqueueSnackbar(
+                StudySnackbar("'${state.scope.label}' 범위의 ${ids.size}개 단어를 미암기 상태로 초기화했습니다.")
+            )
+        }
+    }
+
     fun enableAllTargetsForCurrentJlpt() {
         val scope = uiState.value.scope as? StudyScope.Jlpt ?: return
         viewModelScope.launch {

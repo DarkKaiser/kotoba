@@ -89,6 +89,8 @@ class VocabularyViewModel @Inject constructor(
     private val filterState = MutableStateFlow(VocabularyFilter())
     private val snackbarEvent = MutableStateFlow<VocabularySnackbar?>(null)
     private val pickerWordId = MutableStateFlow<Long?>(null)
+    private var latestAllWords: List<WordWithState> = emptyList()
+    private var latestWordbookSet: Set<Long>? = null
 
     val pickerWordbookIds: StateFlow<Set<Long>> = pickerWordId
         .flatMapLatest { id ->
@@ -126,45 +128,10 @@ class VocabularyViewModel @Inject constructor(
         val snack = arr[5] as VocabularySnackbar?
         val prefs = arr[6] as UserPreferences
         val wbSet = wbIds?.toSet()
-        val q = KanaNormalizer.normalize(filter.query.trim())
-        val selectedJlptCodes = filter.selectedJlpt.map { it.code }.toSet()
+        latestAllWords = allWords
+        latestWordbookSet = wbSet
 
-        val filtered = allWords.asSequence()
-            .filter { w -> wbSet == null || w.id in wbSet }
-            .filter { w -> w.jlptLevel in selectedJlptCodes }
-            .filter { w ->
-                filter.selectedPos == null ||
-                    PartOfSpeech.parseList(w.posCodes).any { it == filter.selectedPos }
-            }
-            .filter { w ->
-                when (filter.targetFilter) {
-                    TargetFilter.ALL -> true
-                    TargetFilter.TARGET_ONLY -> w.isTarget
-                    TargetFilter.NON_TARGET_ONLY -> !w.isTarget
-                }
-            }
-            .filter { w ->
-                when (filter.memorizedFilter) {
-                    MemorizedFilter.ALL -> true
-                    MemorizedFilter.MEMORIZED_ONLY -> w.isMemorized
-                    MemorizedFilter.UNMEMORIZED_ONLY -> !w.isMemorized
-                }
-            }
-            .filter { w ->
-                when (filter.sourceFilter) {
-                    SourceFilter.ALL -> true
-                    SourceFilter.MASTER_ONLY -> w.source == "MASTER"
-                    SourceFilter.USER_ONLY -> w.source == "USER"
-                }
-            }
-            .filter { w ->
-                if (q.isEmpty()) true
-                else KanaNormalizer.normalize(w.expression).contains(q) ||
-                    KanaNormalizer.normalize(w.reading).contains(q) ||
-                    KanaNormalizer.normalize(w.meaning).contains(q) ||
-                    KanaNormalizer.normalize(w.personalMemo).contains(q)
-            }
-            .toList()
+        val filtered = filterVocabularyWords(allWords, filter, wbSet)
 
         val sorted = when (filter.sort) {
             WordSort.EXPRESSION -> filtered.sortedBy { it.expression }
@@ -190,6 +157,11 @@ class VocabularyViewModel @Inject constructor(
             snackbarEvent = snack
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), VocabularyUiState())
+
+    fun countMatching(draft: VocabularyFilter): Int {
+        val wbSet = if (draft.activeWordbookId != null) latestWordbookSet else null
+        return filterVocabularyWords(latestAllWords, draft, wbSet).size
+    }
 
     fun updateQuery(query: String) {
         filterState.update { it.copy(query = query) }
@@ -222,7 +194,9 @@ class VocabularyViewModel @Inject constructor(
     }
 
     fun resetFilters() {
-        filterState.value = VocabularyFilter()
+        // 단어장을 조회 중일 때는 현재 단어장을 유지하고 나머지 검색·필터만 초기화
+        val currentWordbookId = filterState.value.activeWordbookId
+        filterState.value = VocabularyFilter(activeWordbookId = currentWordbookId)
     }
 
     fun toggleTarget(word: WordWithState) {
@@ -442,4 +416,49 @@ class VocabularyViewModel @Inject constructor(
     fun clearSnackbar() {
         snackbarEvent.value = null
     }
+}
+
+internal fun filterVocabularyWords(
+    allWords: List<WordWithState>,
+    filter: VocabularyFilter,
+    wbSet: Set<Long>?
+): List<WordWithState> {
+    val q = KanaNormalizer.normalize(filter.query.trim())
+    val selectedJlptCodes = filter.selectedJlpt.map { it.code }.toSet()
+    return allWords.asSequence()
+        .filter { w -> wbSet == null || w.id in wbSet }
+        .filter { w -> w.jlptLevel in selectedJlptCodes }
+        .filter { w ->
+            filter.selectedPos == null ||
+                PartOfSpeech.parseList(w.posCodes).any { it == filter.selectedPos }
+        }
+        .filter { w ->
+            when (filter.targetFilter) {
+                TargetFilter.ALL -> true
+                TargetFilter.TARGET_ONLY -> w.isTarget
+                TargetFilter.NON_TARGET_ONLY -> !w.isTarget
+            }
+        }
+        .filter { w ->
+            when (filter.memorizedFilter) {
+                MemorizedFilter.ALL -> true
+                MemorizedFilter.MEMORIZED_ONLY -> w.isMemorized
+                MemorizedFilter.UNMEMORIZED_ONLY -> !w.isMemorized
+            }
+        }
+        .filter { w ->
+            when (filter.sourceFilter) {
+                SourceFilter.ALL -> true
+                SourceFilter.MASTER_ONLY -> w.source == "MASTER"
+                SourceFilter.USER_ONLY -> w.source == "USER"
+            }
+        }
+        .filter { w ->
+            if (q.isEmpty()) true
+            else KanaNormalizer.normalize(w.expression).contains(q) ||
+                KanaNormalizer.normalize(w.reading).contains(q) ||
+                KanaNormalizer.normalize(w.meaning).contains(q) ||
+                KanaNormalizer.normalize(w.personalMemo).contains(q)
+        }
+        .toList()
 }

@@ -232,12 +232,16 @@ class QuizViewModel @Inject constructor(
 
     fun speakCurrentPrompt(slow: Boolean = false) {
         val q = internalState.value.currentQuestion ?: return
+        speakWord(q.word, slow = slow)
+    }
+
+    fun speakWord(word: WordWithState, slow: Boolean = false) {
         viewModelScope.launch {
             val baseSpeed = prefsRepo.getSnapshot().ttsSpeed
             val speed = if (slow) JapaneseTtsManager.slowSpeechRate(baseSpeed) else baseSpeed
             handleTtsResult(
                 ttsManager.speak(
-                    q.word.reading.ifBlank { q.word.expression },
+                    word.reading.ifBlank { word.expression },
                     speed,
                     onDeferredResult = ::handleTtsResult
                 )

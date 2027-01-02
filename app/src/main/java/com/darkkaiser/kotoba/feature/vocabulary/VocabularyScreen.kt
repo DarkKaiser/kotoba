@@ -60,11 +60,13 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -80,6 +82,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -1047,8 +1050,9 @@ fun VocabularyScreen(
     }
 
     if (showFilterDialog) {
-        VocabularyFilterDialog(
+        VocabularyFilterBottomSheet(
             filter = state.filter,
+            countMatching = viewModel::countMatching,
             onDismiss = { showFilterDialog = false },
             onApply = { newFilter ->
                 viewModel.updateFilter { newFilter }
@@ -1497,13 +1501,15 @@ private fun WordListRow(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun VocabularyFilterDialog(
+private fun VocabularyFilterBottomSheet(
     filter: VocabularyFilter,
+    countMatching: (VocabularyFilter) -> Int,
     onDismiss: () -> Unit,
     onApply: (VocabularyFilter) -> Unit
 ) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var jlptSet by remember { mutableStateOf(filter.selectedJlpt) }
     var pos by remember { mutableStateOf(filter.selectedPos) }
     var target by remember { mutableStateOf(filter.targetFilter) }
@@ -1511,16 +1517,47 @@ private fun VocabularyFilterDialog(
     var src by remember { mutableStateOf(filter.sourceFilter) }
     var sort by remember { mutableStateOf(filter.sort) }
 
-    AlertDialog(
+    val draftFilter = filter.copy(
+        selectedJlpt = jlptSet,
+        selectedPos = pos,
+        targetFilter = target,
+        memorizedFilter = mem,
+        sourceFilter = src,
+        sort = sort
+    )
+    val previewCount = remember(draftFilter) { countMatching(draftFilter) }
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("검색 필터 및 정렬", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+        sheetState = sheetState
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("JLPT 급수", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "검색 필터 및 정렬",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Outlined.Close, contentDescription = "닫기")
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("JLPT 급수", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val isAllJlpt = jlptSet.size == JlptLevel.entries.size
                     FilterChip(
                         selected = isAllJlpt,
@@ -1543,71 +1580,85 @@ private fun VocabularyFilterDialog(
                     }
                 }
 
-                Text("암기대상 여부", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("암기대상 여부", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     TargetFilter.entries.forEach { t ->
                         FilterChip(selected = target == t, onClick = { target = t }, label = { Text(t.label) })
                     }
                 }
 
-                Text("암기완료 여부", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("암기완료 여부", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     MemorizedFilter.entries.forEach { m ->
                         FilterChip(selected = mem == m, onClick = { mem = m }, label = { Text(m.label) })
                     }
                 }
 
-                Text("단어 출처", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("단어 출처", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     SourceFilter.entries.forEach { s ->
                         FilterChip(selected = src == s, onClick = { src = s }, label = { Text(s.label) })
                     }
                 }
 
-                Text("품사", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("품사", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FilterChip(selected = pos == null, onClick = { pos = null }, label = { Text("전체") })
-                    listOf(PartOfSpeech.NOUN, PartOfSpeech.VERB, PartOfSpeech.ADJ_I, PartOfSpeech.ADJ_NA, PartOfSpeech.ADV, PartOfSpeech.EXPR).forEach { p ->
+                    listOf(
+                        PartOfSpeech.NOUN, PartOfSpeech.VERB, PartOfSpeech.ADJ_I,
+                        PartOfSpeech.ADJ_NA, PartOfSpeech.ADV, PartOfSpeech.EXPR, PartOfSpeech.OTHER
+                    ).forEach { p ->
                         FilterChip(selected = pos == p, onClick = { pos = p }, label = { Text(p.labelKo) })
                     }
                 }
 
-                Text("정렬", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("정렬", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     WordSort.entries.forEach { s ->
                         FilterChip(selected = sort == s, onClick = { sort = s }, label = { Text(s.label) })
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                onApply(
-                    filter.copy(
-                        selectedJlpt = jlptSet,
-                        selectedPos = pos,
-                        targetFilter = target,
-                        memorizedFilter = mem,
-                        sourceFilter = src,
-                        sort = sort
+
+            HorizontalDivider()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        jlptSet = JlptLevel.entries.toSet()
+                        pos = null
+                        target = TargetFilter.ALL
+                        mem = MemorizedFilter.ALL
+                        src = SourceFilter.ALL
+                        sort = WordSort.EXPRESSION
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.height(50.dp)
+                ) {
+                    Text("초기화")
+                }
+                Button(
+                    onClick = { onApply(draftFilter) },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                ) {
+                    Text(
+                        text = if (previewCount > 0) "${previewCount}개 단어 보기" else "조건에 맞는 단어 없음 (0개)",
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                )
-            }) { Text("적용") }
-        },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = {
-                    jlptSet = JlptLevel.entries.toSet()
-                    pos = null
-                    target = TargetFilter.ALL
-                    mem = MemorizedFilter.ALL
-                    src = SourceFilter.ALL
-                    sort = WordSort.EXPRESSION
-                }) { Text("초기화") }
-                TextButton(onClick = onDismiss) { Text("취소") }
+                }
             }
         }
-    )
+    }
 }
 
 private fun containsJapaneseChar(text: String): Boolean = text.any { ch ->
