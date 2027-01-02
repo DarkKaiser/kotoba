@@ -51,7 +51,7 @@ data class WordDetailUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class WordDetailViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     private val repository: KotobaRepository,
     private val prefsRepo: UserPreferencesRepository,
     private val ttsManager: JapaneseTtsManager,
@@ -59,7 +59,7 @@ class WordDetailViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val initialWordId: Long = savedStateHandle.get<Long>("wordId") ?: -1L
-    private val currentWordId = MutableStateFlow(initialWordId)
+    private val currentWordId: StateFlow<Long> = savedStateHandle.getStateFlow(KEY_CURRENT_WORD_ID, initialWordId)
     private val deletedOrHidden = MutableStateFlow(false)
     private val snackbarEvent = MutableStateFlow<DetailSnackbar?>(null)
 
@@ -116,13 +116,13 @@ class WordDetailViewModel @Inject constructor(
     fun movePrev() {
         val seq = detailNavHolder.getSequence()
         val pos = seq.indexOf(currentWordId.value)
-        if (pos > 0) currentWordId.value = seq[pos - 1]
+        if (pos > 0) savedStateHandle[KEY_CURRENT_WORD_ID] = seq[pos - 1]
     }
 
     fun moveNext() {
         val seq = detailNavHolder.getSequence()
         val pos = seq.indexOf(currentWordId.value)
-        if (pos >= 0 && pos < seq.lastIndex) currentWordId.value = seq[pos + 1]
+        if (pos >= 0 && pos < seq.lastIndex) savedStateHandle[KEY_CURRENT_WORD_ID] = seq[pos + 1]
     }
 
     fun speakWord(slow: Boolean = false) {
@@ -236,5 +236,9 @@ class WordDetailViewModel @Inject constructor(
             }
             deletedOrHidden.value = true
         }
+    }
+
+    companion object {
+        private const val KEY_CURRENT_WORD_ID = "current_word_id"
     }
 }

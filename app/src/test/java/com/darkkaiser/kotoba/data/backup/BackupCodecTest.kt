@@ -116,4 +116,57 @@ class BackupCodecTest {
         assertEquals("현재 메모", merged.personalMemo)
         assertEquals(8000L, merged.lastStudiedAt)
     }
+
+    @Test
+    fun buildWordKeyMapSeparatesHomonymUserWordsAndKeepsSingleWordCompat() {
+        val master = com.darkkaiser.kotoba.data.local.entity.WordEntity(
+            id = 1L,
+            masterId = "N5_0001",
+            source = "MASTER",
+            expression = "橋",
+            reading = "はし",
+            meaning = "다리"
+        )
+        val uniqueUser = com.darkkaiser.kotoba.data.local.entity.WordEntity(
+            id = 2L,
+            masterId = null,
+            source = "USER",
+            expression = "図書館",
+            reading = "としょかん",
+            meaning = "도서관"
+        )
+        val homonym1 = com.darkkaiser.kotoba.data.local.entity.WordEntity(
+            id = 3L,
+            masterId = null,
+            source = "USER",
+            expression = "はし",
+            reading = "はし",
+            meaning = "다리"
+        )
+        val homonym2 = com.darkkaiser.kotoba.data.local.entity.WordEntity(
+            id = 4L,
+            masterId = null,
+            source = "USER",
+            expression = "はし",
+            reading = "はし",
+            meaning = "젓가락"
+        )
+        val duplicateExact = com.darkkaiser.kotoba.data.local.entity.WordEntity(
+            id = 5L,
+            masterId = null,
+            source = "USER",
+            expression = "はし",
+            reading = "はし",
+            meaning = "다리"
+        )
+
+        val keyMap = BackupCodec.buildWordKeyMap(listOf(master, uniqueUser, homonym1, homonym2, duplicateExact))
+
+        assertEquals("MASTER:N5_0001", keyMap[1L])
+        assertEquals("USER:図書館|としょかん", keyMap[2L])
+        assertEquals("USER:はし|はし|다리", keyMap[3L])
+        assertEquals("USER:はし|はし|젓가락", keyMap[4L])
+        assertEquals("USER:はし|はし|다리#2", keyMap[5L])
+        assertEquals(5, keyMap.values.toSet().size)
+    }
 }

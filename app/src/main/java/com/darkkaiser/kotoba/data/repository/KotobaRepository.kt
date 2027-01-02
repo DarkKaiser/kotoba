@@ -23,11 +23,14 @@ import com.darkkaiser.kotoba.data.local.entity.WordExampleEntity
 import com.darkkaiser.kotoba.data.local.entity.WordbookEntity
 import com.darkkaiser.kotoba.data.local.entity.WordbookItemEntity
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -53,8 +56,16 @@ class KotobaRepository @Inject constructor(
         studyLogDao.observeDistinctStudyDates().onStart { emit(emptyList()) }
     ) { _, _ -> LocalDate.now() }.distinctUntilChanged()
 
-    /** SRS 복습 예정 시각 비교를 위한 기준 시각(epoch ms) 스트림입니다. */
-    fun observeReviewClock(): Flow<Long> = reviewClockFlow
+    /** SRS 복습 예정 시각 비교를 위한 기준 시각(epoch ms) 스트림입니다. 활성 구독 중 60초마다 자동 갱신됩니다. */
+    fun observeReviewClock(): Flow<Long> = merge(
+        reviewClockFlow,
+        flow {
+            while (true) {
+                delay(REVIEW_CLOCK_TICK_MS)
+                emit(System.currentTimeMillis())
+            }
+        }
+    )
 
     /** SRS 복습 범위 재진입 시 기준 시각을 즉시 현재 시각으로 갱신합니다. */
     fun refreshReviewClock() {
@@ -391,5 +402,9 @@ class KotobaRepository @Inject constructor(
         val items = existingIds.map { WordbookItemEntity(wordbookId, it, now) }
         items.chunked(500).forEach { wordbookDao.addWordsToWordbook(it) }
         existingIds.size
+    }
+
+    companion object {
+        private const val REVIEW_CLOCK_TICK_MS = 60_000L
     }
 }

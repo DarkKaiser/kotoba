@@ -106,6 +106,44 @@ object BackupCodec {
         } else {
             "USER:${word.expression}|${word.reading}"
         }
+
+    fun makeDetailedUserKey(word: WordEntity): String =
+        "USER:${word.expression}|${word.reading}|${word.meaning}"
+
+    /**
+     * 전체 단어 목록에 대해 고유한 백업 키 매핑(wordId -> key)을 생성합니다.
+     * 동음이의어 사용자 단어가 없으면 기존 v1 형식(USER:expr|read)을 그대로 유지하고,
+     * 동일 expr|read가 2개 이상인 경우에만 meaning과 순번을 덧붙여 데이터 유실을 방지합니다.
+     */
+    fun buildWordKeyMap(words: List<WordEntity>): Map<Long, String> {
+        val result = HashMap<Long, String>(words.size)
+        val userBaseCounts = HashMap<String, Int>()
+        for (w in words) {
+            if (w.source != "MASTER" || w.masterId.isNullOrBlank()) {
+                val baseKey = makeWordKey(w)
+                userBaseCounts[baseKey] = (userBaseCounts[baseKey] ?: 0) + 1
+            }
+        }
+        val usedKeys = HashSet<String>(words.size)
+        for (w in words.sortedBy { it.id }) {
+            val baseKey = makeWordKey(w)
+            val candidate = if ((w.source == "MASTER" && !w.masterId.isNullOrBlank()) ||
+                (userBaseCounts[baseKey] ?: 0) <= 1
+            ) {
+                baseKey
+            } else {
+                makeDetailedUserKey(w)
+            }
+            var uniqueKey = candidate
+            var suffix = 2
+            while (!usedKeys.add(uniqueKey)) {
+                uniqueKey = "$candidate#$suffix"
+                suffix++
+            }
+            result[w.id] = uniqueKey
+        }
+        return result
+    }
 }
 
 /**
@@ -177,11 +215,13 @@ class LocalBackupManager @Inject constructor(
 
         val allMasters = wordDao.getAllMasterWords()
         val allUsers = wordDao.getAllUserWords()
-        val wordById = (allMasters + allUsers).associateBy { it.id }
+        val allWords = allMasters + allUsers
+        val wordById = allWords.associateBy { it.id }
+        val keyById = BackupCodec.buildWordKeyMap(allWords)
 
         val customWords = allUsers.map { w ->
             BackupCustomWord(
-                key = BackupCodec.makeWordKey(w),
+                key = keyById[w.id] ?: BackupCodec.makeWordKey(w),
                 expression = w.expression,
                 reading = w.reading,
                 meaning = w.meaning,
@@ -196,7 +236,7 @@ class LocalBackupManager @Inject constructor(
         val studyStates = stateDao.getAll().mapNotNull { s ->
             val word = wordById[s.wordId] ?: return@mapNotNull null
             BackupStudyState(
-                wordKey = BackupCodec.makeWordKey(word),
+                wordKey = keyById[word.id] ?: BackupCodec.makeWordKey(word),
                 isTarget = s.isTarget,
                 isMemorized = s.isMemorized,
                 memorizedCount = s.memorizedCount,
@@ -213,7 +253,7 @@ class LocalBackupManager @Inject constructor(
         val userExamples = wordDao.getAllUserExamples().mapNotNull { ex ->
             val word = wordById[ex.wordId] ?: return@mapNotNull null
             BackupUserExample(
-                wordKey = BackupCodec.makeWordKey(word),
+                wordKey = keyById[word.id] ?: BackupCodec.makeWordKey(word),
                 sentenceRuby = ex.sentenceRuby,
                 translation = ex.translation,
                 sortOrder = ex.sortOrder
@@ -223,7 +263,7 @@ class LocalBackupManager @Inject constructor(
         val itemsByWb = wordbookDao.getAllWordbookItems().groupBy { it.wordbookId }
         val wordbooks = wordbookDao.getAllWordbooks().map { wb ->
             val keys = itemsByWb[wb.id].orEmpty().mapNotNull { item ->
-                wordById[item.wordId]?.let(BackupCodec::makeWordKey)
+                wordById[item.wordId]?.let { keyById[it.id] ?: BackupCodec.makeWordKey(it) }
             }
             BackupWordbook(
                 name = wb.name,
@@ -238,7 +278,7 @@ class LocalBackupManager @Inject constructor(
             val word = wordById[log.wordId] ?: return@mapNotNull null
             BackupStudyLog(
                 studyDate = log.studyDate,
-                wordKey = BackupCodec.makeWordKey(word),
+                wordKey = keyById[word.id] ?: BackupCodec.makeWordKey(word),
                 mode = log.mode,
                 isCorrect = log.isCorrect,
                 studiedAt = log.studiedAt
@@ -283,16 +323,34 @@ class LocalBackupManager @Inject constructor(
                     stateDao.deleteAll()
                 }
 
-                // 기존 key -> wordId 맵 구성
-                val keyToId = HashMap<String, Long>()
-                (wordDao.getAllMasterWords() + wordDao.getAllUserWords()).forEach { w ->
-                    keyToId[BackupCodec.makeWordKey(w)] = w.id
+                // 기존 key -> wordId 맵 구성 (동음이의어 분리 + 구 v1 키 호환)
+                val existingAllWords = wordDao.getAllMasterWords() + wordDao.getAllUserWords()
+                val existingKeyById = BackupCodec.buildWordKeyMap(existingAllWords)
+                val keyToId = HashMap<String, Long>(existingAllWords.size)
+                val detailedUserKeyToId = HashMap<String, Long>()
+                val ambiguousDetailedKeys = HashSet<String>()
+                existingAllWords.forEach { w ->
+                    val primaryKey = existingKeyById[w.id] ?: BackupCodec.makeWordKey(w)
+                    keyToId[primaryKey] = w.id
+                    if (w.source == "USER") {
+                        val detailed = BackupCodec.makeDetailedUserKey(w)
+                        if (detailed in detailedUserKeyToId) {
+                            ambiguousDetailedKeys += detailed
+                        } else {
+                            detailedUserKeyToId[detailed] = w.id
+                        }
+                    }
                 }
+                ambiguousDetailedKeys.forEach { detailedUserKeyToId.remove(it) }
 
                 // 1. 사용자 단어 복원
                 for (cw in payload.customWords) {
+                    val detailedKey = "USER:${cw.expression}|${cw.reading}|${cw.meaning}"
                     val existingId = keyToId[cw.key]
-                    if (existingId == null) {
+                        ?: if (!overwriteExisting) detailedUserKeyToId[detailedKey] else null
+                    if (existingId != null) {
+                        keyToId[cw.key] = existingId
+                    } else {
                         val id = wordDao.insertWord(
                             WordEntity(
                                 masterId = null,

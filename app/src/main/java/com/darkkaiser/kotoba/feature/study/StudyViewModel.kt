@@ -88,8 +88,11 @@ internal fun decodeStudyScope(
 data class StudySnackbar(
     val message: String,
     val canUndo: Boolean = false,
-    val openTtsSettings: Boolean = false
+    val openTtsSettings: Boolean = false,
+    val id: Long = nextSnackbarId.incrementAndGet()
 )
+
+private val nextSnackbarId = java.util.concurrent.atomic.AtomicLong(0L)
 
 private data class StudyUndoEntry(
     val scope: StudyScope,
@@ -850,8 +853,14 @@ class StudyViewModel @Inject constructor(
         }
     }
 
-    fun clearSnackbar() {
-        snackbarQueue.update { queue -> if (queue.isEmpty()) queue else queue.drop(1) }
+    fun clearSnackbar(id: Long? = null) {
+        snackbarQueue.update { queue ->
+            when {
+                queue.isEmpty() -> queue
+                id != null -> queue.filterNot { it.id == id }
+                else -> queue.drop(1)
+            }
+        }
     }
 
     private fun persistSequentialPosition(order: MemorizeOrder, position: Int) {

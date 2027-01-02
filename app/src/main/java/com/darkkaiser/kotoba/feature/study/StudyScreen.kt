@@ -200,7 +200,7 @@ fun StudyScreen(
                     event.openTtsSettings -> JapaneseTtsManager.openTtsInstallOrSettings(context)
                 }
             }
-            viewModel.clearSnackbar()
+            viewModel.clearSnackbar(event.id)
         }
     }
 
