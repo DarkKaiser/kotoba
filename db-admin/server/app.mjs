@@ -8,6 +8,7 @@ import { exportAndroidAssets } from '../scripts/export_android_assets.mjs';
 const VALID_JLPT = new Set(['N5', 'N4', 'N3', 'N2', 'N1', 'NONE']);
 const VALID_MASTER_ID_RE = /^[A-Za-z0-9_-]+$/;
 const KANJI_CHAR_RE = /[\u4e00-\u9faf\u3400-\u4dbf]/;
+const SINGLE_HANJA_RE = /^[\p{Script=Han}\u3005]$/u;
 const KANA_CHAR_RE = /^[\u3040-\u309f\u30a0-\u30ff]$/;
 
 function buildWordRubySnippet(expr, read) {
@@ -638,7 +639,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         return sendError(res, 403, '로컬 호스트 요청만 허용됩니다.');
       }
       const url = new URL(req.url, 'http://localhost');
-      const pathname = decodeURIComponent(url.pathname);
+      const pathname = url.pathname;
       const method = req.method || 'GET';
 
       if (pathname.startsWith('/api/') && (method === 'POST' || method === 'PUT' || method === 'DELETE')) {
@@ -1055,7 +1056,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
 
       const wordMatch = pathname.match(/^\/api\/words\/([^/]+)$/);
       if (wordMatch) {
-        const masterId = wordMatch[1];
+        const masterId = decodeURIComponent(wordMatch[1]);
         if (method === 'GET') {
           const word = db.prepare('SELECT * FROM words WHERE master_id = ?').get(masterId);
           if (!word) return sendError(res, 404, '단어를 찾을 수 없습니다.');
@@ -1131,7 +1132,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
 
       const wordExReorderMatch = pathname.match(/^\/api\/words\/([^/]+)\/examples\/reorder$/);
       if (wordExReorderMatch && method === 'PUT') {
-        const masterId = wordExReorderMatch[1];
+        const masterId = decodeURIComponent(wordExReorderMatch[1]);
         const word = db.prepare('SELECT master_id FROM words WHERE master_id = ?').get(masterId);
         if (!word) return sendError(res, 404, '단어를 찾을 수 없습니다.');
         const body = await readJsonBody(req);
@@ -1161,7 +1162,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
 
       const wordExMatch = pathname.match(/^\/api\/words\/([^/]+)\/examples$/);
       if (wordExMatch && method === 'POST') {
-        const masterId = wordExMatch[1];
+        const masterId = decodeURIComponent(wordExMatch[1]);
         const word = db.prepare('SELECT master_id FROM words WHERE master_id = ?').get(masterId);
         if (!word) return sendError(res, 404, '단어를 찾을 수 없습니다.');
         const body = await readJsonBody(req);
@@ -1190,7 +1191,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
 
       const exMatch = pathname.match(/^\/api\/examples\/([^/]+)$/);
       if (exMatch) {
-        const exampleId = exMatch[1];
+        const exampleId = decodeURIComponent(exMatch[1]);
         const existing = db.prepare('SELECT * FROM word_examples WHERE example_id = ?').get(exampleId);
         if (!existing) return sendError(res, 404, '예문을 찾을 수 없습니다.');
 
@@ -1277,6 +1278,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
         const body = await readJsonBody(req);
         const character = (body.character || '').trim();
         if ([...character].length !== 1) return sendError(res, 400, '한자는 정확히 1글자여야 합니다.');
+        if (!SINGLE_HANJA_RE.test(character)) return sendError(res, 400, '한자 문자(CJK 한자 1글자)만 등록할 수 있습니다.');
         const jlpt = (body.jlpt_level || 'NONE').trim().toUpperCase();
         if (!VALID_JLPT.has(jlpt)) return sendError(res, 400, `유효하지 않은 JLPT 급수: ${jlpt}`);
         const strokeCount = parseStrokeCount(body.stroke_count, 0);
@@ -1308,7 +1310,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
 
       const hanjaUsageMatch = pathname.match(/^\/api\/hanja\/([^/]+)\/usage$/);
       if (hanjaUsageMatch && method === 'GET') {
-        const character = hanjaUsageMatch[1];
+        const character = decodeURIComponent(hanjaUsageMatch[1]);
         const count = db.prepare('SELECT COUNT(*) as c FROM words WHERE is_active = 1 AND instr(expression, ?) > 0').get(character).c;
         const samples = db.prepare(`
           SELECT master_id, expression, reading, meaning, jlpt_level
@@ -1331,7 +1333,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
 
       const hanjaMatch = pathname.match(/^\/api\/hanja\/([^/]+)$/);
       if (hanjaMatch) {
-        const character = hanjaMatch[1];
+        const character = decodeURIComponent(hanjaMatch[1]);
         if (method === 'GET') {
           const existing = db.prepare('SELECT * FROM hanja WHERE character = ?').get(character);
           if (!existing) return sendError(res, 404, '한자를 찾을 수 없습니다.');
@@ -1482,6 +1484,10 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           const ch = String(raw.character || '').trim();
           if ([...ch].length !== 1) {
             skipped.push({ index: idx, character: ch || '-', reason: '한자는 정확히 1글자여야 합니다.' });
+            continue;
+          }
+          if (!SINGLE_HANJA_RE.test(ch)) {
+            skipped.push({ index: idx, character: ch, reason: '한자 문자(CJK 한자 1글자)만 등록할 수 있습니다.' });
             continue;
           }
 
@@ -2007,6 +2013,34 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           backupFile = createDbBackup('import');
         }
 
+        const reservedWordIds = new Set(plan.map(r => r.rawId).filter(Boolean));
+        const nextSeqByJlpt = new Map();
+        const allocateNextMasterId = jlptLevel => {
+          const prefix = VALID_JLPT.has(jlptLevel) ? jlptLevel : 'NONE';
+          let seq = nextSeqByJlpt.get(prefix);
+          if (seq === undefined) {
+            const rows = db.prepare('SELECT master_id FROM words WHERE master_id LIKE ?').all(`${prefix}_%`);
+            const re = new RegExp(`^${prefix}_(\\d+)$`);
+            let maxNum = 0;
+            for (const r of rows) {
+              const m = re.exec(r.master_id);
+              if (m) {
+                const n = Number(m[1]);
+                if (n > maxNum) maxNum = n;
+              }
+            }
+            seq = maxNum;
+          }
+          let candidate;
+          do {
+            seq += 1;
+            candidate = `${prefix}_${String(seq).padStart(4, '0')}`;
+          } while (reservedWordIds.has(candidate) || findStmt.get(candidate));
+          nextSeqByJlpt.set(prefix, seq);
+          reservedWordIds.add(candidate);
+          return candidate;
+        };
+
         db.exec('BEGIN TRANSACTION');
         try {
           const insWord = db.prepare(`
@@ -2021,7 +2055,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           const insEx = db.prepare('INSERT INTO word_examples (example_id, master_id, sentence_ruby, translation, sort_order) VALUES (?, ?, ?, ?, ?)');
 
           for (const row of plan) {
-            const actualId = row.rawId || generateNextMasterId(db, row.jlpt);
+            const actualId = row.rawId || allocateNextMasterId(row.jlpt);
             if (findStmt.get(actualId)) {
               updWord.run(row.expr, row.read, row.mean, row.jlpt, row.pos, row.pitch, row.active, now, actualId);
             } else {
@@ -2035,11 +2069,16 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
               row.validExamples.forEach((ex, i) => {
                 let exId = ex.example_id;
                 if (!exId) {
-                  while (usedExIds.has(`EX_${actualId}_${seq}`) || findExByIdStmt.get(`EX_${actualId}_${seq}`)) {
+                  while (
+                    usedExIds.has(`EX_${actualId}_${seq}`)
+                    || claimedExampleIds.has(`EX_${actualId}_${seq}`)
+                    || findExByIdStmt.get(`EX_${actualId}_${seq}`)
+                  ) {
                     seq++;
                   }
                   exId = `EX_${actualId}_${seq++}`;
                   usedExIds.add(exId);
+                  claimedExampleIds.add(exId);
                 }
                 insEx.run(exId, actualId, ex.sentence_ruby, ex.translation, i);
               });
@@ -2078,7 +2117,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
 
       const backupFileMatch = pathname.match(/^\/api\/backups\/([^/]+)$/);
       if (backupFileMatch && method === 'GET' && backupFileMatch[1] !== 'restore') {
-        const filename = backupFileMatch[1];
+        const filename = decodeURIComponent(backupFileMatch[1]);
         if (!/^master_source_[\w-]+\.db$/.test(filename)) {
           return sendError(res, 400, '유효하지 않은 백업 파일명입니다.');
         }
@@ -2164,7 +2203,8 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
 
       // --- Static Files ---
       if (method === 'GET' && !pathname.startsWith('/api/')) {
-        let relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+        const decodedPathname = decodeURIComponent(pathname);
+        let relPath = decodedPathname === '/' ? 'index.html' : decodedPathname.replace(/^\/+/, '');
         const filePath = path.resolve(resolvedPublicDir, relPath);
         if (!isPathInsideDir(resolvedPublicDir, filePath) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
           const fallback = path.join(resolvedPublicDir, 'index.html');

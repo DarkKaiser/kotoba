@@ -60,6 +60,7 @@ const state = {
     hanjaDup: 0,
     hanjaLookup: 0,
     importPreview: 0,
+    backups: 0,
   },
 };
 
@@ -1581,7 +1582,7 @@ async function moveDrawerWord(delta, { skipDirtyCheck = false } = {}) {
   if (idx === -1) return;
   const nextIdx = idx + delta;
   if (nextIdx >= 0 && nextIdx < navList.length) {
-    openWordDrawer(navList[nextIdx], { keepNavContext: true, skipDirtyCheck });
+    await openWordDrawer(navList[nextIdx], { keepNavContext: true, skipDirtyCheck });
     return;
   }
   if (state.drawerNavSource !== 'words') return;
@@ -1838,11 +1839,16 @@ async function openWordDrawer(
 }
 
 async function refreshExamplesOnly() {
-  if (!state.editingWordId) return;
+  const targetId = state.editingWordId;
+  if (!targetId) return;
+  const reqSeq = state.seq.drawer;
   try {
-    const word = await api(`/api/words/${encodeURIComponent(state.editingWordId)}`);
+    const word = await api(`/api/words/${encodeURIComponent(targetId)}`);
+    if (reqSeq !== state.seq.drawer || state.editingWordId !== targetId) return;
+    if (document.getElementById('wordDrawer').classList.contains('hidden')) return;
     renderExamples(word.examples);
   } catch (err) {
+    if (reqSeq !== state.seq.drawer || state.editingWordId !== targetId) return;
     showToast(`예문 목록 새로고침 실패: ${err.message}`, true);
   }
 }
@@ -4247,10 +4253,12 @@ function getBackupTagInfo(filename) {
 }
 
 async function loadBackups() {
+  const reqSeq = ++state.seq.backups;
   const box = document.getElementById('backupListBox');
   if (!box) return;
   try {
     const res = await api('/api/backups');
+    if (reqSeq !== state.seq.backups) return;
     const items = Array.isArray(res.items) ? res.items : [];
     if (items.length === 0) {
       box.innerHTML = '<div class="muted" style="font-size:12px">아직 생성된 자동/수동 백업이 없습니다.</div>';
@@ -4327,6 +4335,7 @@ async function loadBackups() {
       });
     });
   } catch (err) {
+    if (reqSeq !== state.seq.backups) return;
     box.innerHTML = `<div class="muted" style="font-size:12px">백업 목록 조회 실패: ${escapeHtml(err.message)}</div>`;
   }
 }

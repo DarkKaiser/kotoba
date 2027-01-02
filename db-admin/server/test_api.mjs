@@ -1104,7 +1104,82 @@ try {
   assert.equal(afterPreserve.json.examples[0].sentence_ruby, '{保持|ほじ}する。');
   await req(`/api/words/${pId}?hard=1`, { method: 'DELETE' });
 
-  console.log('ALL 55 db-admin API tests passed!');
+  // 56. Import JSON does not collide auto-generated master_id with explicit master_id in the same batch
+  const n5MaxList = await req('/api/words?jlpt=N5&sort=id&dir=desc&pageSize=1&active=all');
+  const maxMatch = /^N5_(\d+)$/.exec(n5MaxList.json.items[0]?.master_id || 'N5_0000');
+  const nextExplicitId = `N5_${String(Number(maxMatch ? maxMatch[1] : 0) + 1).padStart(4, '0')}`;
+  const mixImportRes = await req('/api/import/json', {
+    method: 'POST',
+    body: JSON.stringify({
+      dryRun: false,
+      items: [
+        {
+          expression: '自動採番猫',
+          reading: 'じどうさいばんねこ',
+          meaning: '자동 채번 테스트 고양이',
+          jlpt_level: 'N5',
+          pos_codes: 'NOUN',
+        },
+        {
+          master_id: nextExplicitId,
+          expression: '明示番号犬',
+          reading: 'めいじばんごういぬ',
+          meaning: '명시 번호 테스트 개',
+          jlpt_level: 'N5',
+          pos_codes: 'NOUN',
+        },
+      ],
+    }),
+  });
+  assert.equal(mixImportRes.status, 200);
+  assert.equal(mixImportRes.json.inserted, 2);
+  assert.equal(mixImportRes.json.updated, 0);
+
+  const catSearch = await req('/api/words?q=' + encodeURIComponent('自動採番猫'));
+  assert.equal(catSearch.status, 200);
+  assert.equal(catSearch.json.total, 1);
+  const catId = catSearch.json.items[0].master_id;
+  assert.notEqual(catId, nextExplicitId);
+
+  const dogGet = await req(`/api/words/${nextExplicitId}`);
+  assert.equal(dogGet.status, 200);
+  assert.equal(dogGet.json.expression, '明示番号犬');
+
+  await req(`/api/words/${catId}?hard=1`, { method: 'DELETE' });
+  await req(`/api/words/${nextExplicitId}?hard=1`, { method: 'DELETE' });
+
+  // 57. Reject non-hanja characters (including '/') in POST /api/hanja and POST /api/import/hanja/json
+  const badHanjaSlash = await req('/api/hanja', {
+    method: 'POST',
+    body: JSON.stringify({ character: '/', korean_meaning: '슬래시' }),
+  });
+  assert.equal(badHanjaSlash.status, 400);
+
+  const badHanjaAscii = await req('/api/hanja', {
+    method: 'POST',
+    body: JSON.stringify({ character: 'A', korean_meaning: '에이' }),
+  });
+  assert.equal(badHanjaAscii.status, 400);
+
+  const badHanjaImport = await req('/api/import/hanja/json', {
+    method: 'POST',
+    body: JSON.stringify({
+      dryRun: true,
+      items: [
+        { character: '/', korean_meaning: '슬래시' },
+        { character: 'あ', korean_meaning: '히라가나' },
+      ],
+    }),
+  });
+  assert.equal(badHanjaImport.status, 200);
+  assert.equal(badHanjaImport.json.inserted, 0);
+  assert.equal(badHanjaImport.json.skippedWords.length, 2);
+
+  // Encoded slash stays unmatched on route regex instead of collapsing into /api/hanja//
+  const encodedSlashGet = await req('/api/hanja/%2F');
+  assert.equal(encodedSlashGet.status, 404);
+
+  console.log('ALL 57 db-admin API tests passed!');
 } finally {
   await close();
   fs.rmSync(tmpDir, { recursive: true, force: true });
