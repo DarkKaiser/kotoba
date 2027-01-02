@@ -48,6 +48,8 @@ class KotobaRepository @Inject constructor(
 
     fun observeWordbookIdsForWord(wordId: Long): Flow<List<Long>> = wordbookDao.observeWordbookIdsForWord(wordId)
 
+    fun observeAllWordIdsInAnyWordbook(): Flow<List<Long>> = wordbookDao.observeAllWordIdsInAnyWordbook()
+
     fun observeJlptProgress(): Flow<List<JlptProgressRow>> = wordDao.observeJlptProgress()
 
     fun observeHiddenWords(): Flow<List<WordWithState>> = wordDao.observeHiddenWords()

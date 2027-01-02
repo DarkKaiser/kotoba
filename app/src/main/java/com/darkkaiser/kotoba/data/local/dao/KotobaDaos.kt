@@ -317,6 +317,9 @@ interface WordbookDao {
     @Query("SELECT wordbook_id FROM wordbook_items WHERE word_id = :wordId")
     fun observeWordbookIdsForWord(wordId: Long): Flow<List<Long>>
 
+    @Query("SELECT DISTINCT word_id FROM wordbook_items")
+    fun observeAllWordIdsInAnyWordbook(): Flow<List<Long>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWordbook(wordbook: WordbookEntity): Long
 

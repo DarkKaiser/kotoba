@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +31,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Book
@@ -169,6 +172,16 @@ fun VocabularyScreen(
             listState.scrollToItem(0)
             onConsumeOpenSearchQuery()
         }
+    }
+
+    val isImeVisible = WindowInsets.isImeVisible
+    var lastFilterKey by rememberSaveable { mutableStateOf<Int?>(null) }
+    val currentFilterKey = state.filter.hashCode()
+    LaunchedEffect(currentFilterKey) {
+        if (lastFilterKey != null && lastFilterKey != currentFilterKey) {
+            listState.scrollToItem(0)
+        }
+        lastFilterKey = currentFilterKey
     }
 
     LaunchedEffect(listState.isScrollInProgress) {
@@ -328,35 +341,37 @@ fun VocabularyScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-            ) {
-                SegmentedButton(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    label = {
-                        Text(
-                            "전체 단어 (${state.words.size})",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                )
-                SegmentedButton(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    label = {
-                        Text(
-                            "나만의 단어장 (${state.wordbooks.size})",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                )
+            if (!(selectedTab == 0 && isImeVisible)) {
+                SingleChoiceSegmentedButtonRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    SegmentedButton(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        shape = SegmentedButtonDefaults.itemShape(0, 2),
+                        label = {
+                            Text(
+                                "전체 단어 (${state.words.size})",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    )
+                    SegmentedButton(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        shape = SegmentedButtonDefaults.itemShape(1, 2),
+                        label = {
+                            Text(
+                                "나만의 단어장 (${state.wordbooks.size})",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    )
+                }
             }
 
             if (selectedTab == 0) {
@@ -387,133 +402,141 @@ fun VocabularyScreen(
                         .padding(horizontal = 16.dp, vertical = 4.dp)
                 )
 
-                // 원탭 JLPT 급수 퀵 필터 바
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val isAllJlptSelected = state.filter.selectedJlpt.size == JlptLevel.entries.size
-                    item {
-                        FilterChip(
-                            selected = isAllJlptSelected,
-                            onClick = {
-                                viewModel.updateFilter { it.copy(selectedJlpt = JlptLevel.entries.toSet()) }
-                                coroutineScope.launch { listState.scrollToItem(0) }
-                            },
-                            label = { Text("전체") }
-                        )
-                    }
-                    items(JlptLevel.graded) { lv ->
-                        val isOnlyThis = state.filter.selectedJlpt.size == 1 && lv in state.filter.selectedJlpt
-                        FilterChip(
-                            selected = isOnlyThis,
-                            onClick = {
-                                viewModel.updateFilter {
-                                    it.copy(
-                                        selectedJlpt = if (isOnlyThis) JlptLevel.entries.toSet() else setOf(lv)
-                                    )
-                                }
-                                coroutineScope.launch { listState.scrollToItem(0) }
-                            },
-                            label = { Text(lv.label) }
-                        )
-                    }
-                }
-
-                // 활성 필터 요약 칩
-                if (showFilterSummaryRow) {
-                    FlowRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                // 원탭 JLPT 급수 퀵 필터 바 (키보드 열림 시 결과 가시 영역 확보를 위해 접음)
+                if (!isImeVisible) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        state.activeWordbookName?.let { wbName ->
-                            val wbId = state.filter.activeWordbookId
+                        val isAllJlptSelected = state.filter.selectedJlpt.size == JlptLevel.entries.size
+                        item {
                             FilterChip(
-                                selected = true,
-                                onClick = { viewModel.selectWordbookFilter(null) },
-                                label = { Text("단어장: $wbName ✕") }
-                            )
-                            if (wbId != null && state.words.isNotEmpty()) {
-                                FilterChip(
-                                    selected = false,
-                                    onClick = { onStartWordbookStudy(wbId, wbName) },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Outlined.PlayArrow,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    },
-                                    label = { Text("이 단어장 암기") }
-                                )
-                            }
-                        }
-                        if (hasNonQuickJlptFilter) {
-                            val jlptLabel = state.filter.selectedJlpt
-                                .sortedBy { it.ordinal }
-                                .joinToString("·") { it.label }
-                            FilterChip(
-                                selected = true,
+                                selected = isAllJlptSelected,
                                 onClick = {
                                     viewModel.updateFilter { it.copy(selectedJlpt = JlptLevel.entries.toSet()) }
+                                    coroutineScope.launch { listState.scrollToItem(0) }
                                 },
-                                label = { Text("$jlptLabel ✕") }
+                                label = { Text("전체") }
                             )
                         }
-                        state.filter.selectedPos?.let { pos ->
+                        items(JlptLevel.graded) { lv ->
+                            val isOnlyThis = state.filter.selectedJlpt.size == 1 && lv in state.filter.selectedJlpt
                             FilterChip(
-                                selected = true,
-                                onClick = { viewModel.updateFilter { it.copy(selectedPos = null) } },
-                                label = { Text("${pos.labelKo} ✕") }
+                                selected = isOnlyThis,
+                                onClick = {
+                                    viewModel.updateFilter {
+                                        it.copy(
+                                            selectedJlpt = if (isOnlyThis) JlptLevel.entries.toSet() else setOf(lv)
+                                        )
+                                    }
+                                    coroutineScope.launch { listState.scrollToItem(0) }
+                                },
+                                label = { Text(lv.label) }
                             )
                         }
-                        if (state.filter.targetFilter != TargetFilter.ALL) {
-                            FilterChip(
-                                selected = true,
-                                onClick = { viewModel.updateFilter { it.copy(targetFilter = TargetFilter.ALL) } },
-                                label = { Text("${state.filter.targetFilter.label} ✕") }
-                            )
-                        }
-                        if (state.filter.memorizedFilter != MemorizedFilter.ALL) {
-                            FilterChip(
-                                selected = true,
-                                onClick = { viewModel.updateFilter { it.copy(memorizedFilter = MemorizedFilter.ALL) } },
-                                label = { Text("${state.filter.memorizedFilter.label} ✕") }
-                            )
-                        }
-                        if (state.filter.sourceFilter != SourceFilter.ALL) {
-                            FilterChip(
-                                selected = true,
-                                onClick = { viewModel.updateFilter { it.copy(sourceFilter = SourceFilter.ALL) } },
-                                label = { Text("${state.filter.sourceFilter.label} ✕") }
-                            )
-                        }
-                        if (state.filter.sort != WordSort.EXPRESSION) {
-                            FilterChip(
-                                selected = true,
-                                onClick = { viewModel.updateFilter { it.copy(sort = WordSort.EXPRESSION) } },
-                                label = { Text("정렬: ${state.filter.sort.label} ✕") }
-                            )
-                        }
-                        TextButton(onClick = viewModel::resetFilters) {
-                            Text("필터 초기화")
+                    }
+
+                    // 활성 필터 요약 칩
+                    if (showFilterSummaryRow) {
+                        FlowRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            state.activeWordbookName?.let { wbName ->
+                                val wbId = state.filter.activeWordbookId
+                                FilterChip(
+                                    selected = true,
+                                    onClick = { viewModel.selectWordbookFilter(null) },
+                                    label = { Text("단어장: $wbName ✕") }
+                                )
+                                if (wbId != null && state.words.isNotEmpty()) {
+                                    FilterChip(
+                                        selected = false,
+                                        onClick = { onStartWordbookStudy(wbId, wbName) },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Outlined.PlayArrow,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        },
+                                        label = { Text("이 단어장 암기") }
+                                    )
+                                }
+                            }
+                            if (hasNonQuickJlptFilter) {
+                                val jlptLabel = state.filter.selectedJlpt
+                                    .sortedBy { it.ordinal }
+                                    .joinToString("·") { it.label }
+                                FilterChip(
+                                    selected = true,
+                                    onClick = {
+                                        viewModel.updateFilter { it.copy(selectedJlpt = JlptLevel.entries.toSet()) }
+                                    },
+                                    label = { Text("$jlptLabel ✕") }
+                                )
+                            }
+                            state.filter.selectedPos?.let { pos ->
+                                FilterChip(
+                                    selected = true,
+                                    onClick = { viewModel.updateFilter { it.copy(selectedPos = null) } },
+                                    label = { Text("${pos.labelKo} ✕") }
+                                )
+                            }
+                            if (state.filter.targetFilter != TargetFilter.ALL) {
+                                FilterChip(
+                                    selected = true,
+                                    onClick = { viewModel.updateFilter { it.copy(targetFilter = TargetFilter.ALL) } },
+                                    label = { Text("${state.filter.targetFilter.label} ✕") }
+                                )
+                            }
+                            if (state.filter.memorizedFilter != MemorizedFilter.ALL) {
+                                FilterChip(
+                                    selected = true,
+                                    onClick = { viewModel.updateFilter { it.copy(memorizedFilter = MemorizedFilter.ALL) } },
+                                    label = { Text("${state.filter.memorizedFilter.label} ✕") }
+                                )
+                            }
+                            if (state.filter.sourceFilter != SourceFilter.ALL) {
+                                FilterChip(
+                                    selected = true,
+                                    onClick = { viewModel.updateFilter { it.copy(sourceFilter = SourceFilter.ALL) } },
+                                    label = { Text("${state.filter.sourceFilter.label} ✕") }
+                                )
+                            }
+                            if (state.filter.sort != WordSort.EXPRESSION) {
+                                FilterChip(
+                                    selected = true,
+                                    onClick = { viewModel.updateFilter { it.copy(sort = WordSort.EXPRESSION) } },
+                                    label = { Text("정렬: ${state.filter.sort.label} ✕") }
+                                )
+                            }
+                            TextButton(onClick = viewModel::resetFilters) {
+                                Text("필터 초기화")
+                            }
                         }
                     }
                 }
 
                 if (state.words.isEmpty()) {
-                    EmptyStateView(
-                        title = "조건에 맞는 단어가 없습니다",
-                        subtitle = "검색어나 필터를 완화하거나 우측 하단 + 버튼으로 새 단어를 등록해 보세요.",
-                        actionLabel = "필터 초기화",
-                        onAction = viewModel::resetFilters,
+                    Box(
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxWidth()
                             .imePadding()
-                    )
+                            .verticalScroll(rememberScrollState()),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        EmptyStateView(
+                            title = "조건에 맞는 단어가 없습니다",
+                            subtitle = "검색어나 필터를 완화하거나 우측 하단 + 버튼으로 새 단어를 등록해 보세요.",
+                            actionLabel = "필터 초기화",
+                            onAction = viewModel::resetFilters
+                        )
+                    }
                 } else {
                     LazyColumn(
                         state = listState,
@@ -525,9 +548,11 @@ fun VocabularyScreen(
                     ) {
                         items(state.words, key = { it.id }) { word ->
                             val inWordbookFilter = state.filter.activeWordbookId != null
+                            val isInAnyWordbook = word.id in state.wordbookWordIds
                             WordListRow(
                                 word = word,
                                 isInWordbookFilter = inWordbookFilter,
+                                isInAnyWordbook = isInAnyWordbook,
                                 onClick = { onOpenDetail(viewModel.prepareDetailNavigation(word.id)) },
                                 onSpeak = { viewModel.speak(word) },
                                 onWordbookAction = {
@@ -932,6 +957,7 @@ fun VocabularyScreen(
 private fun WordListRow(
     word: WordWithState,
     isInWordbookFilter: Boolean,
+    isInAnyWordbook: Boolean,
     onClick: () -> Unit,
     onSpeak: () -> Unit,
     onWordbookAction: () -> Unit,
@@ -955,13 +981,17 @@ private fun WordListRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     Text(
                         text = word.expression,
                         fontSize = 18.sp,
                         fontFamily = jpFont,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
                     if (word.reading != word.expression) {
                         Text(
@@ -969,8 +999,7 @@ private fun WordListRow(
                             fontSize = 13.sp,
                             fontFamily = jpFont,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
                     }
                 }
@@ -1036,9 +1065,21 @@ private fun WordListRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onWordbookAction) {
                     Icon(
-                        imageVector = if (isInWordbookFilter) Icons.Outlined.BookmarkRemove else Icons.Outlined.BookmarkAdd,
-                        contentDescription = if (isInWordbookFilter) "단어장에서 제거" else "단어장에 담기",
-                        tint = if (isInWordbookFilter) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        imageVector = when {
+                            isInWordbookFilter -> Icons.Outlined.BookmarkRemove
+                            isInAnyWordbook -> Icons.Filled.Bookmark
+                            else -> Icons.Outlined.BookmarkAdd
+                        },
+                        contentDescription = when {
+                            isInWordbookFilter -> "단어장에서 제거"
+                            isInAnyWordbook -> "단어장 관리"
+                            else -> "단어장에 담기"
+                        },
+                        tint = when {
+                            isInWordbookFilter -> MaterialTheme.colorScheme.error
+                            isInAnyWordbook -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -1144,7 +1185,17 @@ private fun VocabularyFilterDialog(
             }) { Text("적용") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("취소") }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = {
+                    jlptSet = JlptLevel.entries.toSet()
+                    pos = null
+                    target = TargetFilter.ALL
+                    mem = MemorizedFilter.ALL
+                    src = SourceFilter.ALL
+                    sort = WordSort.EXPRESSION
+                }) { Text("초기화") }
+                TextButton(onClick = onDismiss) { Text("취소") }
+            }
         }
     )
 }

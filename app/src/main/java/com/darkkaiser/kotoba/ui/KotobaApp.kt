@@ -197,7 +197,9 @@ fun KotobaApp(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val showBottomBar = MainTab.entries.any { it.route == currentRoute }
+    var isQuizPlaying by remember { mutableStateOf(false) }
+    val showBottomBar = MainTab.entries.any { it.route == currentRoute } &&
+        !(currentRoute == MainTab.QUIZ.route && isQuizPlaying)
     var openSrsDueRequest by remember { mutableStateOf(false) }
     var lastHandledSrsSignal by rememberSaveable { mutableIntStateOf(0) }
     var openWordbookRequest by remember { mutableStateOf<Pair<Long, String>?>(null) }
@@ -283,7 +285,8 @@ fun KotobaApp(
             }
             composable(MainTab.QUIZ.route) {
                 QuizScreen(
-                    onOpenDetail = navigateToDetail
+                    onOpenDetail = navigateToDetail,
+                    onPlayingChanged = { isQuizPlaying = it }
                 )
             }
             composable(MainTab.STATS.route) {

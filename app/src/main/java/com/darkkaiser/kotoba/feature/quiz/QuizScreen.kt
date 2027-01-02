@@ -3,6 +3,7 @@ package com.darkkaiser.kotoba.feature.quiz
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,9 +22,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
@@ -49,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +76,7 @@ import com.darkkaiser.kotoba.core.model.JlptLevel
 import com.darkkaiser.kotoba.core.model.QuizType
 import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
 import com.darkkaiser.kotoba.ui.components.JlptBadge
+import com.darkkaiser.kotoba.ui.components.WordbookPickerDialog
 import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
 import com.darkkaiser.kotoba.ui.theme.LocalKotobaColors
 
@@ -77,6 +84,7 @@ import com.darkkaiser.kotoba.ui.theme.LocalKotobaColors
 @Composable
 fun QuizScreen(
     onOpenDetail: (Long) -> Unit,
+    onPlayingChanged: (Boolean) -> Unit = {},
     viewModel: QuizViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -88,6 +96,14 @@ fun QuizScreen(
     val successColor = extendedColors.success
     val errorColor = extendedColors.error
     var showExitConfirmDialog by remember { mutableStateOf(false) }
+    var showWordbookDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.phase) {
+        onPlayingChanged(state.phase == QuizPhase.PLAYING)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onPlayingChanged(false) }
+    }
 
     BackHandler(enabled = state.phase == QuizPhase.PLAYING) {
         showExitConfirmDialog = true
@@ -115,14 +131,23 @@ fun QuizScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        when (state.phase) {
-                            QuizPhase.SETUP -> "단어 퀴즈"
-                            QuizPhase.PLAYING -> "퀴즈 (${state.currentIndex + 1} / ${state.questions.size})"
-                            QuizPhase.RESULT -> "퀴즈 결과"
-                        },
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column {
+                        Text(
+                            when (state.phase) {
+                                QuizPhase.SETUP -> "단어 퀴즈"
+                                QuizPhase.PLAYING -> "퀴즈 (${state.currentIndex + 1} / ${state.questions.size})"
+                                QuizPhase.RESULT -> "퀴즈 결과"
+                            },
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (state.phase == QuizPhase.PLAYING) {
+                            Text(
+                                text = "정답 ${state.correctCount} · 오답 ${state.wrongWords.size}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 },
                 actions = {
                     if (state.phase == QuizPhase.PLAYING) {
@@ -253,6 +278,7 @@ fun QuizScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
+                        .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
                     Column(
@@ -321,23 +347,47 @@ fun QuizScreen(
                                     )
                                     if (answered) {
                                         Spacer(Modifier.height(8.dp))
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Text(
-                                                text = if (q.word.reading != q.word.expression) "${q.word.expression} · ${q.word.reading}" else q.word.expression,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontFamily = jpFont,
-                                                color = MaterialTheme.colorScheme.secondary
+                                        Text(
+                                            text = if (q.word.reading != q.word.expression) "${q.word.expression} · ${q.word.reading}" else q.word.expression,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontFamily = jpFont,
+                                            color = MaterialTheme.colorScheme.secondary,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                                if (answered) {
+                                    Spacer(Modifier.height(10.dp))
+                                    val isInWordbook = state.currentWordWordbookIds.isNotEmpty()
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        FilledTonalIconButton(onClick = viewModel::speakCurrentPrompt) {
+                                            Icon(
+                                                Icons.AutoMirrored.Outlined.VolumeUp,
+                                                contentDescription = "발음 듣기",
+                                                modifier = Modifier.size(20.dp)
                                             )
-                                            FilledTonalIconButton(onClick = viewModel::speakCurrentPrompt) {
-                                                Icon(
-                                                    Icons.AutoMirrored.Outlined.VolumeUp,
-                                                    contentDescription = "발음 듣기",
-                                                    modifier = Modifier.size(20.dp)
-                                                )
+                                        }
+                                        FilledTonalIconButton(onClick = { showWordbookDialog = true }) {
+                                            Icon(
+                                                imageVector = if (isInWordbook) Icons.Filled.Bookmark else Icons.Outlined.BookmarkAdd,
+                                                contentDescription = "단어장에 담기",
+                                                tint = if (isInWordbook) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        FilledTonalIconButton(
+                                            onClick = {
+                                                viewModel.prepareCurrentDetailNavigation()?.let(onOpenDetail)
                                             }
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.Info,
+                                                contentDescription = "상세보기",
+                                                modifier = Modifier.size(20.dp)
+                                            )
                                         }
                                     }
                                 }
@@ -360,18 +410,7 @@ fun QuizScreen(
                                     isSelected -> errorColor.copy(alpha = 0.14f)
                                     else -> MaterialTheme.colorScheme.surfaceContainerHigh
                                 }
-                                OutlinedCard(
-                                    onClick = {
-                                        if (state.enableVibration && !answered) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
-                                        viewModel.submitOption(idx)
-                                    },
-                                    shape = RoundedCornerShape(14.dp),
-                                    border = BorderStroke(if (answered && (opt.isCorrect || isSelected)) 2.dp else 1.dp, borderColor),
-                                    colors = CardDefaults.outlinedCardColors(containerColor = bgColor),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
+                                val cardContent: @Composable () -> Unit = {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -402,24 +441,65 @@ fun QuizScreen(
                                         }
                                     }
                                 }
+                                val cardBorder = BorderStroke(
+                                    if (answered && (opt.isCorrect || isSelected)) 2.dp else 1.dp,
+                                    borderColor
+                                )
+                                val cardColors = CardDefaults.outlinedCardColors(containerColor = bgColor)
+                                if (answered) {
+                                    OutlinedCard(
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = cardBorder,
+                                        colors = cardColors,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        cardContent()
+                                    }
+                                } else {
+                                    OutlinedCard(
+                                        onClick = {
+                                            if (state.enableVibration) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                            viewModel.submitOption(idx)
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = cardBorder,
+                                        colors = cardColors,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        cardContent()
+                                    }
+                                }
                             }
                         }
                         Spacer(Modifier.height(8.dp))
                     }
 
-                    if (answered) {
-                        Spacer(Modifier.height(8.dp))
-                        Button(
-                            onClick = viewModel::nextQuestion,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp)
-                        ) {
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (answered) {
+                            Button(
+                                onClick = viewModel::nextQuestion,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                Text(
+                                    if (state.currentIndex + 1 >= state.questions.size) "결과 보기" else "다음 문제",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                            }
+                        } else {
                             Text(
-                                if (state.currentIndex + 1 >= state.questions.size) "결과 보기" else "다음 문제",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
+                                text = "알맞은 보기를 선택해 주세요",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -541,6 +621,16 @@ fun QuizScreen(
                 }
             }
         }
+    }
+
+    if (showWordbookDialog) {
+        WordbookPickerDialog(
+            wordbooks = state.wordbooks,
+            selectedIds = state.currentWordWordbookIds,
+            onToggle = viewModel::toggleWordbook,
+            onCreateWordbook = viewModel::createWordbookAndAdd,
+            onDismiss = { showWordbookDialog = false }
+        )
     }
 
     if (showExitConfirmDialog) {

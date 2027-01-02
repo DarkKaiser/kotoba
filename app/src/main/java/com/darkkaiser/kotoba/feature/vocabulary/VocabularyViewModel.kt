@@ -54,6 +54,7 @@ data class VocabularyUiState(
     val totalTargets: Int = 0,
     val totalMemorized: Int = 0,
     val wordbooks: List<WordbookSummary> = emptyList(),
+    val wordbookWordIds: Set<Long> = emptySet(),
     val activeWordbookName: String? = null,
     val snackbarEvent: VocabularySnackbar? = null
 )
@@ -89,10 +90,21 @@ class VocabularyViewModel @Inject constructor(
     val uiState: StateFlow<VocabularyUiState> = combine(
         repository.observeAllVisibleWords(),
         repository.observeWordbookSummaries(),
+        repository.observeAllWordIdsInAnyWordbook(),
         filterState,
         activeWordbookIds,
         snackbarEvent
-    ) { allWords, wordbooks, filter, wbIds, snack ->
+    ) { arr ->
+        @Suppress("UNCHECKED_CAST")
+        val allWords = arr[0] as List<WordWithState>
+        @Suppress("UNCHECKED_CAST")
+        val wordbooks = arr[1] as List<WordbookSummary>
+        @Suppress("UNCHECKED_CAST")
+        val allWbWordIds = (arr[2] as List<Long>).toSet()
+        val filter = arr[3] as VocabularyFilter
+        @Suppress("UNCHECKED_CAST")
+        val wbIds = arr[4] as List<Long>?
+        val snack = arr[5] as VocabularySnackbar?
         val wbSet = wbIds?.toSet()
         val q = filter.query.trim().lowercase()
         val selectedJlptCodes = filter.selectedJlpt.map { it.code }.toSet()
@@ -152,6 +164,7 @@ class VocabularyViewModel @Inject constructor(
             totalTargets = allWords.count { it.isTarget },
             totalMemorized = allWords.count { it.isMemorized },
             wordbooks = wordbooks,
+            wordbookWordIds = allWbWordIds,
             activeWordbookName = activeWbName,
             snackbarEvent = snack
         )

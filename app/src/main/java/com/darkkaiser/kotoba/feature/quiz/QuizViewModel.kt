@@ -54,6 +54,7 @@ data class QuizUiState(
     val selectedOptionIndex: Int? = null,
     val correctCount: Int = 0,
     val wrongWords: List<WordWithState> = emptyList(),
+    val currentWordWordbookIds: Set<Long> = emptySet(),
     val snackbarEvent: QuizSnackbar? = null
 ) {
     val currentQuestion: QuizQuestion? get() = questions.getOrNull(currentIndex)
@@ -77,13 +78,31 @@ class QuizViewModel @Inject constructor(
         else flowOf(emptyList())
     }
 
+    private val currentWordWordbookIds = internalState.flatMapLatest { state ->
+        val wordId = state.currentQuestion?.word?.id
+        if (wordId != null) repository.observeWordbookIdsForWord(wordId)
+        else flowOf(emptyList())
+    }
+
     val uiState: StateFlow<QuizUiState> = combine(
         internalState,
         repository.observeWordbookSummaries(),
         repository.observeAllVisibleWords(),
         selectedWordbookIds,
+        currentWordWordbookIds,
         prefsRepo.preferencesFlow
-    ) { state, wordbooks, allWords, wbIds, prefs ->
+    ) { arr ->
+        val state = arr[0] as QuizUiState
+        @Suppress("UNCHECKED_CAST")
+        val wordbooks = arr[1] as List<WordbookSummary>
+        @Suppress("UNCHECKED_CAST")
+        val allWords = arr[2] as List<WordWithState>
+        @Suppress("UNCHECKED_CAST")
+        val wbIds = arr[3] as List<Long>
+        @Suppress("UNCHECKED_CAST")
+        val currentWbIds = (arr[4] as List<Long>).toSet()
+        val prefs = arr[5] as com.darkkaiser.kotoba.data.preferences.UserPreferences
+
         val wbSet = wbIds.toSet()
         val available = when (val scope = state.selectedScope) {
             QuizScope.AllTargets -> allWords.count { it.isTarget }
@@ -95,7 +114,8 @@ class QuizViewModel @Inject constructor(
             wordbooks = wordbooks,
             availableWordCount = available,
             totalVisibleWordCount = allWords.size,
-            enableVibration = prefs.enableVibration
+            enableVibration = prefs.enableVibration,
+            currentWordWordbookIds = currentWbIds
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), QuizUiState())
 
@@ -273,6 +293,31 @@ class QuizViewModel @Inject constructor(
         val ids = internalState.value.wrongWords.distinctBy { it.id }.map { it.id }
         detailNavHolder.setWordSequence(ids)
         return wordId
+    }
+
+    fun prepareCurrentDetailNavigation(): Long? {
+        val q = internalState.value.currentQuestion ?: return null
+        val ids = internalState.value.questions.map { it.word.id }.distinct()
+        detailNavHolder.setWordSequence(ids)
+        return q.word.id
+    }
+
+    fun toggleWordbook(wordbookId: Long, add: Boolean) {
+        val word = internalState.value.currentQuestion?.word ?: return
+        viewModelScope.launch {
+            repository.toggleWordInWordbook(wordbookId, word.id, add)
+        }
+    }
+
+    fun createWordbookAndAdd(name: String) {
+        val word = internalState.value.currentQuestion?.word ?: return
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            val wbId = repository.createWordbook(trimmed)
+            repository.toggleWordInWordbook(wbId, word.id, true)
+            internalState.update { it.copy(snackbarEvent = QuizSnackbar("'$trimmed' 단어장에 담았습니다.")) }
+        }
     }
 
     fun clearSnackbar() {

@@ -1,6 +1,9 @@
 package com.darkkaiser.kotoba.feature.study
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -80,6 +83,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -356,18 +360,47 @@ fun StudyScreen(
 
             val word = state.currentWord
             if (word == null) {
+                val jlptScope = state.scope as? StudyScope.Jlpt
+                val hasNonTargetInJlpt = jlptScope != null && state.nonTargetCountInScope > 0
                 EmptyStateView(
-                    title = if (state.scope is StudyScope.SrsDue) "오늘 복습할 단어가 없습니다!" else "암기할 단어가 없습니다",
-                    subtitle = if (state.scope is StudyScope.SrsDue)
-                        "모든 SRS 복습을 마쳤습니다. 전체 암기대상이나 급수별 학습을 진행해 보세요."
-                    else
-                        "단어장 탭에서 암기 대상 단어를 설정하거나 새 단어를 추가해 보세요.",
-                    actionLabel = if (state.scope !is StudyScope.AllTargets) "전체 암기대상으로 전환" else null,
-                    onAction = { viewModel.selectScope(StudyScope.AllTargets) },
+                    title = when {
+                        state.scope is StudyScope.SrsDue -> "오늘 복습할 단어가 없습니다!"
+                        hasNonTargetInJlpt -> "${jlptScope.label} 암기대상 단어가 없습니다"
+                        else -> "암기할 단어가 없습니다"
+                    },
+                    subtitle = when {
+                        state.scope is StudyScope.SrsDue ->
+                            "모든 SRS 복습을 마쳤습니다. 전체 암기대상이나 급수별 학습을 진행해 보세요."
+                        hasNonTargetInJlpt ->
+                            "${jlptScope.label} 단어 ${state.nonTargetCountInScope}개가 현재 모두 '암기 비대상'으로 설정되어 있습니다."
+                        else ->
+                            "단어장 탭에서 암기 대상 단어를 설정하거나 새 단어를 추가해 보세요."
+                    },
+                    actionLabel = when {
+                        hasNonTargetInJlpt -> "${jlptScope.level.label} 단어 암기대상으로 설정"
+                        state.scope !is StudyScope.AllTargets -> "전체 암기대상으로 전환"
+                        else -> null
+                    },
+                    onAction = {
+                        if (hasNonTargetInJlpt) {
+                            viewModel.enableAllTargetsForCurrentJlpt()
+                        } else {
+                            viewModel.selectScope(StudyScope.AllTargets)
+                        }
+                    },
                     modifier = Modifier.weight(1f)
                 )
             } else {
+                val density = LocalDensity.current
+                val swipeThresholdPx = remember(density) { with(density) { 64.dp.toPx() } }
+                val maxDragOffsetPx = remember(density) { with(density) { 48.dp.toPx() } }
                 var dragAccum by remember { mutableFloatStateOf(0f) }
+                var isDraggingCard by remember { mutableStateOf(false) }
+                val animatedOffsetX by animateFloatAsState(
+                    targetValue = if (isDraggingCard) (dragAccum * 0.35f).coerceIn(-maxDragOffsetPx, maxDragOffsetPx) else 0f,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "cardSwipeOffset"
+                )
 
                 // 중앙 플래시카드
                 Box(
@@ -376,23 +409,30 @@ fun StudyScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp, vertical = 10.dp)
                         .graphicsLayer {
-                            translationX = (dragAccum * 0.35f).coerceIn(-120f, 120f)
+                            translationX = animatedOffsetX
                         }
-                        .pointerInput(word.id) {
+                        .pointerInput(word.id, swipeThresholdPx) {
                             detectHorizontalDragGestures(
-                                onDragStart = { dragAccum = 0f },
+                                onDragStart = {
+                                    dragAccum = 0f
+                                    isDraggingCard = true
+                                },
                                 onHorizontalDrag = { _, dragAmount -> dragAccum += dragAmount },
                                 onDragEnd = {
-                                    if (dragAccum < -90f) {
+                                    isDraggingCard = false
+                                    if (dragAccum < -swipeThresholdPx) {
                                         vibrateIfEnabled()
                                         viewModel.nextWord()
-                                    } else if (dragAccum > 90f) {
+                                    } else if (dragAccum > swipeThresholdPx) {
                                         vibrateIfEnabled()
                                         viewModel.previousWord()
                                     }
                                     dragAccum = 0f
                                 },
-                                onDragCancel = { dragAccum = 0f }
+                                onDragCancel = {
+                                    isDraggingCard = false
+                                    dragAccum = 0f
+                                }
                             )
                         }
                 ) {
@@ -666,70 +706,95 @@ fun StudyScreen(
                     }
                 }
 
-                // 하단 SRS 평가 또는 간편 버튼
+                // 하단 SRS 평가 또는 뜻 확인 버튼
                 val showSrsButtons = state.prefs.useSrsButtons || state.scope is StudyScope.SrsDue
                 if (showSrsButtons) {
-                    val currentSrs = remember(word.id, word.srsRepetition, word.srsIntervalDays, word.srsEaseFactor, word.nextReviewAt, word.isMemorized) {
-                        SrsState(
-                            repetition = word.srsRepetition,
-                            intervalDays = word.srsIntervalDays,
-                            easeFactor = word.srsEaseFactor,
-                            nextReviewAt = word.nextReviewAt,
-                            isMemorized = word.isMemorized
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        SrsRating.entries.forEach { rating ->
-                            val previewInterval = remember(currentSrs, rating) {
-                                val next = Sm2Scheduler.calculateNext(currentSrs, rating, nowMillis = 0L)
-                                if (rating == SrsRating.AGAIN || next.intervalDays <= 0) "10분"
-                                else "${next.intervalDays}일"
-                            }
-                            val containerColor = when (rating) {
-                                SrsRating.AGAIN -> MaterialTheme.colorScheme.errorContainer
-                                SrsRating.HARD -> MaterialTheme.colorScheme.secondaryContainer
-                                SrsRating.GOOD -> MaterialTheme.colorScheme.primaryContainer
-                                SrsRating.EASY -> MaterialTheme.colorScheme.tertiaryContainer
-                            }
-                            val contentColor = when (rating) {
-                                SrsRating.AGAIN -> MaterialTheme.colorScheme.error
-                                SrsRating.HARD -> MaterialTheme.colorScheme.onSecondaryContainer
-                                SrsRating.GOOD -> MaterialTheme.colorScheme.onPrimaryContainer
-                                SrsRating.EASY -> MaterialTheme.colorScheme.onTertiaryContainer
-                            }
+                    if (!state.isAnswerRevealed) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                        ) {
                             FilledTonalButton(
                                 onClick = {
                                     vibrateIfEnabled()
-                                    viewModel.rateSrs(rating)
+                                    viewModel.toggleReveal()
                                 },
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = containerColor,
-                                    contentColor = contentColor
-                                ),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
                             ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        rating.label,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        previewInterval,
-                                        fontSize = 10.sp,
-                                        color = contentColor.copy(alpha = 0.8f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("뜻과 읽기 확인", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            }
+                        }
+                    } else {
+                        val currentSrs = remember(word.id, word.srsRepetition, word.srsIntervalDays, word.srsEaseFactor, word.nextReviewAt, word.isMemorized) {
+                            SrsState(
+                                repetition = word.srsRepetition,
+                                intervalDays = word.srsIntervalDays,
+                                easeFactor = word.srsEaseFactor,
+                                nextReviewAt = word.nextReviewAt,
+                                isMemorized = word.isMemorized
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            SrsRating.entries.forEach { rating ->
+                                val previewInterval = remember(currentSrs, rating) {
+                                    val next = Sm2Scheduler.calculateNext(currentSrs, rating, nowMillis = 0L)
+                                    if (rating == SrsRating.AGAIN || next.intervalDays <= 0) "10분"
+                                    else "${next.intervalDays}일"
+                                }
+                                val containerColor = when (rating) {
+                                    SrsRating.AGAIN -> MaterialTheme.colorScheme.errorContainer
+                                    SrsRating.HARD -> MaterialTheme.colorScheme.secondaryContainer
+                                    SrsRating.GOOD -> MaterialTheme.colorScheme.primaryContainer
+                                    SrsRating.EASY -> MaterialTheme.colorScheme.tertiaryContainer
+                                }
+                                val contentColor = when (rating) {
+                                    SrsRating.AGAIN -> MaterialTheme.colorScheme.error
+                                    SrsRating.HARD -> MaterialTheme.colorScheme.onSecondaryContainer
+                                    SrsRating.GOOD -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    SrsRating.EASY -> MaterialTheme.colorScheme.onTertiaryContainer
+                                }
+                                FilledTonalButton(
+                                    onClick = {
+                                        vibrateIfEnabled()
+                                        viewModel.rateSrs(rating)
+                                    },
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = containerColor,
+                                        contentColor = contentColor
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(52.dp)
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            rating.label,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            previewInterval,
+                                            fontSize = 10.sp,
+                                            color = contentColor.copy(alpha = 0.8f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }

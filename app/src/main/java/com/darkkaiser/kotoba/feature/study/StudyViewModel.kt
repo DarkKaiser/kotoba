@@ -65,6 +65,7 @@ data class StudyUiState(
     val isAnswerRevealed: Boolean = false,
     val totalInScope: Int = 0,
     val memorizedInScope: Int = 0,
+    val nonTargetCountInScope: Int = 0,
     val dueReviewCount: Int = 0,
     val wordbooks: List<WordbookSummary> = emptyList(),
     val currentWordWordbookIds: Set<Long> = emptySet(),
@@ -177,6 +178,11 @@ class StudyViewModel @Inject constructor(
 
         val clampedIndex = if (sorted.isEmpty()) 0 else effectiveIndex.coerceIn(0, sorted.lastIndex)
         val memorizedCount = scopedAll.count { it.isMemorized }
+        val nonTargetCount = when (scope) {
+            is StudyScope.Jlpt -> allWords.count { !it.isTarget && it.jlptLevel == scope.level.code }
+            StudyScope.AllTargets -> allWords.count { !it.isTarget }
+            else -> 0
+        }
 
         StudyUiState(
             scope = scope,
@@ -186,6 +192,7 @@ class StudyViewModel @Inject constructor(
             isAnswerRevealed = revealed || prefs.showMeaningByDefault,
             totalInScope = scopedAll.size,
             memorizedInScope = memorizedCount,
+            nonTargetCountInScope = nonTargetCount,
             dueReviewCount = dueCount,
             wordbooks = wordbooks,
             canGoBackHistory = historyStack.isNotEmpty(),
@@ -433,6 +440,19 @@ class StudyViewModel @Inject constructor(
         viewModelScope.launch {
             repository.rememorizeAllTargets()
             snackbarEvent.value = StudySnackbar("암기 대상 단어를 모두 미암기 상태로 초기화했습니다.")
+        }
+    }
+
+    fun enableAllTargetsForCurrentJlpt() {
+        val scope = uiState.value.scope as? StudyScope.Jlpt ?: return
+        viewModelScope.launch {
+            val ids = repository.getAllVisibleWordsOnce()
+                .filter { it.jlptLevel == scope.level.code && !it.isTarget }
+                .map { it.id }
+            if (ids.isNotEmpty()) {
+                repository.bulkSetTarget(ids, isTarget = true)
+                snackbarEvent.value = StudySnackbar("${scope.level.label} 단어 ${ids.size}개를 암기대상으로 설정했습니다.")
+            }
         }
     }
 
