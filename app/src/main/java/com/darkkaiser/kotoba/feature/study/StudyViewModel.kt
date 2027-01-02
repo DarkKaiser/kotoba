@@ -531,7 +531,10 @@ class StudyViewModel @Inject constructor(
         }
     }
 
-    fun nextWord(justMemorizedWordId: Long? = null): Boolean {
+    fun nextWord(
+        justMemorizedWordId: Long? = null,
+        hadUnmemorizedBefore: Boolean? = null
+    ): Boolean {
         val state = uiState.value
         val deck = state.deck
         if (deck.isEmpty()) return false
@@ -542,7 +545,7 @@ class StudyViewModel @Inject constructor(
         pushHistory(curr)
 
         val isSrsDueScope = state.scope is StudyScope.SrsDue
-        val hadUnmemorized = !isSrsDueScope && deck.any { !it.isMemorized }
+        val hadUnmemorized = !isSrsDueScope && (hadUnmemorizedBefore ?: deck.any { !it.isMemorized })
         val unmemorizedIndices = if (isSrsDueScope) {
             emptyList()
         } else {
@@ -633,11 +636,12 @@ class StudyViewModel @Inject constructor(
         val word = state.currentWord ?: return
         val prevIndex = state.currentIndex
         val isSrsDueScope = state.scope is StudyScope.SrsDue
+        val hadUnmemorizedBefore = !isSrsDueScope && state.deck.any { !it.isMemorized }
         isSubmittingCardAction = true
         viewModelScope.launch {
             try {
                 val prevState = repository.getStudyState(word.id) ?: UserStudyStateEntity(wordId = word.id)
-                val logId = repository.applySrsRating(word.id, rating)
+                val logId = repository.applySrsRating(word.id, rating) ?: return@launch
                 lastStudyUndo = StudyUndoEntry(
                     scope = state.scope,
                     prevIndex = prevIndex,
@@ -659,7 +663,10 @@ class StudyViewModel @Inject constructor(
                     autoSpeakIfEnabled(remainingDeck.getOrNull(currentIndex.value), state.prefs)
                     false
                 } else {
-                    nextWord(justMemorizedWordId = if (rating != SrsRating.AGAIN) word.id else null)
+                    nextWord(
+                        justMemorizedWordId = if (rating != SrsRating.AGAIN) word.id else null,
+                        hadUnmemorizedBefore = hadUnmemorizedBefore
+                    )
                 }
                 val message = if (completedAllInScope) {
                     "'${word.expression}' · ${rating.label} · ${state.scope.label} 모두 암기!"
@@ -734,6 +741,7 @@ class StudyViewModel @Inject constructor(
         val state = uiState.value
         val word = state.currentWord ?: return
         val prevIndex = state.currentIndex
+        val hadUnmemorizedBefore = state.scope !is StudyScope.SrsDue && state.deck.any { !it.isMemorized }
         isSubmittingCardAction = true
         viewModelScope.launch {
             try {
@@ -741,6 +749,7 @@ class StudyViewModel @Inject constructor(
                     repository.getStudyState(word.id) ?: UserStudyStateEntity(wordId = word.id)
                 } else null
                 val logId = repository.setMemorized(word.id, markCompleted, mode = "FLASHCARD")
+                if (markCompleted && logId == null) return@launch
                 if (markCompleted && prevState != null) {
                     lastStudyUndo = StudyUndoEntry(
                         scope = state.scope,
@@ -751,7 +760,10 @@ class StudyViewModel @Inject constructor(
                     )
                 }
                 if (markCompleted) {
-                    val completedAllInScope = nextWord(justMemorizedWordId = word.id)
+                    val completedAllInScope = nextWord(
+                        justMemorizedWordId = word.id,
+                        hadUnmemorizedBefore = hadUnmemorizedBefore
+                    )
                     val message = if (completedAllInScope) {
                         "'${word.expression}' 암기완료 · ${state.scope.label} 모두 암기!"
                     } else {

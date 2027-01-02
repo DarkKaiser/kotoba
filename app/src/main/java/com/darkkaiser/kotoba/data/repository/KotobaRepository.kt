@@ -128,6 +128,7 @@ class KotobaRepository @Inject constructor(
 
     suspend fun setMemorizeTarget(wordId: Long, isTarget: Boolean) {
         database.withTransaction {
+            if (wordDao.getWordById(wordId) == null) return@withTransaction
             val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
             studyStateDao.upsert(current.copy(isTarget = isTarget))
         }
@@ -136,6 +137,7 @@ class KotobaRepository @Inject constructor(
     suspend fun setMemorized(wordId: Long, isMemorized: Boolean, mode: String = "FLASHCARD"): Long? {
         val now = System.currentTimeMillis()
         return database.withTransaction {
+            if (wordDao.getWordById(wordId) == null) return@withTransaction null
             val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
             val nextCount = if (isMemorized && !current.isMemorized) current.memorizedCount + 1 else current.memorizedCount
             studyStateDao.upsert(
@@ -166,9 +168,10 @@ class KotobaRepository @Inject constructor(
         }
     }
 
-    suspend fun applySrsRating(wordId: Long, rating: SrsRating): Long {
+    suspend fun applySrsRating(wordId: Long, rating: SrsRating): Long? {
         val now = System.currentTimeMillis()
         return database.withTransaction {
+            if (wordDao.getWordById(wordId) == null) return@withTransaction null
             val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
             val nextSrs = Sm2Scheduler.calculateNext(
                 current = SrsState(
@@ -242,6 +245,7 @@ class KotobaRepository @Inject constructor(
 
     suspend fun updatePersonalMemo(wordId: Long, memo: String) {
         database.withTransaction {
+            if (wordDao.getWordById(wordId) == null) return@withTransaction
             val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
             studyStateDao.upsert(current.copy(personalMemo = memo.trim()))
         }
@@ -249,6 +253,7 @@ class KotobaRepository @Inject constructor(
 
     suspend fun hideWord(wordId: Long) {
         database.withTransaction {
+            if (wordDao.getWordById(wordId) == null) return@withTransaction
             val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
             studyStateDao.upsert(current.copy(isHidden = true))
         }
@@ -340,16 +345,19 @@ class KotobaRepository @Inject constructor(
     }
 
     suspend fun addUserExample(wordId: Long, sentenceRuby: String, translation: String) {
-        wordDao.insertExample(
-            WordExampleEntity(
-                wordId = wordId,
-                masterExampleId = null,
-                sentenceRuby = sentenceRuby.trim(),
-                translation = translation.trim(),
-                source = "USER",
-                sortOrder = 100
+        database.withTransaction {
+            if (wordDao.getWordById(wordId) == null) return@withTransaction
+            wordDao.insertExample(
+                WordExampleEntity(
+                    wordId = wordId,
+                    masterExampleId = null,
+                    sentenceRuby = sentenceRuby.trim(),
+                    translation = translation.trim(),
+                    source = "USER",
+                    sortOrder = 100
+                )
             )
-        )
+        }
     }
 
     suspend fun deleteUserExample(exampleId: Long) {

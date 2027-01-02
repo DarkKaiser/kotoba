@@ -805,6 +805,7 @@ fun StudyScreen(
                 ) {
                     AnimatedContent(
                         targetState = word,
+                        contentKey = { it.id },
                         transitionSpec = {
                             if (state.prefs.enableFadeAnimation) {
                                 fadeIn() togetherWith fadeOut()
