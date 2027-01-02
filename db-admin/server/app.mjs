@@ -210,6 +210,15 @@ function isPathInsideDir(parentDir, targetPath) {
   return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
 
+function cleanupSqliteSidecars(dbFilePath) {
+  for (const suffix of ['-journal', '-wal', '-shm']) {
+    const sidecar = `${dbFilePath}${suffix}`;
+    if (fs.existsSync(sidecar)) {
+      try { fs.rmSync(sidecar, { force: true }); } catch {}
+    }
+  }
+}
+
 function withTransaction(db, fn) {
   db.exec('BEGIN TRANSACTION');
   try {
@@ -2126,12 +2135,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           }
           try { db.close(); } catch {}
           dbClosed = true;
-          for (const suffix of ['-wal', '-shm']) {
-            const sidecar = `${resolvedDbPath}${suffix}`;
-            if (fs.existsSync(sidecar)) {
-              try { fs.rmSync(sidecar, { force: true }); } catch {}
-            }
-          }
+          cleanupSqliteSidecars(resolvedDbPath);
           fs.copyFileSync(sourcePath, resolvedDbPath);
           overwritten = true;
           db = new DatabaseSync(resolvedDbPath);
@@ -2149,6 +2153,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
                 dbClosed = true;
               }
               if (fs.existsSync(safetyPath)) {
+                cleanupSqliteSidecars(resolvedDbPath);
                 fs.copyFileSync(safetyPath, resolvedDbPath);
               }
             } catch {}

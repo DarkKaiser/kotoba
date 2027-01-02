@@ -403,8 +403,8 @@ function formatAuditMessage(msg) {
   return s;
 }
 
-function linkifyMasterIds(text) {
-  const ids = extractMasterIdsFromMessage(text);
+function linkifyMasterIds(text, extraIds = []) {
+  const ids = Array.from(new Set([...extractMasterIdsFromMessage(text), ...extraIds]));
   let escaped = escapeHtml(text);
   if (ids.length === 0) return escaped;
   const sortedIds = ids.slice().sort((a, b) => b.length - a.length);
@@ -2792,7 +2792,7 @@ async function loadAudit() {
           </div>
         </div>
         <div class="audit-issue-list">
-          ${visibleErrors.map(msg => `<div class="audit-issue-item error">${linkifyMasterIds(formatAuditMessage(msg))}</div>`).join('')}
+          ${visibleErrors.map(msg => `<div class="audit-issue-item error">${linkifyMasterIds(formatAuditMessage(msg), extractMasterIdsFromMessage(msg))}</div>`).join('')}
         </div>
       </div>
     ` : '';
@@ -2836,7 +2836,7 @@ async function loadAudit() {
               if (msg.startsWith('Active words without examples:')) {
                 return `<div class="audit-issue-item warn">${escapeHtml(formatAuditMessage(msg))} <button type="button" class="id-link-btn" id="btnFilterNoExample">예문 누락만 보기</button></div>`;
               }
-              return `<div class="audit-issue-item warn">${linkifyMasterIds(formatAuditMessage(msg))}</div>`;
+              return `<div class="audit-issue-item warn">${linkifyMasterIds(formatAuditMessage(msg), extractMasterIdsFromMessage(msg))}</div>`;
             }).join('')}
           </div>
         </details>
@@ -3691,11 +3691,24 @@ document.getElementById('btnSaveAndNextWord').addEventListener('click', async ()
         if (btn) btn.disabled = true;
         try {
           await commitPendingExampleDraft(draft);
-          showToast(draft.type === 'edit' ? '예문을 수정하고 다음으로 이동합니다.' : '예문을 추가하고 다음으로 이동합니다.');
+          const hasRemainingDraft = hasUnsavedExampleDraft();
           await loadWords();
           await loadMeta();
           if (state.activeTab === 'audit') await loadAudit();
-          await moveDrawerWord(1, { skipDirtyCheck: true });
+          if (hasRemainingDraft) {
+            const discardRemaining = await openConfirmModal({
+              title: '미저장 예문 확인',
+              message: '수정 중인 예문은 저장되었습니다.\n작성 중인 새 예문 초안은 아직 저장되지 않았습니다. 버리고 다음 단어로 이동할까요?',
+              confirmLabel: '버리고 이동',
+              danger: true,
+            });
+            if (discardRemaining) {
+              await moveDrawerWord(1, { skipDirtyCheck: true });
+            }
+          } else {
+            showToast(draft.type === 'edit' ? '예문을 수정하고 다음으로 이동합니다.' : '예문을 추가하고 다음으로 이동합니다.');
+            await moveDrawerWord(1, { skipDirtyCheck: true });
+          }
         } catch (err) {
           showToast(`예문 저장 실패: ${err.message}`, true);
         } finally {
@@ -3838,15 +3851,15 @@ document.getElementById('wordForm').addEventListener('submit', async e => {
     } else {
       const created = await api('/api/words', { method: 'POST', body: JSON.stringify(payload) });
       showToast(`단어 등록 완료 (${created.master_id})`);
+      await loadWords();
+      await loadMeta();
+      if (state.activeTab === 'audit') await loadAudit();
       if (shouldCreateNext) {
         await openWordDrawer(null, { skipDirtyCheck: true, presetJlpt: payload.jlpt_level });
         document.getElementById('fExpression').focus();
       } else {
         await openWordDrawer(created.master_id, { skipDirtyCheck: true });
       }
-      await loadWords();
-      await loadMeta();
-      if (state.activeTab === 'audit') await loadAudit();
     }
   } catch (err) {
     showToast(err.message, true);
