@@ -149,6 +149,7 @@ fun FuriganaText(
                 is FuriganaToken.Plain -> {
                     // 글자/청크 단위로 배치해 자연스러운 줄바꿈 지원
                     token.text.forEach { ch ->
+                        if (ch == '\n' || ch == '\r') return@forEach
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = " ",
@@ -289,8 +290,19 @@ fun WordEditorDialog(
 
     val selectedJlpt = JlptLevel.fromCode(selectedJlptCode)
     val selectedPos = PartOfSpeech.parseList(selectedPosCsv).toSet()
+    val isExprKanaOnly = !isMasterWord && isKanaOnly(expression)
+    val effectiveReading = if (reading.isBlank() && isExprKanaOnly) expression.trim() else reading.trim()
     val hasPartialExample = !isEditing && (exJa.isNotBlank() xor exKo.isNotBlank())
-    val canSave = expression.isNotBlank() && reading.isNotBlank() && meaning.isNotBlank() && !hasPartialExample
+    val missingRequiredFields = if (isMasterWord) {
+        emptyList()
+    } else {
+        buildList {
+            if (expression.isBlank()) add("표기")
+            if (effectiveReading.isBlank()) add("읽기")
+            if (meaning.isBlank()) add("한국어 뜻")
+        }
+    }
+    val canSave = missingRequiredFields.isEmpty() && !hasPartialExample
     val hasChanges = if (!isEditing) {
         expression != initialExpression || reading.isNotBlank() || meaning != initialMeaning ||
             memo.isNotBlank() || exJa.isNotBlank() || exKo.isNotBlank()
@@ -341,8 +353,13 @@ fun WordEditorDialog(
                     OutlinedTextField(
                         value = reading,
                         onValueChange = { reading = it },
-                        label = { Text("읽기 (히라가나/가타카나) *") },
+                        label = {
+                            Text(if (isExprKanaOnly) "읽기 (가나 단어는 생략 가능)" else "읽기 (히라가나/가타카나) *")
+                        },
                         placeholder = { Text("예: としょかん") },
+                        supportingText = if (isExprKanaOnly && reading.isBlank()) {
+                            { Text("비워두면 표기('${expression.trim()}')와 동일하게 저장됩니다.") }
+                        } else null,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
@@ -395,11 +412,6 @@ fun WordEditorDialog(
                     label = { Text("개인 암기 메모 (선택)") },
                     placeholder = { Text("헷갈리는 포인트나 나만의 연상 팁") },
                     maxLines = 3,
-                    keyboardOptions = KeyboardOptions(imeAction = if (!isEditing) ImeAction.Next else ImeAction.Done),
-                    keyboardActions = KeyboardActions(
-                        onNext = { focusManager.moveFocus(FocusDirection.Down) },
-                        onDone = { focusManager.clearFocus() }
-                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -408,9 +420,10 @@ fun WordEditorDialog(
                     val missingExKo = hasPartialExample && exKo.isBlank()
                     OutlinedTextField(
                         value = exJa,
-                        onValueChange = { exJa = it },
+                        onValueChange = { exJa = it.replace('\n', ' ').replace('\r', ' ') },
                         label = { Text("예문 일본어 (선택 · {한자|가나} 지원)") },
                         placeholder = { Text("예: {図書館|としょかん}で{勉強|べんきょう}します。") },
+                        singleLine = true,
                         isError = missingExJa,
                         supportingText = if (missingExJa) {
                             { Text("예문을 저장하려면 일본어와 한국어 뜻을 모두 입력해 주세요.") }
@@ -443,9 +456,10 @@ fun WordEditorDialog(
                     }
                     OutlinedTextField(
                         value = exKo,
-                        onValueChange = { exKo = it },
+                        onValueChange = { exKo = it.replace('\n', ' ').replace('\r', ' ') },
                         label = { Text("예문 한국어 뜻 (선택)") },
                         placeholder = { Text("예: 도서관에서 공부합니다.") },
+                        singleLine = true,
                         isError = missingExKo,
                         supportingText = if (missingExKo) {
                             { Text("예문을 저장하려면 일본어와 한국어 뜻을 모두 입력해 주세요.") }
@@ -472,6 +486,14 @@ fun WordEditorDialog(
                         }
                     }
                 }
+
+                if (missingRequiredFields.isNotEmpty()) {
+                    Text(
+                        text = "필수 항목(${missingRequiredFields.joinToString("·")})을 입력하면 저장할 수 있습니다.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         },
         confirmButton = {
@@ -481,7 +503,7 @@ fun WordEditorDialog(
                     onSave(
                         WordEditorPayload(
                             expression = expression.trim(),
-                            reading = reading.trim(),
+                            reading = effectiveReading,
                             meaning = meaning.trim(),
                             jlptLevel = selectedJlpt,
                             posCodes = selectedPos.joinToString(",") { it.code },
@@ -626,3 +648,18 @@ fun WordbookPickerDialog(
         }
     )
 }
+
+private fun isKanaOnly(text: String): Boolean {
+    val trimmed = text.trim()
+    if (trimmed.isEmpty()) return false
+    var hasKana = false
+    for (ch in trimmed) {
+        when {
+            ch in '\u3040'..'\u309F' || ch in '\u30A0'..'\u30FF' || ch == '\u30FC' -> hasKana = true
+            ch == ' ' || ch == '\u3000' || ch == '\u30FB' || ch == '・' -> Unit
+            else -> return false
+        }
+    }
+    return hasKana
+}
+

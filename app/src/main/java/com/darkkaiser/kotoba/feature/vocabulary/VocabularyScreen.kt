@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -139,6 +140,7 @@ private enum class ListMaskMode(val label: String) {
 fun VocabularyScreen(
     onOpenDetail: (Long) -> Unit,
     onStartWordbookStudy: (Long, String) -> Unit = { _, _ -> },
+    onStartWordbookQuiz: (Long, String) -> Unit = { _, _ -> },
     openSearchQuery: String? = null,
     onConsumeOpenSearchQuery: () -> Unit = {},
     viewModel: VocabularyViewModel = hiltViewModel()
@@ -608,6 +610,18 @@ fun VocabularyScreen(
                                         },
                                         label = { Text("이 단어장 암기") }
                                     )
+                                    FilterChip(
+                                        selected = false,
+                                        onClick = { onStartWordbookQuiz(wbId, wbName) },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Outlined.Quiz,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        },
+                                        label = { Text("이 단어장 퀴즈") }
+                                    )
                                 }
                             }
                             if (hasNonQuickJlptFilter) {
@@ -659,6 +673,85 @@ fun VocabularyScreen(
                             }
                             TextButton(onClick = viewModel::resetFilters) {
                                 Text("필터 초기화")
+                            }
+                        }
+                    }
+                }
+
+                // 목록 가리기 활성 상태 바
+                if (maskMode != ListMaskMode.NONE) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                    ) {
+                        FlowRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .padding(end = 6.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.VisibilityOff,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = maskMode.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    maskMode = if (maskMode == ListMaskMode.HIDE_MEANING) {
+                                        ListMaskMode.HIDE_JAPANESE
+                                    } else {
+                                        ListMaskMode.HIDE_MEANING
+                                    }
+                                    revealedWordIds = emptySet()
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.heightIn(min = 32.dp)
+                            ) {
+                                Text(
+                                    text = if (maskMode == ListMaskMode.HIDE_MEANING) "일본어 가리기" else "뜻 가리기",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                            if (revealedWordIds.isNotEmpty()) {
+                                TextButton(
+                                    onClick = { revealedWordIds = emptySet() },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    modifier = Modifier.heightIn(min = 32.dp)
+                                ) {
+                                    Text(
+                                        text = "다시 가리기 (${revealedWordIds.size})",
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            }
+                            TextButton(
+                                onClick = {
+                                    maskMode = ListMaskMode.NONE
+                                    revealedWordIds = emptySet()
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.heightIn(min = 32.dp)
+                            ) {
+                                Text("해제", style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }

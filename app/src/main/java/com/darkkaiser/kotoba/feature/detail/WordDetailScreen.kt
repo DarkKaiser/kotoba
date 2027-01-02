@@ -589,9 +589,10 @@ fun WordDetailScreen(
                 ) {
                     OutlinedTextField(
                         value = exJa,
-                        onValueChange = { exJa = it },
+                        onValueChange = { exJa = it.replace('\n', ' ').replace('\r', ' ') },
                         label = { Text("일본어 예문 ({한자|가나} 지원)") },
                         placeholder = { Text("예: {図書館|としょかん}で{勉強|べんきょう}します。") },
+                        singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                         modifier = Modifier.fillMaxWidth()
@@ -620,9 +621,10 @@ fun WordDetailScreen(
                     }
                     OutlinedTextField(
                         value = exKo,
-                        onValueChange = { exKo = it },
+                        onValueChange = { exKo = it.replace('\n', ' ').replace('\r', ' ') },
                         label = { Text("한국어 해석") },
                         placeholder = { Text("예: 도서관에서 공부합니다.") },
+                        singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(
                             onDone = {
@@ -634,6 +636,13 @@ fun WordDetailScreen(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (exJa.isNotBlank() xor exKo.isNotBlank()) {
+                        Text(
+                            text = "일본어 예문과 한국어 해석을 모두 입력해 주세요.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             },
             confirmButton = {

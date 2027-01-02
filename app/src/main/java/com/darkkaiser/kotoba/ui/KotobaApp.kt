@@ -204,6 +204,7 @@ fun KotobaApp(
     var openSrsDueRequest by remember { mutableStateOf(false) }
     var lastHandledSrsSignal by rememberSaveable { mutableIntStateOf(0) }
     var openWordbookRequest by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var openQuizWordbookRequest by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var openJlptLevelRequest by remember { mutableStateOf<JlptLevel?>(null) }
     var openSearchQueryRequest by remember { mutableStateOf<String?>(null) }
 
@@ -280,6 +281,10 @@ fun KotobaApp(
                         openWordbookRequest = id to name
                         navigateToTab(MainTab.STUDY)
                     },
+                    onStartWordbookQuiz = { id, name ->
+                        openQuizWordbookRequest = id to name
+                        navigateToTab(MainTab.QUIZ)
+                    },
                     openSearchQuery = openSearchQueryRequest,
                     onConsumeOpenSearchQuery = { openSearchQueryRequest = null }
                 )
@@ -287,7 +292,9 @@ fun KotobaApp(
             composable(MainTab.QUIZ.route) {
                 QuizScreen(
                     onOpenDetail = navigateToDetail,
-                    onPlayingChanged = { isQuizPlaying = it }
+                    onPlayingChanged = { isQuizPlaying = it },
+                    openWordbook = openQuizWordbookRequest,
+                    onConsumeOpenWordbook = { openQuizWordbookRequest = null }
                 )
             }
             composable(MainTab.STATS.route) {

@@ -91,6 +91,8 @@ import com.darkkaiser.kotoba.ui.theme.LocalKotobaColors
 fun QuizScreen(
     onOpenDetail: (Long) -> Unit,
     onPlayingChanged: (Boolean) -> Unit = {},
+    openWordbook: Pair<Long, String>? = null,
+    onConsumeOpenWordbook: () -> Unit = {},
     viewModel: QuizViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -104,6 +106,14 @@ fun QuizScreen(
     var showExitConfirmDialog by remember { mutableStateOf(false) }
     var showWordbookDialog by remember { mutableStateOf(false) }
     var showWrongWordbookDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(openWordbook) {
+        if (openWordbook != null) {
+            viewModel.backToSetup()
+            viewModel.selectScope(QuizScope.Wordbook(openWordbook.first, openWordbook.second))
+            onConsumeOpenWordbook()
+        }
+    }
 
     LaunchedEffect(state.phase) {
         onPlayingChanged(state.phase == QuizPhase.PLAYING)

@@ -1,11 +1,14 @@
 package com.darkkaiser.kotoba.feature.study
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -81,7 +84,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -553,11 +558,18 @@ fun StudyScreen(
                                 }
 
                                 // 카드 중앙 단어/뜻 영역
+                                val cardScrollState = rememberScrollState()
+                                val cardScope = rememberCoroutineScope()
+                                var exampleFuriganaOverride by remember(targetWord.id, state.prefs.showFuriganaInExamples) {
+                                    mutableStateOf<Boolean?>(null)
+                                }
+                                val effectiveShowFurigana = exampleFuriganaOverride ?: state.prefs.showFuriganaInExamples
+
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxWidth()
-                                        .verticalScroll(rememberScrollState()),
+                                        .verticalScroll(cardScrollState),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
@@ -647,11 +659,9 @@ fun StudyScreen(
                                                 color = MaterialTheme.colorScheme.surfaceContainer,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .clickable(
-                                                        interactionSource = remember { MutableInteractionSource() },
-                                                        indication = null,
-                                                        onClick = {}
-                                                    )
+                                                    .clickable {
+                                                        exampleFuriganaOverride = !effectiveShowFurigana
+                                                    }
                                             ) {
                                                 Column(
                                                     modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp)
@@ -663,7 +673,7 @@ fun StudyScreen(
                                                     ) {
                                                         FuriganaText(
                                                             sentenceRuby = firstExample.sentenceRuby,
-                                                            showFurigana = state.prefs.showFuriganaInExamples,
+                                                            showFurigana = effectiveShowFurigana,
                                                             baseFontSize = 14.sp,
                                                             rubyFontSize = 9.sp,
                                                             modifier = Modifier
@@ -688,15 +698,29 @@ fun StudyScreen(
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                         modifier = Modifier.padding(end = 8.dp)
                                                     )
-                                                    if (state.currentWordExamples.size > 1) {
-                                                        TextButton(
-                                                            onClick = { viewModel.prepareDetailNavigation()?.let(onOpenDetail) },
-                                                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                                                        ) {
-                                                            Text(
-                                                                "예문 ${state.currentWordExamples.size - 1}개 더보기",
-                                                                style = MaterialTheme.typography.labelSmall
-                                                            )
+                                                    Spacer(Modifier.height(4.dp))
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(end = 8.dp),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = if (effectiveShowFurigana) "탭: 후리가나 숨기기" else "탭: 후리가나 보기",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                                        )
+                                                        if (state.currentWordExamples.size > 1) {
+                                                            TextButton(
+                                                                onClick = { viewModel.prepareDetailNavigation()?.let(onOpenDetail) },
+                                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                                            ) {
+                                                                Text(
+                                                                    "예문 ${state.currentWordExamples.size - 1}개 더보기",
+                                                                    style = MaterialTheme.typography.labelSmall
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -717,8 +741,24 @@ fun StudyScreen(
                                     }
                                 }
 
-                                // 카드 하단 안내 (컴팩트 높이에서는 단어 가시 영역 확보를 위해 숨김)
-                                if (!isCompactHeight) {
+                                // 카드 내부 스크롤 힌트 (내용이 가려질 때만 표시)
+                                if (state.isAnswerRevealed && cardScrollState.canScrollForward) {
+                                    Text(
+                                        text = "↓ 아래로 스크롤하여 더 보기",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Medium,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                cardScope.launch {
+                                                    cardScrollState.animateScrollTo(cardScrollState.maxValue)
+                                                }
+                                            }
+                                            .padding(vertical = 2.dp)
+                                    )
+                                } else if (!isCompactHeight) {
                                     Text(
                                         text = if (targetWord.isMemorized) "길게 누르면 암기 해제 · 좌우 스와이프로 이동"
                                         else "길게 누르면 암기완료 · 좌우 스와이프로 이동",
@@ -737,7 +777,11 @@ fun StudyScreen(
                 // 하단 SRS 평가 또는 뜻 확인 버튼
                 val showSrsButtons = state.prefs.useSrsButtons || state.scope is StudyScope.SrsDue
                 val srsSection: @Composable (Boolean) -> Unit = { useGrid2x2 ->
-                    if (showSrsButtons && state.isAnswerRevealed) {
+                    AnimatedVisibility(
+                        visible = showSrsButtons && state.isAnswerRevealed,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
                         val currentSrs = remember(word.id, word.srsRepetition, word.srsIntervalDays, word.srsEaseFactor, word.nextReviewAt, word.isMemorized) {
                             SrsState(
                                 repetition = word.srsRepetition,
@@ -847,25 +891,56 @@ fun StudyScreen(
 
                 // 이전 / 다음 / 간편 암기완료 컨트롤 바
                 val navigationControls: @Composable (Modifier) -> Unit = { navModifier ->
-                    Row(
-                        modifier = navModifier,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                vibrateIfEnabled()
-                                viewModel.previousWord()
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            contentPadding = PaddingValues(horizontal = 14.dp),
-                            modifier = Modifier.height(50.dp)
+                    if (showSrsButtons && state.isAnswerRevealed) {
+                        Row(
+                            modifier = navModifier,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "이전")
+                            TextButton(
+                                onClick = {
+                                    vibrateIfEnabled()
+                                    viewModel.previousWord()
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.heightIn(min = 38.dp)
+                            ) {
+                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("이전 단어", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            TextButton(
+                                onClick = {
+                                    vibrateIfEnabled()
+                                    viewModel.nextWord()
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.heightIn(min = 38.dp)
+                            ) {
+                                Text("건너뛰기", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.width(4.dp))
+                                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+                            }
                         }
+                    } else {
+                        Row(
+                            modifier = navModifier,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    vibrateIfEnabled()
+                                    viewModel.previousWord()
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp),
+                                modifier = Modifier.height(50.dp)
+                            ) {
+                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "이전")
+                            }
 
-                        if (showSrsButtons) {
-                            if (!state.isAnswerRevealed) {
+                            if (showSrsButtons) {
                                 Button(
                                     onClick = {
                                         vibrateIfEnabled()
@@ -893,49 +968,34 @@ fun StudyScreen(
                                     Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = "건너뛰기")
                                 }
                             } else {
-                                OutlinedButton(
+                                FilledTonalButton(
                                     onClick = {
                                         vibrateIfEnabled()
-                                        viewModel.nextWord()
+                                        viewModel.toggleMemorizedCurrent(!word.isMemorized)
                                     },
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(50.dp)
                                 ) {
-                                    Text("건너뛰기", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Text(if (word.isMemorized) "암기 해제" else "암기완료", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                            }
-                        } else {
-                            FilledTonalButton(
-                                onClick = {
-                                    vibrateIfEnabled()
-                                    viewModel.toggleMemorizedCurrent(!word.isMemorized)
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(50.dp)
-                            ) {
-                                Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(if (word.isMemorized) "암기 해제" else "암기완료", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            Button(
-                                onClick = {
-                                    vibrateIfEnabled()
-                                    viewModel.nextWord()
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .weight(1.3f)
-                                    .height(50.dp)
-                            ) {
-                                Text("다음 단어", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Spacer(Modifier.width(6.dp))
-                                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
+                                Button(
+                                    onClick = {
+                                        vibrateIfEnabled()
+                                        viewModel.nextWord()
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .weight(1.3f)
+                                        .height(50.dp)
+                                ) {
+                                    Text("다음 단어", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Spacer(Modifier.width(6.dp))
+                                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
+                                }
                             }
                         }
                     }
@@ -977,7 +1037,10 @@ fun StudyScreen(
                     navigationControls(
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .padding(
+                                horizontal = 16.dp,
+                                vertical = if (showSrsButtons && state.isAnswerRevealed) 4.dp else 10.dp
+                            )
                     )
                 }
             }
