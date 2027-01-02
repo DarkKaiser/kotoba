@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -39,6 +40,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,14 +51,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.darkkaiser.kotoba.core.furigana.FuriganaParser
 import com.darkkaiser.kotoba.core.model.PartOfSpeech
 import com.darkkaiser.kotoba.ui.components.FuriganaText
 import com.darkkaiser.kotoba.ui.components.JlptBadge
@@ -63,7 +70,8 @@ import com.darkkaiser.kotoba.ui.components.SourceBadge
 import com.darkkaiser.kotoba.ui.components.WordEditorDialog
 import com.darkkaiser.kotoba.ui.components.WordbookPickerDialog
 import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
-import com.darkkaiser.kotoba.ui.theme.SuccessLight
+import com.darkkaiser.kotoba.ui.theme.LocalKotobaColors
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -76,11 +84,23 @@ fun WordDetailScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val jpFont = LocalJapaneseFontFamily.current
+    val successColor = LocalKotobaColors.current.success
+    @Suppress("DEPRECATION")
+    val clipboardManager = LocalClipboardManager.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     var showEditDialog by remember { mutableStateOf(false) }
     var showWordbookDialog by remember { mutableStateOf(false) }
     var showAddExampleDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    fun copyToClipboard(text: String, label: String) {
+        clipboardManager.setText(AnnotatedString(text))
+        coroutineScope.launch {
+            snackbarHostState.showSnackbar("$label 복사되었습니다.")
+        }
+    }
 
     LaunchedEffect(state.deletedOrHidden) {
         if (state.deletedOrHidden) onBack()
@@ -89,6 +109,7 @@ fun WordDetailScreen(
     val word = state.word
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -208,8 +229,13 @@ fun WordDetailScreen(
                                 }
                             }
                         }
-                        FilledTonalIconButton(onClick = viewModel::speakWord) {
-                            Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "발음 듣기")
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            FilledTonalIconButton(onClick = { copyToClipboard(word.expression, "'${word.expression}' 표기가") }) {
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = "단어 복사", modifier = Modifier.size(20.dp))
+                            }
+                            FilledTonalIconButton(onClick = viewModel::speakWord) {
+                                Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "발음 듣기")
+                            }
                         }
                     }
 
@@ -221,13 +247,15 @@ fun WordDetailScreen(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    Text(
-                        text = word.reading,
-                        fontSize = 18.sp,
-                        fontFamily = jpFont,
-                        color = MaterialTheme.colorScheme.secondary,
-                        fontWeight = FontWeight.Medium
-                    )
+                    if (word.reading != word.expression) {
+                        Text(
+                            text = word.reading,
+                            fontSize = 18.sp,
+                            fontFamily = jpFont,
+                            color = MaterialTheme.colorScheme.secondary,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                     Spacer(Modifier.height(10.dp))
                     Text(
                         text = word.meaning,
@@ -246,7 +274,7 @@ fun WordDetailScreen(
                             selected = word.isMemorized,
                             onClick = viewModel::toggleMemorized,
                             leadingIcon = if (word.isMemorized) {
-                                { Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = SuccessLight) }
+                                { Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = successColor) }
                             } else null,
                             label = { Text(if (word.isMemorized) "암기완료 (${word.memorizedCount}회)" else "미암기 (${word.memorizedCount}회)") }
                         )
@@ -270,6 +298,7 @@ fun WordDetailScreen(
 
             // 2. 개인 메모 카드
             OutlinedCard(
+                onClick = { showEditDialog = true },
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -403,15 +432,23 @@ fun WordDetailScreen(
                                 )
                                 Row {
                                     IconButton(
-                                        onClick = { viewModel.speakExample(ex.sentenceRuby) },
-                                        modifier = Modifier.size(34.dp)
+                                        onClick = {
+                                            copyToClipboard(
+                                                FuriganaParser.toPlainJapanese(ex.sentenceRuby),
+                                                "예문이"
+                                            )
+                                        }
+                                    ) {
+                                        Icon(Icons.Outlined.ContentCopy, contentDescription = "예문 복사", modifier = Modifier.size(18.dp))
+                                    }
+                                    IconButton(
+                                        onClick = { viewModel.speakExample(ex.sentenceRuby) }
                                     ) {
                                         Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "예문 듣기", modifier = Modifier.size(18.dp))
                                     }
                                     if (ex.source == "USER") {
                                         IconButton(
-                                            onClick = { viewModel.deleteUserExample(ex.id) },
-                                            modifier = Modifier.size(34.dp)
+                                            onClick = { viewModel.deleteUserExample(ex.id) }
                                         ) {
                                             Icon(Icons.Outlined.DeleteOutline, contentDescription = "예문 삭제", modifier = Modifier.size(18.dp))
                                         }

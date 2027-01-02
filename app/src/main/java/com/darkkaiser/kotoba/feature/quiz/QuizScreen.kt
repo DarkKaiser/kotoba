@@ -1,5 +1,6 @@
 package com.darkkaiser.kotoba.feature.quiz
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,11 +23,13 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,11 +42,14 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -55,9 +61,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.darkkaiser.kotoba.core.model.JlptLevel
 import com.darkkaiser.kotoba.core.model.QuizType
 import com.darkkaiser.kotoba.ui.components.JlptBadge
-import com.darkkaiser.kotoba.ui.theme.ErrorLight
 import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
-import com.darkkaiser.kotoba.ui.theme.SuccessLight
+import com.darkkaiser.kotoba.ui.theme.LocalKotobaColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -68,6 +73,14 @@ fun QuizScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val jpFont = LocalJapaneseFontFamily.current
+    val extendedColors = LocalKotobaColors.current
+    val successColor = extendedColors.success
+    val errorColor = extendedColors.error
+    var showExitConfirmDialog by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = state.phase == QuizPhase.PLAYING) {
+        showExitConfirmDialog = true
+    }
 
     LaunchedEffect(state.snackbarMessage) {
         state.snackbarMessage?.let {
@@ -92,7 +105,7 @@ fun QuizScreen(
                 },
                 actions = {
                     if (state.phase == QuizPhase.PLAYING) {
-                        IconButton(onClick = viewModel::backToSetup) {
+                        IconButton(onClick = { showExitConfirmDialog = true }) {
                             Icon(Icons.Outlined.Close, contentDescription = "종료")
                         }
                     }
@@ -197,10 +210,14 @@ fun QuizScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                         LinearProgressIndicator(
                             progress = { (state.currentIndex + 1).toFloat() / state.questions.size.coerceAtLeast(1) },
                             modifier = Modifier.fillMaxWidth()
@@ -246,11 +263,23 @@ fun QuizScreen(
                                     )
                                     if (answered) {
                                         Spacer(Modifier.height(8.dp))
-                                        Text(
-                                            text = "${q.word.expression} · ${q.word.reading}",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.secondary
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = if (q.word.reading != q.word.expression) "${q.word.expression} · ${q.word.reading}" else q.word.expression,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.secondary
+                                            )
+                                            FilledTonalIconButton(onClick = viewModel::speakCurrentPrompt) {
+                                                Icon(
+                                                    Icons.AutoMirrored.Outlined.VolumeUp,
+                                                    contentDescription = "발음 듣기",
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -262,14 +291,14 @@ fun QuizScreen(
                                 val isSelected = state.selectedOptionIndex == idx
                                 val borderColor = when {
                                     !answered -> MaterialTheme.colorScheme.outlineVariant
-                                    opt.isCorrect -> SuccessLight
-                                    isSelected -> ErrorLight
+                                    opt.isCorrect -> successColor
+                                    isSelected -> errorColor
                                     else -> MaterialTheme.colorScheme.outlineVariant
                                 }
                                 val bgColor = when {
                                     !answered -> MaterialTheme.colorScheme.surfaceContainerHigh
-                                    opt.isCorrect -> SuccessLight.copy(alpha = 0.14f)
-                                    isSelected -> ErrorLight.copy(alpha = 0.14f)
+                                    opt.isCorrect -> successColor.copy(alpha = 0.14f)
+                                    isSelected -> errorColor.copy(alpha = 0.14f)
                                     else -> MaterialTheme.colorScheme.surfaceContainerHigh
                                 }
                                 OutlinedCard(
@@ -297,15 +326,17 @@ fun QuizScreen(
                                             }
                                         }
                                         if (answered && opt.isCorrect) {
-                                            Icon(Icons.Outlined.CheckCircle, contentDescription = "정답", tint = SuccessLight, modifier = Modifier.size(20.dp))
+                                            Icon(Icons.Outlined.CheckCircle, contentDescription = "정답", tint = successColor, modifier = Modifier.size(20.dp))
                                         }
                                     }
                                 }
                             }
                         }
+                        Spacer(Modifier.height(8.dp))
                     }
 
                     if (answered) {
+                        Spacer(Modifier.height(8.dp))
                         Button(
                             onClick = viewModel::nextQuestion,
                             shape = RoundedCornerShape(14.dp),
@@ -386,7 +417,7 @@ fun QuizScreen(
 
                         state.wrongWords.distinctBy { it.id }.forEach { w ->
                             Surface(
-                                onClick = { onOpenDetail(w.id) },
+                                onClick = { onOpenDetail(viewModel.prepareWrongDetailNavigation(w.id)) },
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier.fillMaxWidth()
@@ -397,7 +428,11 @@ fun QuizScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("${w.expression} (${w.reading})", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                        Text(
+                                            if (w.reading != w.expression) "${w.expression} (${w.reading})" else w.expression,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
                                         Text(w.meaning, style = MaterialTheme.typography.bodyMedium)
                                     }
                                     JlptBadge(w.jlptLevel)
@@ -418,5 +453,22 @@ fun QuizScreen(
                 }
             }
         }
+    }
+
+    if (showExitConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirmDialog = false },
+            title = { Text("퀴즈 종료") },
+            text = { Text("진행 중인 퀴즈를 종료할까요? 현재 풀이 진행 상황은 초기화됩니다.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExitConfirmDialog = false
+                    viewModel.backToSetup()
+                }) { Text("종료") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitConfirmDialog = false }) { Text("계속 풀기") }
+            }
+        )
     }
 }

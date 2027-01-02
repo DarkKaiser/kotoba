@@ -17,12 +17,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Clear
@@ -32,6 +36,8 @@ import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,6 +53,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -55,14 +62,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,7 +91,14 @@ import com.darkkaiser.kotoba.ui.components.JlptBadge
 import com.darkkaiser.kotoba.ui.components.SourceBadge
 import com.darkkaiser.kotoba.ui.components.WordEditorDialog
 import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
-import com.darkkaiser.kotoba.ui.theme.SuccessLight
+import com.darkkaiser.kotoba.ui.theme.LocalKotobaColors
+import kotlinx.coroutines.launch
+
+private enum class BulkAction(val title: String, val confirmLabel: String) {
+    REMEMORIZE("검색 결과 모두 재암기", "재암기"),
+    MARK_MEMORIZED("검색 결과 모두 암기완료", "완료 처리"),
+    UNSET_TARGET("검색 결과 암기대상 해제", "해제")
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -88,15 +108,31 @@ fun VocabularyScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+    val showScrollToTop by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 10 }
+    }
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0: 전체 검색, 1: 나만의 단어장
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0: 전체 검색, 1: 나만의 단어장
     var showFilterDialog by remember { mutableStateOf(false) }
     var showBulkMenu by remember { mutableStateOf(false) }
     var showTargetChoiceDialog by remember { mutableStateOf(false) }
     var showBulkWordbookDialog by remember { mutableStateOf(false) }
     var showAddWordDialog by remember { mutableStateOf(false) }
     var editingWordbook by remember { mutableStateOf<WordbookSummary?>(null) }
+    var deletingWordbook by remember { mutableStateOf<WordbookSummary?>(null) }
+    var pendingBulkAction by remember { mutableStateOf<BulkAction?>(null) }
     var showCreateWordbookDialog by remember { mutableStateOf(false) }
+
+    val hasActiveFilters = state.activeWordbookName != null ||
+        state.filter.selectedJlpt.size < JlptLevel.entries.size ||
+        state.filter.selectedPos != null ||
+        state.filter.targetFilter != TargetFilter.ALL ||
+        state.filter.memorizedFilter != MemorizedFilter.ALL ||
+        state.filter.sourceFilter != SourceFilter.ALL
 
     LaunchedEffect(state.snackbarMessage) {
         state.snackbarMessage?.let {
@@ -122,7 +158,15 @@ fun VocabularyScreen(
                 actions = {
                     if (selectedTab == 0) {
                         IconButton(onClick = { showFilterDialog = true }) {
-                            Icon(Icons.Outlined.FilterList, contentDescription = "필터 및 정렬")
+                            BadgedBox(
+                                badge = {
+                                    if (hasActiveFilters) {
+                                        Badge()
+                                    }
+                                }
+                            ) {
+                                Icon(Icons.Outlined.FilterList, contentDescription = "필터 및 정렬")
+                            }
                         }
                         Box {
                             IconButton(onClick = { showBulkMenu = true }) {
@@ -133,14 +177,18 @@ fun VocabularyScreen(
                                     text = { Text("검색 결과 모두 재암기") },
                                     onClick = {
                                         showBulkMenu = false
-                                        viewModel.bulkRememorizeFiltered()
+                                        if (state.words.isNotEmpty()) {
+                                            pendingBulkAction = BulkAction.REMEMORIZE
+                                        }
                                     }
                                 )
                                 DropdownMenuItem(
                                     text = { Text("검색 결과 모두 암기완료") },
                                     onClick = {
                                         showBulkMenu = false
-                                        viewModel.bulkMemorizeCompletedFiltered()
+                                        if (state.words.isNotEmpty()) {
+                                            pendingBulkAction = BulkAction.MARK_MEMORIZED
+                                        }
                                     }
                                 )
                                 DropdownMenuItem(
@@ -154,7 +202,9 @@ fun VocabularyScreen(
                                     text = { Text("검색 결과 암기대상 해제") },
                                     onClick = {
                                         showBulkMenu = false
-                                        viewModel.bulkSetTargetFiltered(isTarget = false)
+                                        if (state.words.isNotEmpty()) {
+                                            pendingBulkAction = BulkAction.UNSET_TARGET
+                                        }
                                     }
                                 )
                                 DropdownMenuItem(
@@ -171,15 +221,33 @@ fun VocabularyScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    if (selectedTab == 0) showAddWordDialog = true
-                    else showCreateWordbookDialog = true
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = if (selectedTab == 0) "단어 등록" else "단어장 생성")
+                if (selectedTab == 0 && showScrollToTop) {
+                    SmallFloatingActionButton(
+                        onClick = {
+                            coroutineScope.launch {
+                                listState.animateScrollToItem(0)
+                            }
+                        },
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    ) {
+                        Icon(Icons.Outlined.ArrowUpward, contentDescription = "맨 위로")
+                    }
+                }
+                FloatingActionButton(
+                    onClick = {
+                        if (selectedTab == 0) showAddWordDialog = true
+                        else showCreateWordbookDialog = true
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = if (selectedTab == 0) "단어 등록" else "단어장 생성")
+                }
             }
         }
     ) { innerPadding ->
@@ -222,6 +290,13 @@ fun VocabularyScreen(
                         }
                     },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(
+                        onSearch = {
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                        }
+                    ),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -229,24 +304,52 @@ fun VocabularyScreen(
                 )
 
                 // 활성 필터 요약 칩
-                if (state.activeWordbookName != null ||
-                    state.filter.selectedJlpt.size < JlptLevel.entries.size ||
-                    state.filter.selectedPos != null ||
-                    state.filter.targetFilter != TargetFilter.ALL ||
-                    state.filter.memorizedFilter != MemorizedFilter.ALL ||
-                    state.filter.sourceFilter != SourceFilter.ALL
-                ) {
+                if (hasActiveFilters) {
                     FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         state.activeWordbookName?.let { wbName ->
                             FilterChip(
                                 selected = true,
                                 onClick = { viewModel.selectWordbookFilter(null) },
                                 label = { Text("단어장: $wbName ✕") }
+                            )
+                        }
+                        if (state.filter.selectedJlpt.size < JlptLevel.entries.size) {
+                            val jlptLabel = state.filter.selectedJlpt
+                                .sortedBy { it.ordinal }
+                                .joinToString("·") { it.label }
+                            FilterChip(
+                                selected = true,
+                                onClick = {
+                                    viewModel.updateFilter { it.copy(selectedJlpt = JlptLevel.entries.toSet()) }
+                                },
+                                label = { Text("$jlptLabel ✕") }
+                            )
+                        }
+                        state.filter.selectedPos?.let { pos ->
+                            FilterChip(
+                                selected = true,
+                                onClick = { viewModel.updateFilter { it.copy(selectedPos = null) } },
+                                label = { Text("${pos.labelKo} ✕") }
+                            )
+                        }
+                        if (state.filter.targetFilter != TargetFilter.ALL) {
+                            FilterChip(
+                                selected = true,
+                                onClick = { viewModel.updateFilter { it.copy(targetFilter = TargetFilter.ALL) } },
+                                label = { Text("${state.filter.targetFilter.label} ✕") }
+                            )
+                        }
+                        if (state.filter.memorizedFilter != MemorizedFilter.ALL) {
+                            FilterChip(
+                                selected = true,
+                                onClick = { viewModel.updateFilter { it.copy(memorizedFilter = MemorizedFilter.ALL) } },
+                                label = { Text("${state.filter.memorizedFilter.label} ✕") }
                             )
                         }
                         if (state.filter.sourceFilter != SourceFilter.ALL) {
@@ -272,7 +375,8 @@ fun VocabularyScreen(
                     )
                 } else {
                     LazyColumn(
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 88.dp),
+                        state = listState,
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 104.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -340,7 +444,7 @@ fun VocabularyScreen(
                                     IconButton(onClick = { editingWordbook = wb }) {
                                         Icon(Icons.Outlined.Edit, contentDescription = "수정")
                                     }
-                                    IconButton(onClick = { viewModel.deleteWordbook(wb.id) }) {
+                                    IconButton(onClick = { deletingWordbook = wb }) {
                                         Icon(Icons.Outlined.DeleteOutline, contentDescription = "삭제")
                                     }
                                 }
@@ -350,6 +454,51 @@ fun VocabularyScreen(
                 }
             }
         }
+    }
+
+    pendingBulkAction?.let { action ->
+        val description = when (action) {
+            BulkAction.REMEMORIZE -> "현재 표시된 ${state.words.size}개 단어를 모두 미암기(재암기) 상태로 되돌릴까요?\n누적 암기 횟수는 유지됩니다."
+            BulkAction.MARK_MEMORIZED -> "현재 표시된 ${state.words.size}개 단어를 모두 암기완료 처리할까요?"
+            BulkAction.UNSET_TARGET -> "현재 표시된 ${state.words.size}개 단어를 암기대상에서 해제할까요?"
+        }
+        AlertDialog(
+            onDismissRequest = { pendingBulkAction = null },
+            title = { Text(action.title) },
+            text = { Text(description) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingBulkAction = null
+                    when (action) {
+                        BulkAction.REMEMORIZE -> viewModel.bulkRememorizeFiltered()
+                        BulkAction.MARK_MEMORIZED -> viewModel.bulkMemorizeCompletedFiltered()
+                        BulkAction.UNSET_TARGET -> viewModel.bulkSetTargetFiltered(isTarget = false)
+                    }
+                }) { Text(action.confirmLabel) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingBulkAction = null }) { Text("취소") }
+            }
+        )
+    }
+
+    deletingWordbook?.let { wb ->
+        AlertDialog(
+            onDismissRequest = { deletingWordbook = null },
+            title = { Text("단어장 삭제") },
+            text = {
+                Text("'${wb.name}' 단어장(${wb.wordCount}단어)을 삭제할까요?\n단어장에 담긴 단어 자체와 암기 기록은 유지됩니다.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    deletingWordbook = null
+                    viewModel.deleteWordbook(wb.id)
+                }) { Text("삭제", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingWordbook = null }) { Text("취소") }
+            }
+        )
     }
 
     if (showFilterDialog) {
@@ -491,6 +640,7 @@ private fun WordListRow(
     onToggleMemorized: () -> Unit
 ) {
     val jpFont = LocalJapaneseFontFamily.current
+    val successColor = LocalKotobaColors.current.success
 
     ElevatedCard(
         shape = RoundedCornerShape(14.dp),
@@ -514,14 +664,16 @@ private fun WordListRow(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    Text(
-                        text = word.reading,
-                        fontSize = 13.sp,
-                        fontFamily = jpFont,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (word.reading != word.expression) {
+                        Text(
+                            text = word.reading,
+                            fontSize = 13.sp,
+                            fontFamily = jpFont,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
@@ -543,26 +695,26 @@ private fun WordListRow(
                             text = if (word.isTarget) "대상" else "비대상",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (word.isTarget) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )
                     }
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = if (word.isMemorized) SuccessLight.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
+                        color = if (word.isMemorized) successColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.clickable(onClick = onToggleMemorized)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             if (word.isMemorized) {
-                                Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = SuccessLight, modifier = Modifier.size(12.dp))
+                                Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = successColor, modifier = Modifier.size(12.dp))
                                 Spacer(Modifier.width(3.dp))
                             }
                             Text(
                                 text = if (word.isMemorized) "완료 ${word.memorizedCount}" else "미암기",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (word.isMemorized) SuccessLight else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (word.isMemorized) successColor else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

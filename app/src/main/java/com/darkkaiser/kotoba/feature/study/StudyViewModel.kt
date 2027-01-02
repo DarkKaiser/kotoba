@@ -9,6 +9,7 @@ import com.darkkaiser.kotoba.core.model.SrsRating
 import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
 import com.darkkaiser.kotoba.data.local.dao.WordWithState
 import com.darkkaiser.kotoba.data.local.dao.WordbookSummary
+import com.darkkaiser.kotoba.data.local.entity.UserStudyStateEntity
 import com.darkkaiser.kotoba.data.preferences.UserPreferences
 import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
 import com.darkkaiser.kotoba.data.repository.KotobaRepository
@@ -47,6 +48,11 @@ sealed interface StudyScope {
     }
 }
 
+data class StudySnackbar(
+    val message: String,
+    val canUndoSrs: Boolean = false
+)
+
 data class StudyUiState(
     val scope: StudyScope = StudyScope.AllTargets,
     val prefs: UserPreferences = UserPreferences(),
@@ -58,7 +64,7 @@ data class StudyUiState(
     val dueReviewCount: Int = 0,
     val wordbooks: List<WordbookSummary> = emptyList(),
     val canGoBackHistory: Boolean = false,
-    val snackbarMessage: String? = null
+    val snackbarEvent: StudySnackbar? = null
 ) {
     val currentWord: WordWithState?
         get() = deck.getOrNull(currentIndex)
@@ -80,7 +86,8 @@ class StudyViewModel @Inject constructor(
     private val currentIndex = MutableStateFlow(0)
     private val isRevealed = MutableStateFlow(false)
     private val historyStack = ArrayDeque<Int>()
-    private val snackbarMessage = MutableStateFlow<String?>(null)
+    private val snackbarEvent = MutableStateFlow<StudySnackbar?>(null)
+    private var lastSrsUndo: Pair<Int, UserStudyStateEntity>? = null
     private var lastOrderApplied: MemorizeOrder? = null
     private var restoredInitialPosition = false
 
@@ -100,7 +107,7 @@ class StudyViewModel @Inject constructor(
         repository.observeWordbookSummaries(),
         currentIndex,
         isRevealed,
-        snackbarMessage
+        snackbarEvent
     ) { arr ->
         @Suppress("UNCHECKED_CAST")
         val allWords = arr[0] as List<WordWithState>
@@ -112,7 +119,7 @@ class StudyViewModel @Inject constructor(
         val wordbooks = arr[4] as List<WordbookSummary>
         val rawIndex = arr[5] as Int
         val revealed = arr[6] as Boolean
-        val snack = arr[7] as String?
+        val snack = arr[7] as StudySnackbar?
 
         val now = System.currentTimeMillis()
         val dueCount = allWords.count { it.isTarget && it.nextReviewAt in 1L..now }
@@ -161,7 +168,7 @@ class StudyViewModel @Inject constructor(
             dueReviewCount = dueCount,
             wordbooks = wordbooks,
             canGoBackHistory = historyStack.isNotEmpty(),
-            snackbarMessage = snack
+            snackbarEvent = snack
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StudyUiState())
 
@@ -219,7 +226,7 @@ class StudyViewModel @Inject constructor(
         } else if (state.prefs.memorizeOrder != MemorizeOrder.RANDOM) {
             (state.currentIndex - 1 + state.deck.size) % state.deck.size
         } else {
-            snackbarMessage.value = "이전 암기 기록이 없습니다."
+            snackbarEvent.value = StudySnackbar("이전 암기 기록이 없습니다.")
             return
         }
 
@@ -243,10 +250,32 @@ class StudyViewModel @Inject constructor(
     }
 
     fun rateSrs(rating: SrsRating) {
-        val word = uiState.value.currentWord ?: return
+        val state = uiState.value
+        val word = state.currentWord ?: return
+        val prevIndex = state.currentIndex
         viewModelScope.launch {
+            val prevState = repository.getStudyState(word.id) ?: UserStudyStateEntity(wordId = word.id)
+            lastSrsUndo = prevIndex to prevState
             repository.applySrsRating(word.id, rating)
             nextWord()
+            snackbarEvent.value = StudySnackbar(
+                message = "'${word.expression}' · ${rating.label} 처리됨",
+                canUndoSrs = true
+            )
+        }
+    }
+
+    fun undoLastSrs() {
+        val (prevIndex, prevState) = lastSrsUndo ?: return
+        lastSrsUndo = null
+        viewModelScope.launch {
+            repository.restoreStudyState(prevState)
+            val deck = uiState.value.deck
+            if (deck.isNotEmpty()) {
+                currentIndex.value = prevIndex.coerceIn(0, deck.lastIndex)
+            }
+            isRevealed.value = false
+            snackbarEvent.value = StudySnackbar("직전 SRS 평가를 되돌렸습니다.")
         }
     }
 
@@ -263,7 +292,7 @@ class StudyViewModel @Inject constructor(
     fun rememorizeAll() {
         viewModelScope.launch {
             repository.rememorizeAllTargets()
-            snackbarMessage.value = "암기 대상 단어를 모두 미암기 상태로 초기화했습니다."
+            snackbarEvent.value = StudySnackbar("암기 대상 단어를 모두 미암기 상태로 초기화했습니다.")
         }
     }
 
@@ -288,7 +317,7 @@ class StudyViewModel @Inject constructor(
     }
 
     fun clearSnackbar() {
-        snackbarMessage.value = null
+        snackbarEvent.value = null
     }
 
     private fun persistSequentialPosition(order: MemorizeOrder, position: Int) {

@@ -97,6 +97,12 @@ class KotobaRepository @Inject constructor(
         }
     }
 
+    suspend fun getStudyState(wordId: Long): UserStudyStateEntity? = studyStateDao.getByWordId(wordId)
+
+    suspend fun restoreStudyState(state: UserStudyStateEntity) {
+        studyStateDao.upsert(state)
+    }
+
     suspend fun applySrsRating(wordId: Long, rating: SrsRating) {
         val now = System.currentTimeMillis()
         val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)

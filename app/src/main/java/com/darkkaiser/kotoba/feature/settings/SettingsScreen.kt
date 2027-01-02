@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -46,15 +47,19 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +75,7 @@ import com.darkkaiser.kotoba.core.model.FontStyle
 import com.darkkaiser.kotoba.core.model.MemorizeOrder
 import com.darkkaiser.kotoba.core.model.MemorizeTarget
 import com.darkkaiser.kotoba.core.model.ThemeMode
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -82,10 +88,12 @@ fun SettingsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
     var showHiddenDialog by remember { mutableStateOf(false) }
     var showLicenseDialog by remember { mutableStateOf(false) }
+    var showTimePickerDialog by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -104,6 +112,19 @@ fun SettingsScreen(
     ) { granted ->
         if (granted) {
             viewModel.updateReminder(true, state.prefs.reminderHour, state.prefs.reminderMinute)
+        } else {
+            coroutineScope.launch {
+                val result = snackbarHostState.showSnackbar(
+                    message = "알림 권한이 필요합니다. 앱 설정에서 허용해 주세요.",
+                    actionLabel = "설정 열기"
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    }
+                    runCatching { context.startActivity(intent) }
+                }
+            }
         }
     }
 
@@ -245,13 +266,30 @@ fun SettingsScreen(
                     Spacer(Modifier.height(6.dp))
                     Text("알림 시각 선택", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(8 to 0, 12 to 30, 19 to 0, 21 to 0, 22 to 30).forEach { (h, m) ->
+                        val presets = listOf(8 to 0, 12 to 30, 19 to 0, 21 to 0, 22 to 30)
+                        val isCustomTime = presets.none { (h, m) ->
+                            state.prefs.reminderHour == h && state.prefs.reminderMinute == m
+                        }
+                        presets.forEach { (h, m) ->
                             FilterChip(
                                 selected = state.prefs.reminderHour == h && state.prefs.reminderMinute == m,
                                 onClick = { viewModel.updateReminder(true, h, m) },
                                 label = { Text(String.format("%02d:%02d", h, m)) }
                             )
                         }
+                        FilterChip(
+                            selected = isCustomTime,
+                            onClick = { showTimePickerDialog = true },
+                            label = {
+                                Text(
+                                    if (isCustomTime) {
+                                        String.format("직접 (%02d:%02d)", state.prefs.reminderHour, state.prefs.reminderMinute)
+                                    } else {
+                                        "직접 선택"
+                                    }
+                                )
+                            }
+                        )
                     }
                 }
             }
@@ -367,6 +405,30 @@ fun SettingsScreen(
                     pendingImportUri = null
                     viewModel.importBackupFromUri(uri, overwriteExisting = true)
                 }) { Text("덮어쓰기") }
+            }
+        )
+    }
+
+    if (showTimePickerDialog) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = state.prefs.reminderHour,
+            initialMinute = state.prefs.reminderMinute,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePickerDialog = false },
+            title = { Text("알림 시각 직접 선택") },
+            text = {
+                TimePicker(state = timePickerState)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showTimePickerDialog = false
+                    viewModel.updateReminder(true, timePickerState.hour, timePickerState.minute)
+                }) { Text("설정") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePickerDialog = false }) { Text("취소") }
             }
         )
     }

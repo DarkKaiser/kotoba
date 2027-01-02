@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -44,6 +45,7 @@ import com.darkkaiser.kotoba.ui.components.jlptColor
 @Composable
 fun StatsScreen(
     onOpenSettings: () -> Unit,
+    onStartSrsReview: () -> Unit = {},
     viewModel: StatsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -141,6 +143,14 @@ fun StatsScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("${state.dueThisWeekCount}", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
                             Text("7일 이내", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (state.dueTodayCount > 0) {
+                        FilledTonalButton(
+                            onClick = onStartSrsReview,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("지금 복습 시작 (${state.dueTodayCount}개)", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

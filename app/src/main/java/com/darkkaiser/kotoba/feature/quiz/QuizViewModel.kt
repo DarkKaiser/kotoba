@@ -9,6 +9,7 @@ import com.darkkaiser.kotoba.data.local.dao.WordWithState
 import com.darkkaiser.kotoba.data.local.dao.WordbookSummary
 import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
 import com.darkkaiser.kotoba.data.repository.KotobaRepository
+import com.darkkaiser.kotoba.feature.detail.DetailNavigationHolder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,7 +51,8 @@ data class QuizUiState(
 class QuizViewModel @Inject constructor(
     private val repository: KotobaRepository,
     private val prefsRepo: UserPreferencesRepository,
-    private val ttsManager: JapaneseTtsManager
+    private val ttsManager: JapaneseTtsManager,
+    private val detailNavHolder: DetailNavigationHolder
 ) : ViewModel() {
 
     private val internalState = MutableStateFlow(QuizUiState())
@@ -192,6 +194,12 @@ class QuizViewModel @Inject constructor(
 
     fun backToSetup() {
         internalState.update { it.copy(phase = QuizPhase.SETUP, selectedOptionIndex = null) }
+    }
+
+    fun prepareWrongDetailNavigation(wordId: Long): Long {
+        val ids = internalState.value.wrongWords.distinctBy { it.id }.map { it.id }
+        detailNavHolder.setWordSequence(ids)
+        return wordId
     }
 
     fun clearSnackbar() {

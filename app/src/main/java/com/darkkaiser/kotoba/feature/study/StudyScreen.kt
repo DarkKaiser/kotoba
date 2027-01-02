@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -50,8 +52,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,6 +69,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -80,31 +85,50 @@ import com.darkkaiser.kotoba.core.model.MemorizeOrder
 import com.darkkaiser.kotoba.core.model.MemorizeTarget
 import com.darkkaiser.kotoba.core.model.PartOfSpeech
 import com.darkkaiser.kotoba.core.model.SrsRating
+import com.darkkaiser.kotoba.core.srs.Sm2Scheduler
+import com.darkkaiser.kotoba.core.srs.SrsState
 import com.darkkaiser.kotoba.ui.components.EmptyStateView
 import com.darkkaiser.kotoba.ui.components.JlptBadge
 import com.darkkaiser.kotoba.ui.components.SourceBadge
 import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
-import com.darkkaiser.kotoba.ui.theme.SuccessLight
+import com.darkkaiser.kotoba.ui.theme.LocalKotobaColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun StudyScreen(
     onOpenDetail: (Long) -> Unit,
     onOpenSettings: () -> Unit,
+    openSrsDue: Boolean = false,
+    onConsumeOpenSrsDue: () -> Unit = {},
     viewModel: StudyViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
     val jpFont = LocalJapaneseFontFamily.current
+    val successColor = LocalKotobaColors.current.success
 
     var menuExpanded by remember { mutableStateOf(false) }
     var showLongPressDialog by remember { mutableStateOf(false) }
     var showRememorizeDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(state.snackbarMessage) {
-        state.snackbarMessage?.let {
-            snackbarHostState.showSnackbar(it)
+    LaunchedEffect(openSrsDue) {
+        if (openSrsDue) {
+            viewModel.selectScope(StudyScope.SrsDue)
+            onConsumeOpenSrsDue()
+        }
+    }
+
+    LaunchedEffect(state.snackbarEvent) {
+        state.snackbarEvent?.let { event ->
+            val result = snackbarHostState.showSnackbar(
+                message = event.message,
+                actionLabel = if (event.canUndoSrs) "실행 취소" else null,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed && event.canUndoSrs) {
+                viewModel.undoLastSrs()
+            }
             viewModel.clearSnackbar()
         }
     }
@@ -272,6 +296,9 @@ fun StudyScreen(
                         .weight(1f)
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp, vertical = 10.dp)
+                        .graphicsLayer {
+                            translationX = (dragAccum * 0.35f).coerceIn(-120f, 120f)
+                        }
                         .pointerInput(word.id) {
                             detectHorizontalDragGestures(
                                 onDragStart = { dragAccum = 0f },
@@ -285,7 +312,8 @@ fun StudyScreen(
                                         viewModel.previousWord()
                                     }
                                     dragAccum = 0f
-                                }
+                                },
+                                onDragCancel = { dragAccum = 0f }
                             )
                         }
                 ) {
@@ -334,31 +362,29 @@ fun StudyScreen(
                                         SourceBadge(targetWord.source)
                                         Surface(
                                             shape = RoundedCornerShape(999.dp),
-                                            color = if (targetWord.isMemorized) SuccessLight.copy(alpha = 0.14f)
+                                            color = if (targetWord.isMemorized) successColor.copy(alpha = 0.14f)
                                             else MaterialTheme.colorScheme.surfaceVariant
                                         ) {
                                             Text(
                                                 text = if (targetWord.isMemorized) "암기완료 (${targetWord.memorizedCount}회)" else "미암기",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = if (targetWord.isMemorized) SuccessLight
+                                                color = if (targetWord.isMemorized) successColor
                                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                                                 fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                             )
                                         }
                                     }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                         FilledTonalIconButton(
-                                            onClick = { viewModel.speakCurrent() },
-                                            modifier = Modifier.size(38.dp)
+                                            onClick = { viewModel.speakCurrent() }
                                         ) {
                                             Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "발음 듣기", modifier = Modifier.size(20.dp))
                                         }
                                         FilledTonalIconButton(
                                             onClick = {
                                                 viewModel.prepareDetailNavigation()?.let(onOpenDetail)
-                                            },
-                                            modifier = Modifier.size(38.dp)
+                                            }
                                         ) {
                                             Icon(Icons.Outlined.Info, contentDescription = "상세보기", modifier = Modifier.size(20.dp))
                                         }
@@ -367,8 +393,12 @@ fun StudyScreen(
 
                                 // 카드 중앙 단어/뜻 영역
                                 Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalAlignment = Alignment.CenterHorizontally
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .verticalScroll(rememberScrollState()),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
                                 ) {
                                     val mainText = if (state.prefs.memorizeTarget == MemorizeTarget.EXPRESSION) {
                                         targetWord.expression
@@ -472,6 +502,15 @@ fun StudyScreen(
 
                 // 하단 SRS 평가 또는 간편 버튼
                 if (state.prefs.useSrsButtons) {
+                    val currentSrs = remember(word.id, word.srsRepetition, word.srsIntervalDays, word.srsEaseFactor, word.nextReviewAt, word.isMemorized) {
+                        SrsState(
+                            repetition = word.srsRepetition,
+                            intervalDays = word.srsIntervalDays,
+                            easeFactor = word.srsEaseFactor,
+                            nextReviewAt = word.nextReviewAt,
+                            isMemorized = word.isMemorized
+                        )
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -479,6 +518,11 @@ fun StudyScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         SrsRating.entries.forEach { rating ->
+                            val previewInterval = remember(currentSrs, rating) {
+                                val next = Sm2Scheduler.calculateNext(currentSrs, rating, nowMillis = 0L)
+                                if (rating == SrsRating.AGAIN || next.intervalDays <= 0) "10분"
+                                else "${next.intervalDays}일"
+                            }
                             val containerColor = when (rating) {
                                 SrsRating.AGAIN -> MaterialTheme.colorScheme.errorContainer
                                 SrsRating.HARD -> MaterialTheme.colorScheme.secondaryContainer
@@ -500,11 +544,19 @@ fun StudyScreen(
                                     containerColor = containerColor,
                                     contentColor = contentColor
                                 ),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text(rating.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(rating.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text(
+                                        previewInterval,
+                                        fontSize = 10.sp,
+                                        color = contentColor.copy(alpha = 0.8f),
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
