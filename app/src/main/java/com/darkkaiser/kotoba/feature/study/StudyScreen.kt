@@ -307,8 +307,16 @@ fun StudyScreen(
                 }
             }
 
-            // 순차 암기 시 SeekBar 탐색 (기존 앱의 강점 계승)
+            // 순차 암기 시 SeekBar 탐색 (드래그 완료 시에만 이동하여 히스토리 오염 및 과도한 저장 방지)
             if (state.canSeek) {
+                var isDraggingSlider by remember { mutableStateOf(false) }
+                var sliderPosition by remember { mutableFloatStateOf(state.currentIndex.toFloat()) }
+                LaunchedEffect(state.currentIndex, state.deck.size) {
+                    if (!isDraggingSlider) {
+                        sliderPosition = state.currentIndex.toFloat()
+                    }
+                }
+                val displayIndex = sliderPosition.toInt().coerceIn(0, state.deck.lastIndex.coerceAtLeast(0))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -316,14 +324,21 @@ fun StudyScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Slider(
-                        value = state.currentIndex.toFloat(),
-                        onValueChange = { viewModel.seekTo(it.toInt()) },
+                        value = sliderPosition.coerceIn(0f, state.deck.lastIndex.coerceAtLeast(1).toFloat()),
+                        onValueChange = {
+                            isDraggingSlider = true
+                            sliderPosition = it
+                        },
+                        onValueChangeFinished = {
+                            isDraggingSlider = false
+                            viewModel.seekTo(sliderPosition.toInt())
+                        },
                         valueRange = 0f..(state.deck.lastIndex.coerceAtLeast(1)).toFloat(),
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "${state.currentIndex + 1} / ${state.deck.size}",
+                        text = "${displayIndex + 1} / ${state.deck.size}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -503,9 +518,11 @@ fun StudyScreen(
 
                                     if (state.isAnswerRevealed) {
                                         if (subReading != mainText) {
+                                            val subReadingSize = 20f * state.prefs.cardFontScale
                                             Text(
                                                 text = subReading,
-                                                fontSize = (20f * state.prefs.cardFontScale).sp,
+                                                fontSize = subReadingSize.sp,
+                                                lineHeight = (subReadingSize * 1.3f).sp,
                                                 fontFamily = jpFont,
                                                 color = MaterialTheme.colorScheme.secondary,
                                                 fontWeight = FontWeight.Medium,
@@ -513,9 +530,11 @@ fun StudyScreen(
                                             )
                                             Spacer(Modifier.height(8.dp))
                                         }
+                                        val meaningSize = 20f * state.prefs.cardFontScale
                                         Text(
                                             text = targetWord.meaning,
-                                            fontSize = (20f * state.prefs.cardFontScale).sp,
+                                            fontSize = meaningSize.sp,
+                                            lineHeight = (meaningSize * 1.3f).sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             textAlign = TextAlign.Center
@@ -552,10 +571,16 @@ fun StudyScreen(
                                             Surface(
                                                 shape = RoundedCornerShape(12.dp),
                                                 color = MaterialTheme.colorScheme.surfaceContainer,
-                                                modifier = Modifier.fillMaxWidth()
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable(
+                                                        interactionSource = remember { MutableInteractionSource() },
+                                                        indication = null,
+                                                        onClick = {}
+                                                    )
                                             ) {
                                                 Column(
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                                    modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp)
                                                 ) {
                                                     Row(
                                                         modifier = Modifier.fillMaxWidth(),
@@ -567,17 +592,18 @@ fun StudyScreen(
                                                             showFurigana = state.prefs.showFuriganaInExamples,
                                                             baseFontSize = 14.sp,
                                                             rubyFontSize = 9.sp,
-                                                            modifier = Modifier.weight(1f)
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .padding(top = 6.dp)
                                                         )
                                                         IconButton(
-                                                            onClick = { viewModel.speakExample(firstExample.sentenceRuby) },
-                                                            modifier = Modifier.size(32.dp)
+                                                            onClick = { viewModel.speakExample(firstExample.sentenceRuby) }
                                                         ) {
                                                             Icon(
                                                                 Icons.AutoMirrored.Outlined.VolumeUp,
                                                                 contentDescription = "예문 듣기",
                                                                 tint = MaterialTheme.colorScheme.primary,
-                                                                modifier = Modifier.size(18.dp)
+                                                                modifier = Modifier.size(20.dp)
                                                             )
                                                         }
                                                     }
@@ -585,7 +611,8 @@ fun StudyScreen(
                                                     Text(
                                                         text = firstExample.translation,
                                                         style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.padding(end = 8.dp)
                                                     )
                                                     if (state.currentWordExamples.size > 1) {
                                                         TextButton(

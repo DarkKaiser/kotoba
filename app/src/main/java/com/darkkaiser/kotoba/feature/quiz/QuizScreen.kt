@@ -238,6 +238,11 @@ fun QuizScreen(
             QuizPhase.PLAYING -> {
                 val q = state.currentQuestion ?: return@Scaffold
                 val answered = state.selectedOptionIndex != null
+                val playingScrollState = rememberScrollState()
+
+                LaunchedEffect(state.currentIndex) {
+                    playingScrollState.scrollTo(0)
+                }
 
                 Column(
                     modifier = Modifier
@@ -248,7 +253,7 @@ fun QuizScreen(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(playingScrollState),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         LinearProgressIndicator(
@@ -278,17 +283,32 @@ fun QuizScreen(
                                     if (answered) {
                                         Spacer(Modifier.height(10.dp))
                                         Text(
-                                            "${q.word.expression} (${q.word.reading})",
+                                            text = "${q.word.expression} (${q.word.reading})",
                                             fontSize = 22.sp,
+                                            lineHeight = 29.sp,
                                             fontFamily = jpFont,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = MaterialTheme.colorScheme.primary,
+                                            textAlign = TextAlign.Center
                                         )
                                     }
                                 } else {
+                                    val promptFontSize = if (q.quizType == QuizType.MEANING_TO_EXPRESSION) {
+                                        when {
+                                            q.promptPrimary.length <= 14 -> 22f
+                                            else -> 18f
+                                        }
+                                    } else {
+                                        when {
+                                            q.promptPrimary.length <= 5 -> 36f
+                                            q.promptPrimary.length <= 8 -> 30f
+                                            else -> 24f
+                                        }
+                                    }
                                     Text(
                                         text = q.promptPrimary,
-                                        fontSize = if (q.quizType == QuizType.MEANING_TO_EXPRESSION) 22.sp else 36.sp,
+                                        fontSize = promptFontSize.sp,
+                                        lineHeight = (promptFontSize * 1.3f).sp,
                                         fontFamily = if (q.quizType == QuizType.MEANING_TO_EXPRESSION) MaterialTheme.typography.titleLarge.fontFamily else jpFont,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary,
@@ -303,6 +323,7 @@ fun QuizScreen(
                                             Text(
                                                 text = if (q.word.reading != q.word.expression) "${q.word.expression} · ${q.word.reading}" else q.word.expression,
                                                 style = MaterialTheme.typography.bodyMedium,
+                                                fontFamily = jpFont,
                                                 color = MaterialTheme.colorScheme.secondary
                                             )
                                             FilledTonalIconButton(onClick = viewModel::speakCurrentPrompt) {
@@ -357,10 +378,16 @@ fun QuizScreen(
                                             Text(
                                                 text = opt.label,
                                                 style = MaterialTheme.typography.bodyLarge,
+                                                fontFamily = if (q.quizType == QuizType.MEANING_TO_EXPRESSION) jpFont else MaterialTheme.typography.bodyLarge.fontFamily,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                             if (answered && opt.subLabel.isNotBlank()) {
-                                                Text(opt.subLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text(
+                                                    text = opt.subLabel,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontFamily = jpFont,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
                                             }
                                         }
                                         if (answered && opt.isCorrect) {
@@ -469,7 +496,8 @@ fun QuizScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            if (w.reading != w.expression) "${w.expression} (${w.reading})" else w.expression,
+                                            text = if (w.reading != w.expression) "${w.expression} (${w.reading})" else w.expression,
+                                            fontFamily = jpFont,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -479,6 +507,19 @@ fun QuizScreen(
                                 }
                             }
                         }
+                    }
+
+                    Button(
+                        onClick = { viewModel.startQuiz() },
+                        enabled = state.canStartQuiz,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                    ) {
+                        Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("같은 설정으로 다시 풀기", fontWeight = FontWeight.Bold)
                     }
 
                     OutlinedButton(

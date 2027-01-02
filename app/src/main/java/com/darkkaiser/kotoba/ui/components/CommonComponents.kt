@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -245,31 +246,40 @@ data class WordEditorPayload(
 fun WordEditorDialog(
     editingWord: WordWithState? = null,
     wordbooks: List<WordbookSummary> = emptyList(),
+    initialWordbookId: Long? = null,
     onDismiss: () -> Unit,
     onSave: (WordEditorPayload) -> Unit
 ) {
     val isEditing = editingWord != null
     val isMasterWord = editingWord?.source == "MASTER"
     val focusManager = LocalFocusManager.current
+    val dialogKey = editingWord?.id
 
-    var expression by remember(editingWord) { mutableStateOf(editingWord?.expression.orEmpty()) }
-    var reading by remember(editingWord) { mutableStateOf(editingWord?.reading.orEmpty()) }
-    var meaning by remember(editingWord) { mutableStateOf(editingWord?.meaning.orEmpty()) }
-    var selectedJlpt by remember(editingWord) {
-        mutableStateOf(JlptLevel.fromCode(editingWord?.jlptLevel ?: "NONE"))
+    var expression by rememberSaveable(dialogKey) { mutableStateOf(editingWord?.expression.orEmpty()) }
+    var reading by rememberSaveable(dialogKey) { mutableStateOf(editingWord?.reading.orEmpty()) }
+    var meaning by rememberSaveable(dialogKey) { mutableStateOf(editingWord?.meaning.orEmpty()) }
+    var selectedJlptCode by rememberSaveable(dialogKey) {
+        mutableStateOf(editingWord?.jlptLevel ?: JlptLevel.NONE.code)
     }
-    var selectedPos by remember(editingWord) {
+    var selectedPosCsv by rememberSaveable(dialogKey) {
         mutableStateOf(
-            if (editingWord != null) PartOfSpeech.parseList(editingWord.posCodes).toSet()
-            else setOf(PartOfSpeech.NOUN)
+            if (editingWord != null) PartOfSpeech.parseList(editingWord.posCodes).joinToString(",") { it.code }
+            else PartOfSpeech.NOUN.code
         )
     }
-    var memo by remember(editingWord) { mutableStateOf(editingWord?.personalMemo.orEmpty()) }
-    var exJa by remember { mutableStateOf("") }
-    var exKo by remember { mutableStateOf("") }
-    var selectedWordbookId by remember { mutableStateOf<Long?>(null) }
+    var memo by rememberSaveable(dialogKey) { mutableStateOf(editingWord?.personalMemo.orEmpty()) }
+    var exJa by rememberSaveable(dialogKey) { mutableStateOf("") }
+    var exKo by rememberSaveable(dialogKey) { mutableStateOf("") }
+    var selectedWordbookId by rememberSaveable(dialogKey, initialWordbookId) {
+        mutableStateOf(
+            initialWordbookId?.takeIf { id -> wordbooks.any { it.id == id } }
+        )
+    }
 
-    val canSave = expression.isNotBlank() && reading.isNotBlank() && meaning.isNotBlank()
+    val selectedJlpt = JlptLevel.fromCode(selectedJlptCode)
+    val selectedPos = PartOfSpeech.parseList(selectedPosCsv).toSet()
+    val hasPartialExample = !isEditing && (exJa.isNotBlank() xor exKo.isNotBlank())
+    val canSave = expression.isNotBlank() && reading.isNotBlank() && meaning.isNotBlank() && !hasPartialExample
     val hasChanges = if (!isEditing) {
         expression.isNotBlank() || reading.isNotBlank() || meaning.isNotBlank() ||
             memo.isNotBlank() || exJa.isNotBlank() || exKo.isNotBlank()
@@ -337,7 +347,7 @@ fun WordEditorDialog(
                         JlptLevel.entries.forEach { lv ->
                             FilterChip(
                                 selected = selectedJlpt == lv,
-                                onClick = { selectedJlpt = lv },
+                                onClick = { selectedJlptCode = lv.code },
                                 label = { Text(lv.label) }
                             )
                         }
@@ -353,7 +363,8 @@ fun WordEditorDialog(
                             FilterChip(
                                 selected = isSel,
                                 onClick = {
-                                    selectedPos = if (isSel && selectedPos.size > 1) selectedPos - pos else selectedPos + pos
+                                    val next = if (isSel && selectedPos.size > 1) selectedPos - pos else selectedPos + pos
+                                    selectedPosCsv = next.joinToString(",") { it.code }
                                 },
                                 label = { Text(pos.labelKo) }
                             )
@@ -376,11 +387,17 @@ fun WordEditorDialog(
                 )
 
                 if (!isEditing) {
+                    val missingExJa = hasPartialExample && exJa.isBlank()
+                    val missingExKo = hasPartialExample && exKo.isBlank()
                     OutlinedTextField(
                         value = exJa,
                         onValueChange = { exJa = it },
                         label = { Text("예문 일본어 (선택 · {한자|가나} 지원)") },
                         placeholder = { Text("예: {図書館|としょかん}で{勉強|べんきょう}します。") },
+                        isError = missingExJa,
+                        supportingText = if (missingExJa) {
+                            { Text("예문을 저장하려면 일본어와 한국어 뜻을 모두 입력해 주세요.") }
+                        } else null,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                         modifier = Modifier.fillMaxWidth()
@@ -412,6 +429,10 @@ fun WordEditorDialog(
                         onValueChange = { exKo = it },
                         label = { Text("예문 한국어 뜻 (선택)") },
                         placeholder = { Text("예: 도서관에서 공부합니다.") },
+                        isError = missingExKo,
+                        supportingText = if (missingExKo) {
+                            { Text("예문을 저장하려면 일본어와 한국어 뜻을 모두 입력해 주세요.") }
+                        } else null,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                         modifier = Modifier.fillMaxWidth()

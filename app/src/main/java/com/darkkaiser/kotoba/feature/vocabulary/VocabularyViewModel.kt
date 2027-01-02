@@ -158,6 +158,10 @@ class VocabularyViewModel @Inject constructor(
         filterState.update { it.copy(activeWordbookId = wordbookId) }
     }
 
+    fun resetToWordbook(wordbookId: Long) {
+        filterState.value = VocabularyFilter(activeWordbookId = wordbookId)
+    }
+
     fun resetFilters() {
         filterState.value = VocabularyFilter()
     }

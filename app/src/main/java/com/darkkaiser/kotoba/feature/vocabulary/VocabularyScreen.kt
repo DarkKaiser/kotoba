@@ -166,7 +166,8 @@ fun VocabularyScreen(
         state.filter.selectedPos != null ||
         state.filter.targetFilter != TargetFilter.ALL ||
         state.filter.memorizedFilter != MemorizedFilter.ALL ||
-        state.filter.sourceFilter != SourceFilter.ALL
+        state.filter.sourceFilter != SourceFilter.ALL ||
+        state.filter.sort != WordSort.EXPRESSION
     val hasActiveFilters = state.filter.selectedJlpt.size < JlptLevel.entries.size || hasOtherActiveFilters
     // 단일 JLPT 급수는 상단 퀵 필터 바에 이미 강조되므로 요약 행을 중복 노출하지 않음
     val showFilterSummaryRow = hasNonQuickJlptFilter || hasOtherActiveFilters
@@ -410,11 +411,26 @@ fun VocabularyScreen(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         state.activeWordbookName?.let { wbName ->
+                            val wbId = state.filter.activeWordbookId
                             FilterChip(
                                 selected = true,
                                 onClick = { viewModel.selectWordbookFilter(null) },
                                 label = { Text("단어장: $wbName ✕") }
                             )
+                            if (wbId != null && state.words.isNotEmpty()) {
+                                FilterChip(
+                                    selected = false,
+                                    onClick = { onStartWordbookStudy(wbId, wbName) },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Outlined.PlayArrow,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    label = { Text("이 단어장 암기") }
+                                )
+                            }
                         }
                         if (hasNonQuickJlptFilter) {
                             val jlptLabel = state.filter.selectedJlpt
@@ -454,6 +470,13 @@ fun VocabularyScreen(
                                 selected = true,
                                 onClick = { viewModel.updateFilter { it.copy(sourceFilter = SourceFilter.ALL) } },
                                 label = { Text("${state.filter.sourceFilter.label} ✕") }
+                            )
+                        }
+                        if (state.filter.sort != WordSort.EXPRESSION) {
+                            FilterChip(
+                                selected = true,
+                                onClick = { viewModel.updateFilter { it.copy(sort = WordSort.EXPRESSION) } },
+                                label = { Text("정렬: ${state.filter.sort.label} ✕") }
                             )
                         }
                         TextButton(onClick = viewModel::resetFilters) {
@@ -515,8 +538,9 @@ fun VocabularyScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        viewModel.selectWordbookFilter(wb.id)
+                                        viewModel.resetToWordbook(wb.id)
                                         selectedTab = 0
+                                        coroutineScope.launch { listState.scrollToItem(0) }
                                     }
                             ) {
                                 Row(
@@ -786,6 +810,7 @@ fun VocabularyScreen(
         WordEditorDialog(
             editingWord = null,
             wordbooks = state.wordbooks,
+            initialWordbookId = state.filter.activeWordbookId,
             onDismiss = { showAddWordDialog = false },
             onSave = { payload ->
                 viewModel.addUserWord(payload)
@@ -914,14 +939,15 @@ private fun WordListRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    JlptBadge(word.jlptLevel)
-                    SourceBadge(word.source)
+                    JlptBadge(word.jlptLevel, modifier = Modifier.align(Alignment.CenterVertically))
+                    SourceBadge(word.source, modifier = Modifier.align(Alignment.CenterVertically))
                     Surface(
+                        onClick = onToggleTarget,
                         shape = RoundedCornerShape(999.dp),
                         color = if (word.isTarget) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
+                            .align(Alignment.CenterVertically)
                             .heightIn(min = 36.dp)
-                            .clickable(onClick = onToggleTarget)
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
@@ -935,11 +961,12 @@ private fun WordListRow(
                         }
                     }
                     Surface(
+                        onClick = onToggleMemorized,
                         shape = RoundedCornerShape(999.dp),
                         color = if (word.isMemorized) successColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
+                            .align(Alignment.CenterVertically)
                             .heightIn(min = 36.dp)
-                            .clickable(onClick = onToggleMemorized)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

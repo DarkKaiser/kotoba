@@ -290,9 +290,15 @@ fun WordDetailScreen(
                     }
 
                     Spacer(Modifier.height(10.dp))
+                    val exprSize = when {
+                        word.expression.length <= 6 -> 36f
+                        word.expression.length <= 10 -> 30f
+                        else -> 26f
+                    }
                     Text(
                         text = word.expression,
-                        fontSize = 36.sp,
+                        fontSize = exprSize.sp,
+                        lineHeight = (exprSize * 1.25f).sp,
                         fontFamily = jpFont,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -301,6 +307,7 @@ fun WordDetailScreen(
                         Text(
                             text = word.reading,
                             fontSize = 18.sp,
+                            lineHeight = 24.sp,
                             fontFamily = jpFont,
                             color = MaterialTheme.colorScheme.secondary,
                             fontWeight = FontWeight.Medium
@@ -479,48 +486,46 @@ fun WordDetailScreen(
                         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                FuriganaText(
-                                    sentenceRuby = ex.sentenceRuby,
-                                    showFurigana = state.prefs.showFuriganaInExamples,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Row {
-                                    IconButton(
-                                        onClick = {
-                                            copyToClipboard(
-                                                FuriganaParser.toPlainJapanese(ex.sentenceRuby),
-                                                "예문이"
-                                            )
-                                        }
-                                    ) {
-                                        Icon(Icons.Outlined.ContentCopy, contentDescription = "예문 복사", modifier = Modifier.size(18.dp))
-                                    }
-                                    IconButton(
-                                        onClick = { viewModel.speakExample(ex.sentenceRuby) }
-                                    ) {
-                                        Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "예문 듣기", modifier = Modifier.size(18.dp))
-                                    }
-                                    if (ex.source == "USER") {
-                                        IconButton(
-                                            onClick = { pendingDeleteExampleId = ex.id }
-                                        ) {
-                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "예문 삭제", modifier = Modifier.size(18.dp))
-                                        }
-                                    }
-                                }
-                            }
+                        Column(modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 6.dp)) {
+                            FuriganaText(
+                                sentenceRuby = ex.sentenceRuby,
+                                showFurigana = state.prefs.showFuriganaInExamples,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 text = ex.translation,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        copyToClipboard(
+                                            FuriganaParser.toPlainJapanese(ex.sentenceRuby),
+                                            "예문이"
+                                        )
+                                    }
+                                ) {
+                                    Icon(Icons.Outlined.ContentCopy, contentDescription = "예문 복사", modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(
+                                    onClick = { viewModel.speakExample(ex.sentenceRuby) }
+                                ) {
+                                    Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "예문 듣기", modifier = Modifier.size(18.dp))
+                                }
+                                if (ex.source == "USER") {
+                                    IconButton(
+                                        onClick = { pendingDeleteExampleId = ex.id }
+                                    ) {
+                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "예문 삭제", modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
                         }
                     }
                 }
