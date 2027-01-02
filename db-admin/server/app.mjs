@@ -2186,6 +2186,9 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
       if (err instanceof HttpError) {
         return sendError(res, err.status, err.message);
       }
+      if (err && Number.isInteger(err.status) && err.status >= 400 && err.status < 500) {
+        return sendError(res, err.status, err.message || 'Bad Request');
+      }
       if (err instanceof URIError || err instanceof SyntaxError) {
         return sendError(res, 400, err.message || 'Bad Request');
       }

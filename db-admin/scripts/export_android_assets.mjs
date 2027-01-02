@@ -20,7 +20,9 @@ export function exportAndroidAssets({ rootDir, sourceDbPath: customSourceDbPath,
 
   const report = validateMasterDb(sourceDbPath);
   if (!report.ok) {
-    throw new Error(`Validation failed with ${report.errors.length} error(s): ${report.errors.slice(0, 5).join('; ')}`);
+    const err = new Error(`Validation failed with ${report.errors.length} error(s): ${report.errors.slice(0, 5).join('; ')}`);
+    err.status = 400;
+    throw err;
   }
 
   const version = bumpVersion ? report.version + 1 : report.version;
@@ -41,32 +43,44 @@ export function exportAndroidAssets({ rootDir, sourceDbPath: customSourceDbPath,
     src = new DatabaseSync(sourceDbPath, { readOnly: true });
     src.exec('PRAGMA busy_timeout = 5000');
 
+    let posRows;
+    let hanjaRows;
+    let wordRows;
+    let exRows;
+    src.exec('BEGIN');
+    try {
+      posRows = src.prepare('SELECT code, name_ko, name_ja, sort_order FROM pos_codes').all();
+      hanjaRows = src.prepare('SELECT character, on_reading, kun_reading, korean_meaning, stroke_count, jlpt_level FROM hanja').all();
+      wordRows = src.prepare('SELECT master_id, expression, reading, meaning, jlpt_level, pos_codes, pitch_hint, is_active, created_at, updated_at FROM words WHERE is_active = 1').all();
+      exRows = src.prepare(`
+        SELECT e.example_id, e.master_id, e.sentence_ruby, e.translation, e.sort_order
+        FROM word_examples e
+        INNER JOIN words w ON w.master_id = e.master_id
+        WHERE w.is_active = 1
+      `).all();
+      src.exec('COMMIT');
+    } catch (err) {
+      try { src.exec('ROLLBACK'); } catch {}
+      throw err;
+    }
+
     dst = new DatabaseSync(targetDbTmpPath);
     dst.exec('PRAGMA busy_timeout = 5000');
     dst.exec(fs.readFileSync(schemaPath, 'utf8'));
 
     dst.exec('BEGIN TRANSACTION');
     try {
-      const posRows = src.prepare('SELECT code, name_ko, name_ja, sort_order FROM pos_codes').all();
       const insPos = dst.prepare('INSERT OR REPLACE INTO pos_codes (code, name_ko, name_ja, sort_order) VALUES (?, ?, ?, ?)');
       for (const r of posRows) insPos.run(r.code, r.name_ko, r.name_ja, r.sort_order);
 
-      const hanjaRows = src.prepare('SELECT character, on_reading, kun_reading, korean_meaning, stroke_count, jlpt_level FROM hanja').all();
       const insHanja = dst.prepare('INSERT INTO hanja (character, on_reading, kun_reading, korean_meaning, stroke_count, jlpt_level) VALUES (?, ?, ?, ?, ?, ?)');
       for (const r of hanjaRows) insHanja.run(r.character, r.on_reading, r.kun_reading, r.korean_meaning, r.stroke_count, r.jlpt_level);
 
-      const wordRows = src.prepare('SELECT master_id, expression, reading, meaning, jlpt_level, pos_codes, pitch_hint, is_active, created_at, updated_at FROM words WHERE is_active = 1').all();
       const insWord = dst.prepare('INSERT INTO words (master_id, expression, reading, meaning, jlpt_level, pos_codes, pitch_hint, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
       for (const r of wordRows) {
         insWord.run(r.master_id, r.expression, r.reading, r.meaning, r.jlpt_level, r.pos_codes, r.pitch_hint, r.is_active, r.created_at, r.updated_at);
       }
 
-      const exRows = src.prepare(`
-        SELECT e.example_id, e.master_id, e.sentence_ruby, e.translation, e.sort_order
-        FROM word_examples e
-        INNER JOIN words w ON w.master_id = e.master_id
-        WHERE w.is_active = 1
-      `).all();
       const insEx = dst.prepare('INSERT INTO word_examples (example_id, master_id, sentence_ruby, translation, sort_order) VALUES (?, ?, ?, ?, ?)');
       for (const r of exRows) insEx.run(r.example_id, r.master_id, r.sentence_ruby, r.translation, r.sort_order);
 
@@ -90,16 +104,30 @@ export function exportAndroidAssets({ rootDir, sourceDbPath: customSourceDbPath,
     dbBuf = fs.readFileSync(targetDbTmpPath);
     const sha256 = crypto.createHash('sha256').update(dbBuf).digest('hex');
 
+    const jlptOrder = ['N5', 'N4', 'N3', 'N2', 'N1', 'NONE'];
+    const rawJlptCounts = new Map();
+    for (const r of wordRows) {
+      const level = r.jlpt_level || 'NONE';
+      rawJlptCounts.set(level, (rawJlptCounts.get(level) || 0) + 1);
+    }
     const jlptMap = {};
-    for (const row of report.jlptCounts) jlptMap[row.jlpt_level] = row.cnt;
+    for (const level of jlptOrder) {
+      if (rawJlptCounts.has(level)) {
+        jlptMap[level] = rawJlptCounts.get(level);
+        rawJlptCounts.delete(level);
+      }
+    }
+    for (const [level, cnt] of rawJlptCounts.entries()) {
+      jlptMap[level] = cnt;
+    }
 
     const meta = {
       version,
       schemaVersion: 1,
       builtAt: nowIso,
-      wordCount: report.activeWords,
-      exampleCount: report.examples,
-      hanjaCount: report.hanja,
+      wordCount: wordRows.length,
+      exampleCount: exRows.length,
+      hanjaCount: hanjaRows.length,
       jlptCounts: jlptMap,
       sizeBytes: dbBuf.length,
       sha256,
@@ -142,11 +170,19 @@ export function exportAndroidAssets({ rootDir, sourceDbPath: customSourceDbPath,
         }
       }
     } catch (swapErr) {
-      if (renamedDb && hadDbBak && fs.existsSync(targetDbBakPath)) {
-        try { fs.renameSync(targetDbBakPath, targetDbPath); } catch {}
+      if (renamedDb) {
+        if (hadDbBak && fs.existsSync(targetDbBakPath)) {
+          try { fs.renameSync(targetDbBakPath, targetDbPath); } catch {}
+        } else if (!hadDbBak && fs.existsSync(targetDbPath)) {
+          try { fs.rmSync(targetDbPath, { force: true }); } catch {}
+        }
       }
-      if (renamedMeta && hadMetaBak && fs.existsSync(targetMetaBakPath)) {
-        try { fs.renameSync(targetMetaBakPath, targetMetaPath); } catch {}
+      if (renamedMeta) {
+        if (hadMetaBak && fs.existsSync(targetMetaBakPath)) {
+          try { fs.renameSync(targetMetaBakPath, targetMetaPath); } catch {}
+        } else if (!hadMetaBak && fs.existsSync(targetMetaPath)) {
+          try { fs.rmSync(targetMetaPath, { force: true }); } catch {}
+        }
       }
       throw swapErr;
     }

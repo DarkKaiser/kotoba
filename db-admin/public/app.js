@@ -55,6 +55,7 @@ const state = {
     words: 0,
     hanja: 0,
     drawer: 0,
+    hanjaModal: 0,
     dup: 0,
     hanjaDup: 0,
     hanjaLookup: 0,
@@ -2145,9 +2146,9 @@ function renderExamples(examples) {
 
       el.addEventListener('submit', async e => {
         e.preventDefault();
-        if (state.isSavingExample) return;
         const shouldMoveNext = state.keepMovingNextAfterExample;
         state.keepMovingNextAfterExample = false;
+        if (state.isSavingExample) return;
         const sentence_ruby = normalizeSingleLineRuby(jaInput.value);
         const translation = koInput.value.trim();
         const rubyErr = getRubyValidationError(sentence_ruby);
@@ -2179,17 +2180,29 @@ function renderExamples(examples) {
             method: 'PUT',
             body: JSON.stringify({ sentence_ruby, translation }),
           });
-          let wordSaved = false;
-          if (wordPayload) {
-            await api(`/api/words/${encodeURIComponent(state.editingWordId)}`, {
-              method: 'PUT',
-              body: JSON.stringify(wordPayload),
-            });
-            state.wordFormSnapshot = captureWordFormSnapshot();
-            wordSaved = true;
-          }
           state.editingExampleId = null;
           updateDirtyBadge();
+
+          let wordSaved = false;
+          if (wordPayload) {
+            try {
+              await api(`/api/words/${encodeURIComponent(state.editingWordId)}`, {
+                method: 'PUT',
+                body: JSON.stringify(wordPayload),
+              });
+              state.wordFormSnapshot = captureWordFormSnapshot();
+              updateDirtyBadge();
+              wordSaved = true;
+            } catch (wordErr) {
+              showToast(`예문은 수정되었으나 단어 본문 저장 실패: ${wordErr.message}`, true);
+              await refreshExamplesOnly();
+              await loadWords();
+              await loadMeta();
+              if (state.activeTab === 'audit') await loadAudit();
+              return;
+            }
+          }
+
           if (exRes.unchanged && !wordSaved) {
             showToast('변경된 내용이 없습니다.');
             renderExamples(examples);
@@ -2432,6 +2445,7 @@ async function moveHanjaModal(delta, { skipDirtyCheck = false } = {}) {
   let idx = navList.indexOf(currentChar);
   if (idx === -1) idx = state.hanjaNavIndex;
   if (idx === -1) return;
+  const reqSeq = ++state.seq.hanjaModal;
   if (!skipDirtyCheck && isHanjaModalDirty()) {
     const discard = await openConfirmModal({
       title: '미저장 변경사항',
@@ -2440,6 +2454,7 @@ async function moveHanjaModal(delta, { skipDirtyCheck = false } = {}) {
       danger: true,
     });
     if (!discard) return;
+    if (reqSeq !== state.seq.hanjaModal || document.getElementById('hanjaModalBackdrop').classList.contains('hidden')) return;
   }
   const nextIdx = idx + delta;
   if (nextIdx >= 0 && nextIdx < navList.length) {
@@ -2451,8 +2466,10 @@ async function moveHanjaModal(delta, { skipDirtyCheck = false } = {}) {
     }
     try {
       const res = await fetch(`/api/hanja/${encodeURIComponent(targetChar)}`);
+      if (reqSeq !== state.seq.hanjaModal || document.getElementById('hanjaModalBackdrop').classList.contains('hidden')) return;
       if (res.ok) {
         const existing = await res.json();
+        if (reqSeq !== state.seq.hanjaModal || document.getElementById('hanjaModalBackdrop').classList.contains('hidden')) return;
         openHanjaModal({ ...existing, isNew: false }, { keepNavContext: true });
         return;
       }
@@ -2461,8 +2478,10 @@ async function moveHanjaModal(delta, { skipDirtyCheck = false } = {}) {
         return;
       }
       const errData = await res.json().catch(() => ({}));
+      if (reqSeq !== state.seq.hanjaModal || document.getElementById('hanjaModalBackdrop').classList.contains('hidden')) return;
       showToast(`한자 조회 실패: ${errData.error || `HTTP ${res.status}`}`, true);
     } catch (err) {
+      if (reqSeq !== state.seq.hanjaModal || document.getElementById('hanjaModalBackdrop').classList.contains('hidden')) return;
       showToast(`한자 조회 실패: ${err.message}`, true);
     }
     return;
@@ -2478,6 +2497,7 @@ async function moveHanjaModal(delta, { skipDirtyCheck = false } = {}) {
     if (state.hanjaPage < state.hanjaTotalPages) {
       state.hanjaPage += 1;
       await loadHanja();
+      if (reqSeq !== state.seq.hanjaModal || document.getElementById('hanjaModalBackdrop').classList.contains('hidden')) return;
       if (state.hanjaItems.length > 0) {
         const nextHanja = state.hanjaItems.find(h => !state.hanjaVisitedChars.has(h.character)) || state.hanjaItems[0];
         openHanjaModal({ ...nextHanja, isNew: false }, { navSource: 'hanja', keepNavContext: false });
@@ -2486,6 +2506,7 @@ async function moveHanjaModal(delta, { skipDirtyCheck = false } = {}) {
   } else if (delta < 0 && state.hanjaPage > 1) {
     state.hanjaPage -= 1;
     await loadHanja();
+    if (reqSeq !== state.seq.hanjaModal || document.getElementById('hanjaModalBackdrop').classList.contains('hidden')) return;
     if (state.hanjaItems.length > 0) {
       openHanjaModal({ ...state.hanjaItems[state.hanjaItems.length - 1], isNew: false }, { navSource: 'hanja' });
     }
@@ -2591,6 +2612,7 @@ async function checkDuplicateHanja() {
 }
 
 function openHanjaModal(item = null, { navChars = null, navSource = null, keepNavContext = false } = {}) {
+  state.seq.hanjaModal++;
   const isNew = !item || item.isNew;
   const targetChar = item?.character || '';
   if (!keepNavContext) {
@@ -2653,6 +2675,7 @@ async function closeHanjaModal({ force = false } = {}) {
     });
     if (!discard) return;
   }
+  state.seq.hanjaModal++;
   document.getElementById('hanjaModalBackdrop').classList.add('hidden');
   state.hanjaFormSnapshot = null;
   updateHanjaDirtyBadge();
@@ -3653,11 +3676,11 @@ document.getElementById('btnSaveAndNextWord').addEventListener('click', async ()
 
 document.getElementById('wordForm').addEventListener('submit', async e => {
   e.preventDefault();
-  if (state.isSavingWord) return;
   const shouldCreateNext = keepCreatingNewWord;
   const shouldMoveNext = keepMovingNextWord;
   keepCreatingNewWord = false;
   keepMovingNextWord = false;
+  if (state.isSavingWord) return;
   const saveBtn = document.getElementById('btnSaveWord');
   const saveAndNewBtn = document.getElementById('btnSaveAndNewWord');
   const saveAndNextBtn = document.getElementById('btnSaveAndNextWord');
@@ -3685,29 +3708,6 @@ document.getElementById('wordForm').addEventListener('submit', async e => {
   const payload = collectCurrentWordPayload();
   if (!payload) return;
 
-  // 중복 표기·읽기 최종 재확인 안전장치
-  const dupKey = `${payload.expression}||${payload.reading}||${state.editingWordId || ''}`;
-  let duplicates = state.currentWordDupKey === dupKey ? state.currentWordDuplicates : null;
-  if (payload.expression && payload.reading && duplicates === null) {
-    try {
-      duplicates = await fetchDuplicateWords(payload.expression, payload.reading, state.editingWordId || '');
-      state.currentWordDuplicates = duplicates;
-      state.currentWordDupKey = dupKey;
-    } catch {
-      duplicates = [];
-    }
-  }
-  if (Array.isArray(duplicates) && duplicates.length > 0) {
-    const dupPreview = duplicates.slice(0, 5).map(d => `- ${d.master_id} [${d.jlpt_level}] ${d.meaning}${d.is_active ? '' : ' (비활성)'}`).join('\n');
-    const more = duplicates.length > 5 ? `\n... 외 ${duplicates.length - 5}건` : '';
-    const proceed = await openConfirmModal({
-      title: '중복 단어 확인',
-      message: `동일한 표기·읽기 단어(${payload.expression} / ${payload.reading})가 이미 ${duplicates.length}건 존재합니다.\n\n${dupPreview}${more}\n\n동형이의어 등으로 그대로 저장할까요?`,
-      confirmLabel: '그대로 저장',
-    });
-    if (!proceed) return;
-  }
-
   const delWordBtn = document.getElementById('btnDeleteWord');
   state.isSavingWord = true;
   saveBtn.disabled = true;
@@ -3715,6 +3715,29 @@ document.getElementById('wordForm').addEventListener('submit', async e => {
   if (saveAndNextBtn) saveAndNextBtn.disabled = true;
   if (delWordBtn) delWordBtn.disabled = true;
   try {
+    // 중복 표기·읽기 최종 재확인 안전장치
+    const dupKey = `${payload.expression}||${payload.reading}||${state.editingWordId || ''}`;
+    let duplicates = state.currentWordDupKey === dupKey ? state.currentWordDuplicates : null;
+    if (payload.expression && payload.reading && duplicates === null) {
+      try {
+        duplicates = await fetchDuplicateWords(payload.expression, payload.reading, state.editingWordId || '');
+        state.currentWordDuplicates = duplicates;
+        state.currentWordDupKey = dupKey;
+      } catch {
+        duplicates = [];
+      }
+    }
+    if (Array.isArray(duplicates) && duplicates.length > 0) {
+      const dupPreview = duplicates.slice(0, 5).map(d => `- ${d.master_id} [${d.jlpt_level}] ${d.meaning}${d.is_active ? '' : ' (비활성)'}`).join('\n');
+      const more = duplicates.length > 5 ? `\n... 외 ${duplicates.length - 5}건` : '';
+      const proceed = await openConfirmModal({
+        title: '중복 단어 확인',
+        message: `동일한 표기·읽기 단어(${payload.expression} / ${payload.reading})가 이미 ${duplicates.length}건 존재합니다.\n\n${dupPreview}${more}\n\n동형이의어 등으로 그대로 저장할까요?`,
+        confirmLabel: '그대로 저장',
+      });
+      if (!proceed) return;
+    }
+
     if (state.editingWordId) {
       const updated = await api(`/api/words/${encodeURIComponent(state.editingWordId)}`, {
         method: 'PUT',
@@ -3879,9 +3902,9 @@ document.getElementById('btnAddExampleAndNext')?.addEventListener('click', () =>
 
 document.getElementById('newExampleForm').addEventListener('submit', async e => {
   e.preventDefault();
-  if (!state.editingWordId || state.isSavingExample) return;
   const shouldMoveNext = state.keepMovingNextAfterExample;
   state.keepMovingNextAfterExample = false;
+  if (!state.editingWordId || state.isSavingExample) return;
   const jaInput = document.getElementById('fNewExJa');
   const koInput = document.getElementById('fNewExKo');
   const sentence_ruby = normalizeSingleLineRuby(jaInput.value);
@@ -3915,25 +3938,37 @@ document.getElementById('newExampleForm').addEventListener('submit', async e => 
       method: 'POST',
       body: JSON.stringify({ sentence_ruby, translation }),
     });
+    jaInput.value = '';
+    koInput.value = '';
+    updateNewExampleValidation();
+    updateDirtyBadge();
+
     let wordSaved = false;
     if (wordPayload) {
-      await api(`/api/words/${encodeURIComponent(state.editingWordId)}`, {
-        method: 'PUT',
-        body: JSON.stringify(wordPayload),
-      });
-      state.wordFormSnapshot = captureWordFormSnapshot();
-      wordSaved = true;
+      try {
+        await api(`/api/words/${encodeURIComponent(state.editingWordId)}`, {
+          method: 'PUT',
+          body: JSON.stringify(wordPayload),
+        });
+        state.wordFormSnapshot = captureWordFormSnapshot();
+        updateDirtyBadge();
+        wordSaved = true;
+      } catch (wordErr) {
+        showToast(`예문은 추가되었으나 단어 본문 저장 실패: ${wordErr.message}`, true);
+        await refreshExamplesOnly();
+        await loadWords();
+        await loadMeta();
+        if (state.activeTab === 'audit') await loadAudit();
+        return;
+      }
     }
+
     const toastMsg = wordSaved
       ? '단어와 새 예문을 함께 저장했습니다.'
       : (!shouldMoveNext && isWordFormDirty()
         ? '예문을 추가했습니다. 상단 단어 본문 변경사항도 저장하세요.'
         : '예문을 추가했습니다.');
     showToast(toastMsg);
-    jaInput.value = '';
-    koInput.value = '';
-    updateNewExampleValidation();
-    updateDirtyBadge();
     await refreshExamplesOnly();
     await loadWords();
     await loadMeta();
@@ -3970,9 +4005,9 @@ document.getElementById('btnSaveAndNextHanja').addEventListener('click', async (
 
 document.getElementById('hanjaForm').addEventListener('submit', async e => {
   e.preventDefault();
-  if (state.isSavingHanja) return;
   const shouldMoveNext = keepMovingNextHanja;
   keepMovingNextHanja = false;
+  if (state.isSavingHanja) return;
   if (state.editingHanjaChar && !isHanjaModalDirty()) {
     if (shouldMoveNext) await moveHanjaModal(1, { skipDirtyCheck: true });
     else showToast('변경된 내용이 없습니다.');
@@ -4560,6 +4595,7 @@ document.addEventListener('keydown', e => {
       e.preventDefault();
       const exEditForm = e.target.closest?.('.example-edit-form');
       if (exEditForm) {
+        if (state.isSavingExample) return;
         if (e.shiftKey && canMoveNextDrawerWord()) {
           state.keepMovingNextAfterExample = true;
         }
@@ -4568,6 +4604,7 @@ document.addEventListener('keydown', e => {
       }
       const newExForm = e.target.closest?.('#newExampleForm');
       if (newExForm) {
+        if (state.isSavingExample) return;
         const jaEl = document.getElementById('fNewExJa');
         const koEl = document.getElementById('fNewExKo');
         if (!jaEl.value.trim()) {
