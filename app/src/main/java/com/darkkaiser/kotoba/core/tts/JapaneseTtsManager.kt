@@ -113,6 +113,15 @@ class JapaneseTtsManager @Inject constructor(
     fun isJapaneseVoiceReady(): Boolean = isReady && isJapaneseAvailable
 
     companion object {
+        private const val SLOW_RATE_MULTIPLIER = 0.65f
+        private const val MIN_SLOW_RATE = 0.55f
+
+        /**
+         * 사용자 설정 TTS 속도 기준 느린 재생 배속을 계산합니다.
+         */
+        fun slowSpeechRate(baseRate: Float): Float =
+            (baseRate * SLOW_RATE_MULTIPLIER).coerceAtLeast(MIN_SLOW_RATE)
+
         fun openTtsInstallOrSettings(context: Context) {
             val installIntent = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

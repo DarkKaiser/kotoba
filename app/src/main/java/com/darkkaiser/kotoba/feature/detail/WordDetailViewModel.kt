@@ -123,23 +123,27 @@ class WordDetailViewModel @Inject constructor(
         if (pos >= 0 && pos < seq.lastIndex) currentWordId.value = seq[pos + 1]
     }
 
-    fun speakWord() {
+    fun speakWord(slow: Boolean = false) {
         val word = uiState.value.word ?: return
+        val baseSpeed = uiState.value.prefs.ttsSpeed
+        val speed = if (slow) JapaneseTtsManager.slowSpeechRate(baseSpeed) else baseSpeed
         handleTtsResult(
             ttsManager.speak(
                 word.reading.ifBlank { word.expression },
-                uiState.value.prefs.ttsSpeed,
+                speed,
                 onDeferredResult = ::handleTtsResult
             )
         )
     }
 
-    fun speakExample(sentenceRuby: String) {
+    fun speakExample(sentenceRuby: String, slow: Boolean = false) {
         val plain = FuriganaParser.toPlainJapanese(sentenceRuby)
+        val baseSpeed = uiState.value.prefs.ttsSpeed
+        val speed = if (slow) JapaneseTtsManager.slowSpeechRate(baseSpeed) else baseSpeed
         handleTtsResult(
             ttsManager.speak(
                 plain,
-                uiState.value.prefs.ttsSpeed,
+                speed,
                 onDeferredResult = ::handleTtsResult
             )
         )

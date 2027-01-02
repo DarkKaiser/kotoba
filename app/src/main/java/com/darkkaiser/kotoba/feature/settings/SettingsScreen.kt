@@ -600,7 +600,13 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("${w.expression} (${w.reading}) - ${w.meaning}", modifier = Modifier.weight(1f))
+                                Text(
+                                    text = "${w.expression} (${w.reading}) - ${w.meaning}",
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(12.dp))
                                 Text("복원", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                             }
                         }

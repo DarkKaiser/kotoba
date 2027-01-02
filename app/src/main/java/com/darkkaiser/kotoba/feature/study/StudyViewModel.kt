@@ -94,7 +94,7 @@ class StudyViewModel @Inject constructor(
     private val currentIndex = MutableStateFlow(0)
     private val isRevealed = MutableStateFlow(false)
     private val historyStack = ArrayDeque<Int>()
-    private val snackbarEvent = MutableStateFlow<StudySnackbar?>(null)
+    private val snackbarQueue = MutableStateFlow<List<StudySnackbar>>(emptyList())
     private var lastSrsUndo: Pair<Int, UserStudyStateEntity>? = null
     private var lastOrderApplied: MemorizeOrder? = null
     private var restoredInitialPosition = false
@@ -115,7 +115,7 @@ class StudyViewModel @Inject constructor(
                 lastObservedTodayCount = todayCount
                 if (prev != null && !notifiedDailyGoalForSession && prev < dailyGoal && todayCount >= dailyGoal) {
                     notifiedDailyGoalForSession = true
-                    snackbarEvent.value = StudySnackbar("오늘의 학습 목표(${dailyGoal}단어)를 달성했습니다!")
+                    enqueueSnackbar(StudySnackbar("오늘의 학습 목표(${dailyGoal}단어)를 달성했습니다!"))
                 }
             }
         }
@@ -137,7 +137,7 @@ class StudyViewModel @Inject constructor(
         repository.observeWordbookSummaries(),
         currentIndex,
         isRevealed,
-        snackbarEvent,
+        snackbarQueue,
         repository.observeTodayStudyCount()
     ) { arr ->
         @Suppress("UNCHECKED_CAST")
@@ -150,7 +150,8 @@ class StudyViewModel @Inject constructor(
         val wordbooks = arr[4] as List<WordbookSummary>
         val rawIndex = arr[5] as Int
         val revealed = arr[6] as Boolean
-        val snack = arr[7] as StudySnackbar?
+        @Suppress("UNCHECKED_CAST")
+        val snack = (arr[7] as List<StudySnackbar>).firstOrNull()
         val todayCount = arr[8] as Int
 
         val scope = if (rawScope is StudyScope.Wordbook) {
@@ -293,23 +294,25 @@ class StudyViewModel @Inject constructor(
         isRevealed.update { !it }
     }
 
-    fun speakCurrent() {
+    fun speakCurrent(slow: Boolean = false) {
         val state = uiState.value
         val word = state.currentWord ?: return
+        val speed = if (slow) JapaneseTtsManager.slowSpeechRate(state.prefs.ttsSpeed) else state.prefs.ttsSpeed
         val result = ttsManager.speak(
             word.reading.ifBlank { word.expression },
-            state.prefs.ttsSpeed,
+            speed,
             onDeferredResult = ::handleTtsResult
         )
         handleTtsResult(result)
     }
 
-    fun speakExample(sentenceRuby: String) {
+    fun speakExample(sentenceRuby: String, slow: Boolean = false) {
         val state = uiState.value
         val plain = FuriganaParser.toPlainJapanese(sentenceRuby)
+        val speed = if (slow) JapaneseTtsManager.slowSpeechRate(state.prefs.ttsSpeed) else state.prefs.ttsSpeed
         val result = ttsManager.speak(
             plain,
-            state.prefs.ttsSpeed,
+            speed,
             onDeferredResult = ::handleTtsResult
         )
         handleTtsResult(result)
@@ -318,15 +321,19 @@ class StudyViewModel @Inject constructor(
     private fun handleTtsResult(result: TtsSpeakResult) {
         when (result) {
             TtsSpeakResult.MISSING_JAPANESE_VOICE -> {
-                snackbarEvent.value = StudySnackbar(
-                    message = "기기에 일본어 음성 데이터가 없습니다.",
-                    openTtsSettings = true
+                enqueueSnackbar(
+                    StudySnackbar(
+                        message = "기기에 일본어 음성 데이터가 없습니다.",
+                        openTtsSettings = true
+                    )
                 )
             }
             TtsSpeakResult.ENGINE_UNAVAILABLE -> {
-                snackbarEvent.value = StudySnackbar(
-                    message = "음성 합성(TTS) 엔진을 사용할 수 없습니다.",
-                    openTtsSettings = true
+                enqueueSnackbar(
+                    StudySnackbar(
+                        message = "음성 합성(TTS) 엔진을 사용할 수 없습니다.",
+                        openTtsSettings = true
+                    )
                 )
             }
             else -> Unit
@@ -368,7 +375,7 @@ class StudyViewModel @Inject constructor(
         }
 
         if (onlyCurrentUnmemorized) {
-            snackbarEvent.value = StudySnackbar("남은 미암기 단어가 1개입니다.")
+            enqueueSnackbar(StudySnackbar("남은 미암기 단어가 1개입니다."))
         }
 
         currentIndex.value = nextIdx
@@ -386,7 +393,7 @@ class StudyViewModel @Inject constructor(
         } else if (state.prefs.memorizeOrder != MemorizeOrder.RANDOM) {
             (state.currentIndex - 1 + state.deck.size) % state.deck.size
         } else {
-            snackbarEvent.value = StudySnackbar("이전 암기 기록이 없습니다.")
+            enqueueSnackbar(StudySnackbar("이전 암기 기록이 없습니다."))
             return
         }
 
@@ -436,9 +443,11 @@ class StudyViewModel @Inject constructor(
                 } else {
                     nextWord()
                 }
-                snackbarEvent.value = StudySnackbar(
-                    message = "'${word.expression}' · ${rating.label} 처리됨",
-                    canUndoSrs = true
+                enqueueSnackbar(
+                    StudySnackbar(
+                        message = "'${word.expression}' · ${rating.label} 처리됨",
+                        canUndoSrs = true
+                    )
                 )
             } finally {
                 isSubmittingCardAction = false
@@ -459,7 +468,7 @@ class StudyViewModel @Inject constructor(
         viewModelScope.launch {
             val wbId = repository.createWordbook(name)
             repository.toggleWordInWordbook(wbId, word.id, true)
-            snackbarEvent.value = StudySnackbar("'${name.trim()}' 단어장에 담았습니다.")
+            enqueueSnackbar(StudySnackbar("'${name.trim()}' 단어장에 담았습니다."))
         }
     }
 
@@ -473,7 +482,7 @@ class StudyViewModel @Inject constructor(
                 currentIndex.value = prevIndex.coerceIn(0, deck.lastIndex)
             }
             isRevealed.value = false
-            snackbarEvent.value = StudySnackbar("직전 SRS 평가를 되돌렸습니다.")
+            enqueueSnackbar(StudySnackbar("직전 SRS 평가를 되돌렸습니다."))
         }
     }
 
@@ -496,7 +505,7 @@ class StudyViewModel @Inject constructor(
     fun rememorizeAll() {
         viewModelScope.launch {
             repository.rememorizeAllTargets()
-            snackbarEvent.value = StudySnackbar("암기 대상 단어를 모두 미암기 상태로 초기화했습니다.")
+            enqueueSnackbar(StudySnackbar("암기 대상 단어를 모두 미암기 상태로 초기화했습니다."))
         }
     }
 
@@ -508,7 +517,7 @@ class StudyViewModel @Inject constructor(
                 .map { it.id }
             if (ids.isNotEmpty()) {
                 repository.bulkSetTarget(ids, isTarget = true)
-                snackbarEvent.value = StudySnackbar("${scope.level.label} 단어 ${ids.size}개를 암기대상으로 설정했습니다.")
+                enqueueSnackbar(StudySnackbar("${scope.level.label} 단어 ${ids.size}개를 암기대상으로 설정했습니다."))
             }
         }
     }
@@ -520,7 +529,7 @@ class StudyViewModel @Inject constructor(
                 .map { it.id }
             if (ids.isNotEmpty()) {
                 repository.bulkSetTarget(ids, isTarget = true)
-                snackbarEvent.value = StudySnackbar("전체 단어 ${ids.size}개를 암기대상으로 설정했습니다.")
+                enqueueSnackbar(StudySnackbar("전체 단어 ${ids.size}개를 암기대상으로 설정했습니다."))
             }
         }
     }
@@ -539,8 +548,10 @@ class StudyViewModel @Inject constructor(
             isRevealed.value = false
         }
         viewModelScope.launch { prefsRepo.setShowMeaningByDefault(next) }
-        snackbarEvent.value = StudySnackbar(
-            if (next) "뜻 상시 표시를 켰습니다." else "뜻 상시 표시를 껐습니다."
+        enqueueSnackbar(
+            StudySnackbar(
+                if (next) "뜻 상시 표시를 켰습니다." else "뜻 상시 표시를 껐습니다."
+            )
         )
     }
 
@@ -551,8 +562,19 @@ class StudyViewModel @Inject constructor(
         return current.id
     }
 
+    private fun enqueueSnackbar(event: StudySnackbar) {
+        snackbarQueue.update { queue ->
+            // 연속 SRS 평가로 직전 실행 취소 스낵바가 쌓이는 것을 방지하고, 목표 달성/오류 메시지는 유실 없이 순차 표시
+            if (event.canUndoSrs) {
+                queue.filterNot { it.canUndoSrs } + event
+            } else {
+                queue + event
+            }
+        }
+    }
+
     fun clearSnackbar() {
-        snackbarEvent.value = null
+        snackbarQueue.update { queue -> if (queue.isEmpty()) queue else queue.drop(1) }
     }
 
     private fun persistSequentialPosition(order: MemorizeOrder, position: Int) {

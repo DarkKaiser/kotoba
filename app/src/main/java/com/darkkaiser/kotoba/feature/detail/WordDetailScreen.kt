@@ -21,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BookmarkAdd
@@ -71,6 +70,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
@@ -82,6 +82,7 @@ import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
 import com.darkkaiser.kotoba.ui.components.DiscardChangesDialog
 import com.darkkaiser.kotoba.ui.components.FuriganaText
 import com.darkkaiser.kotoba.ui.components.JlptBadge
+import com.darkkaiser.kotoba.ui.components.SlowableTtsButton
 import com.darkkaiser.kotoba.ui.components.SourceBadge
 import com.darkkaiser.kotoba.ui.components.WordEditorDialog
 import com.darkkaiser.kotoba.ui.components.WordbookPickerDialog
@@ -153,12 +154,19 @@ fun WordDetailScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("단어 상세", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "단어 상세",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         if (state.sequencePosition >= 0 && state.sequenceTotal > 1) {
                             Text(
-                                "${state.sequencePosition + 1} / ${state.sequenceTotal}",
+                                text = "${state.sequencePosition + 1} / ${state.sequenceTotal}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -286,9 +294,12 @@ fun WordDetailScreen(
                             FilledTonalIconButton(onClick = { copyToClipboard(word.expression, "'${word.expression}' 표기가") }) {
                                 Icon(Icons.Outlined.ContentCopy, contentDescription = "단어 복사", modifier = Modifier.size(20.dp))
                             }
-                            FilledTonalIconButton(onClick = viewModel::speakWord) {
-                                Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "발음 듣기")
-                            }
+                            SlowableTtsButton(
+                                onSpeak = { viewModel.speakWord() },
+                                onSpeakSlow = { viewModel.speakWord(slow = true) },
+                                contentDescription = "발음 듣기",
+                                tonal = true
+                            )
                         }
                     }
 
@@ -526,11 +537,14 @@ fun WordDetailScreen(
                                 ) {
                                     Icon(Icons.Outlined.ContentCopy, contentDescription = "예문 복사", modifier = Modifier.size(18.dp))
                                 }
-                                IconButton(
-                                    onClick = { viewModel.speakExample(ex.sentenceRuby) }
-                                ) {
-                                    Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "예문 듣기", modifier = Modifier.size(18.dp))
-                                }
+                                SlowableTtsButton(
+                                    onSpeak = { viewModel.speakExample(ex.sentenceRuby) },
+                                    onSpeakSlow = { viewModel.speakExample(ex.sentenceRuby, slow = true) },
+                                    contentDescription = "예문 듣기",
+                                    tonal = false,
+                                    iconSize = 18.dp,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                                 if (ex.source == "USER") {
                                     IconButton(
                                         onClick = { pendingDeleteExampleId = ex.id }

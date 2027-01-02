@@ -42,7 +42,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -113,6 +112,7 @@ import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
 import com.darkkaiser.kotoba.ui.components.EmptyStateView
 import com.darkkaiser.kotoba.ui.components.FuriganaText
 import com.darkkaiser.kotoba.ui.components.JlptBadge
+import com.darkkaiser.kotoba.ui.components.SlowableTtsButton
 import com.darkkaiser.kotoba.ui.components.SourceBadge
 import com.darkkaiser.kotoba.ui.components.WordbookPickerDialog
 import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
@@ -209,13 +209,267 @@ fun StudyScreen(
         }
     }
 
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isCompactHeight = maxHeight < 544.dp
+        val useSrsGrid2x2 = isCompactHeight || LocalDensity.current.fontScale >= 1.2f || maxWidth < 340.dp
+        val activeWord = state.currentWord
+        val showSrsButtons = state.prefs.useSrsButtons || state.scope is StudyScope.SrsDue
+
+        val srsSection: @Composable (Boolean) -> Unit = { useGrid2x2 ->
+            if (activeWord != null) {
+                AnimatedVisibility(
+                    visible = showSrsButtons && state.isAnswerRevealed,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
+                    val currentSrs = remember(activeWord.id, activeWord.srsRepetition, activeWord.srsIntervalDays, activeWord.srsEaseFactor, activeWord.nextReviewAt, activeWord.isMemorized) {
+                        SrsState(
+                            repetition = activeWord.srsRepetition,
+                            intervalDays = activeWord.srsIntervalDays,
+                            easeFactor = activeWord.srsEaseFactor,
+                            nextReviewAt = activeWord.nextReviewAt,
+                            isMemorized = activeWord.isMemorized
+                        )
+                    }
+                    val srsButtonItem: @Composable (SrsRating, Modifier) -> Unit = { rating, itemModifier ->
+                        val previewInterval = remember(currentSrs, rating) {
+                            val next = Sm2Scheduler.calculateNext(currentSrs, rating, nowMillis = 0L)
+                            if (rating == SrsRating.AGAIN || next.intervalDays <= 0) "10분"
+                            else "${next.intervalDays}일"
+                        }
+                        val containerColor = when (rating) {
+                            SrsRating.AGAIN -> MaterialTheme.colorScheme.errorContainer
+                            SrsRating.HARD -> MaterialTheme.colorScheme.secondaryContainer
+                            SrsRating.GOOD -> MaterialTheme.colorScheme.primaryContainer
+                            SrsRating.EASY -> MaterialTheme.colorScheme.tertiaryContainer
+                        }
+                        val contentColor = when (rating) {
+                            SrsRating.AGAIN -> MaterialTheme.colorScheme.error
+                            SrsRating.HARD -> MaterialTheme.colorScheme.onSecondaryContainer
+                            SrsRating.GOOD -> MaterialTheme.colorScheme.onPrimaryContainer
+                            SrsRating.EASY -> MaterialTheme.colorScheme.onTertiaryContainer
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                vibrateIfEnabled()
+                                viewModel.rateSrs(rating)
+                            },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = containerColor,
+                                contentColor = contentColor
+                            ),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = itemModifier.heightIn(min = 52.dp)
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    rating.label,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    previewInterval,
+                                    fontSize = 10.sp,
+                                    color = contentColor.copy(alpha = 0.8f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    if (useGrid2x2) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    horizontal = if (isCompactHeight) 0.dp else 16.dp,
+                                    vertical = if (isCompactHeight) 0.dp else 4.dp
+                                ),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            SrsRating.entries.chunked(2).forEach { pair ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    pair.forEach { rating ->
+                                        srsButtonItem(
+                                            rating,
+                                            Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min)
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            SrsRating.entries.forEach { rating ->
+                                srsButtonItem(
+                                    rating,
+                                    Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val navigationControls: @Composable (Modifier) -> Unit = { navModifier ->
+            if (activeWord != null) {
+                if (showSrsButtons && state.isAnswerRevealed) {
+                    Row(
+                        modifier = navModifier,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = {
+                                vibrateIfEnabled()
+                                viewModel.previousWord()
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.heightIn(min = 38.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("이전 단어", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        TextButton(
+                            onClick = {
+                                vibrateIfEnabled()
+                                viewModel.nextWord()
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.heightIn(min = 38.dp)
+                        ) {
+                            Text("건너뛰기", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = navModifier,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                vibrateIfEnabled()
+                                viewModel.previousWord()
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp),
+                            modifier = Modifier.height(50.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "이전")
+                        }
+
+                        if (showSrsButtons) {
+                            Button(
+                                onClick = {
+                                    vibrateIfEnabled()
+                                    viewModel.toggleReveal()
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                            ) {
+                                Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("뜻과 읽기 확인", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    vibrateIfEnabled()
+                                    viewModel.nextWord()
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp),
+                                modifier = Modifier.height(50.dp)
+                            ) {
+                                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = "건너뛰기")
+                            }
+                        } else {
+                            FilledTonalButton(
+                                onClick = {
+                                    vibrateIfEnabled()
+                                    viewModel.toggleMemorizedCurrent(!activeWord.isMemorized)
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                            ) {
+                                Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (activeWord.isMemorized) "암기 해제" else "암기완료", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Button(
+                                onClick = {
+                                    vibrateIfEnabled()
+                                    viewModel.nextWord()
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1.3f)
+                                    .height(50.dp)
+                            ) {
+                                Text("다음 단어", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.width(6.dp))
+                                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            if (!isCompactHeight && activeWord != null) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    srsSection(useSrsGrid2x2)
+                    navigationControls(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal = 16.dp,
+                                vertical = if (showSrsButtons && state.isAnswerRevealed) 4.dp else 10.dp
+                            )
+                    )
+                }
+            }
+        },
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text("코토바 암기", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "코토바 암기",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         val dailyProgressText = "오늘 ${state.todayStudyCount}/${state.prefs.dailyGoal}"
                         val subtitleText = if (state.scope is StudyScope.SrsDue) {
                             "${state.scope.label} · 남은 ${state.totalInScope} · $dailyProgressText"
@@ -292,14 +546,11 @@ fun StudyScreen(
             )
         }
     ) { innerPadding ->
-        BoxWithConstraints(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            val isCompactHeight = maxHeight < 480.dp
-            val useSrsGrid2x2 = isCompactHeight || LocalDensity.current.fontScale >= 1.2f || maxWidth < 340.dp
-            Column(modifier = Modifier.fillMaxSize()) {
             val dailyGoal = state.prefs.dailyGoal.coerceAtLeast(1)
             val dailyProgress = (state.todayStudyCount.toFloat() / dailyGoal).coerceIn(0f, 1f)
             val dailyGoalReached = state.todayStudyCount >= dailyGoal
@@ -680,16 +931,12 @@ fun StudyScreen(
                                                                 .weight(1f)
                                                                 .padding(top = 6.dp)
                                                         )
-                                                        IconButton(
-                                                            onClick = { viewModel.speakExample(firstExample.sentenceRuby) }
-                                                        ) {
-                                                            Icon(
-                                                                Icons.AutoMirrored.Outlined.VolumeUp,
-                                                                contentDescription = "예문 듣기",
-                                                                tint = MaterialTheme.colorScheme.primary,
-                                                                modifier = Modifier.size(20.dp)
-                                                            )
-                                                        }
+                                                        SlowableTtsButton(
+                                                            onSpeak = { viewModel.speakExample(firstExample.sentenceRuby) },
+                                                            onSpeakSlow = { viewModel.speakExample(firstExample.sentenceRuby, slow = true) },
+                                                            contentDescription = "예문 듣기",
+                                                            tonal = false
+                                                        )
                                                     }
                                                     Spacer(Modifier.height(4.dp))
                                                     Text(
@@ -774,233 +1021,6 @@ fun StudyScreen(
                 }
                 }
 
-                // 하단 SRS 평가 또는 뜻 확인 버튼
-                val showSrsButtons = state.prefs.useSrsButtons || state.scope is StudyScope.SrsDue
-                val srsSection: @Composable (Boolean) -> Unit = { useGrid2x2 ->
-                    AnimatedVisibility(
-                        visible = showSrsButtons && state.isAnswerRevealed,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
-                    ) {
-                        val currentSrs = remember(word.id, word.srsRepetition, word.srsIntervalDays, word.srsEaseFactor, word.nextReviewAt, word.isMemorized) {
-                            SrsState(
-                                repetition = word.srsRepetition,
-                                intervalDays = word.srsIntervalDays,
-                                easeFactor = word.srsEaseFactor,
-                                nextReviewAt = word.nextReviewAt,
-                                isMemorized = word.isMemorized
-                            )
-                        }
-                        val srsButtonItem: @Composable (SrsRating, Modifier) -> Unit = { rating, itemModifier ->
-                            val previewInterval = remember(currentSrs, rating) {
-                                val next = Sm2Scheduler.calculateNext(currentSrs, rating, nowMillis = 0L)
-                                if (rating == SrsRating.AGAIN || next.intervalDays <= 0) "10분"
-                                else "${next.intervalDays}일"
-                            }
-                            val containerColor = when (rating) {
-                                SrsRating.AGAIN -> MaterialTheme.colorScheme.errorContainer
-                                SrsRating.HARD -> MaterialTheme.colorScheme.secondaryContainer
-                                SrsRating.GOOD -> MaterialTheme.colorScheme.primaryContainer
-                                SrsRating.EASY -> MaterialTheme.colorScheme.tertiaryContainer
-                            }
-                            val contentColor = when (rating) {
-                                SrsRating.AGAIN -> MaterialTheme.colorScheme.error
-                                SrsRating.HARD -> MaterialTheme.colorScheme.onSecondaryContainer
-                                SrsRating.GOOD -> MaterialTheme.colorScheme.onPrimaryContainer
-                                SrsRating.EASY -> MaterialTheme.colorScheme.onTertiaryContainer
-                            }
-                            FilledTonalButton(
-                                onClick = {
-                                    vibrateIfEnabled()
-                                    viewModel.rateSrs(rating)
-                                },
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = containerColor,
-                                    contentColor = contentColor
-                                ),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = itemModifier.heightIn(min = 52.dp)
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        rating.label,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        previewInterval,
-                                        fontSize = 10.sp,
-                                        color = contentColor.copy(alpha = 0.8f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                        if (useGrid2x2) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(
-                                        horizontal = if (isCompactHeight) 0.dp else 16.dp,
-                                        vertical = if (isCompactHeight) 0.dp else 4.dp
-                                    ),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                SrsRating.entries.chunked(2).forEach { pair ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(IntrinsicSize.Min),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        pair.forEach { rating ->
-                                            srsButtonItem(
-                                                rating,
-                                                Modifier
-                                                    .weight(1f)
-                                                    .fillMaxHeight()
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Min)
-                                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                SrsRating.entries.forEach { rating ->
-                                    srsButtonItem(
-                                        rating,
-                                        Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight()
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 이전 / 다음 / 간편 암기완료 컨트롤 바
-                val navigationControls: @Composable (Modifier) -> Unit = { navModifier ->
-                    if (showSrsButtons && state.isAnswerRevealed) {
-                        Row(
-                            modifier = navModifier,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            TextButton(
-                                onClick = {
-                                    vibrateIfEnabled()
-                                    viewModel.previousWord()
-                                },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                modifier = Modifier.heightIn(min = 38.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("이전 단어", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            TextButton(
-                                onClick = {
-                                    vibrateIfEnabled()
-                                    viewModel.nextWord()
-                                },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                modifier = Modifier.heightIn(min = 38.dp)
-                            ) {
-                                Text("건너뛰기", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Spacer(Modifier.width(4.dp))
-                                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    } else {
-                        Row(
-                            modifier = navModifier,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    vibrateIfEnabled()
-                                    viewModel.previousWord()
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp),
-                                modifier = Modifier.height(50.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "이전")
-                            }
-
-                            if (showSrsButtons) {
-                                Button(
-                                    onClick = {
-                                        vibrateIfEnabled()
-                                        viewModel.toggleReveal()
-                                    },
-                                    shape = RoundedCornerShape(14.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(50.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("뜻과 읽기 확인", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        vibrateIfEnabled()
-                                        viewModel.nextWord()
-                                    },
-                                    shape = RoundedCornerShape(14.dp),
-                                    contentPadding = PaddingValues(horizontal = 14.dp),
-                                    modifier = Modifier.height(50.dp)
-                                ) {
-                                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = "건너뛰기")
-                                }
-                            } else {
-                                FilledTonalButton(
-                                    onClick = {
-                                        vibrateIfEnabled()
-                                        viewModel.toggleMemorizedCurrent(!word.isMemorized)
-                                    },
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(50.dp)
-                                ) {
-                                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(if (word.isMemorized) "암기 해제" else "암기완료", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                Button(
-                                    onClick = {
-                                        vibrateIfEnabled()
-                                        viewModel.nextWord()
-                                    },
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier
-                                        .weight(1.3f)
-                                        .height(50.dp)
-                                ) {
-                                    Text("다음 단어", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Spacer(Modifier.width(6.dp))
-                                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
-                                }
-                            }
-                        }
-                    }
-                }
-
                 if (isCompactHeight) {
                     Row(
                         modifier = Modifier
@@ -1033,17 +1053,7 @@ fun StudyScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 18.dp, vertical = 10.dp)
                     )
-                    srsSection(useSrsGrid2x2)
-                    navigationControls(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                horizontal = 16.dp,
-                                vertical = if (showSrsButtons && state.isAnswerRevealed) 4.dp else 10.dp
-                            )
-                    )
                 }
-            }
             }
         }
     }

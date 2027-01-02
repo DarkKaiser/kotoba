@@ -258,11 +258,18 @@ fun VocabularyScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("단어장 · 검색", fontWeight = FontWeight.Bold)
                         Text(
-                            "전체 ${state.totalAllWords} · 완료 ${state.totalMemorized} · 대상 ${state.totalTargets}",
+                            text = "단어장 · 검색",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "전체 ${state.totalAllWords} · 완료 ${state.totalMemorized} · 대상 ${state.totalTargets}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 },
@@ -1303,12 +1310,14 @@ private fun WordListRow(
     val hideJapanese = maskMode == ListMaskMode.HIDE_JAPANESE && !isRevealed
     val hideMeaning = maskMode == ListMaskMode.HIDE_MEANING && !isRevealed
 
+    val isHidden = hideJapanese || hideMeaning
+
     ElevatedCard(
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(onClick = if (isHidden) onToggleReveal else onClick)
     ) {
         Row(
             modifier = Modifier
@@ -1322,11 +1331,13 @@ private fun WordListRow(
                         onClick = onToggleReveal,
                         shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.heightIn(min = 32.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 36.dp)
                     ) {
                         Box(
                             contentAlignment = Alignment.CenterStart,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text(
                                 text = "일본어 · 탭하여 확인",
@@ -1370,11 +1381,13 @@ private fun WordListRow(
                         onClick = onToggleReveal,
                         shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.heightIn(min = 30.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 36.dp)
                     ) {
                         Box(
                             contentAlignment = Alignment.CenterStart,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text(
                                 text = "뜻 · 탭하여 확인",

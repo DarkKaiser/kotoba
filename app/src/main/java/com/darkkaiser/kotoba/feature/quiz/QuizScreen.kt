@@ -82,6 +82,7 @@ import com.darkkaiser.kotoba.core.model.JlptLevel
 import com.darkkaiser.kotoba.core.model.QuizType
 import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
 import com.darkkaiser.kotoba.ui.components.JlptBadge
+import com.darkkaiser.kotoba.ui.components.SlowableTtsButton
 import com.darkkaiser.kotoba.ui.components.WordbookPickerDialog
 import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
 import com.darkkaiser.kotoba.ui.theme.LocalKotobaColors
@@ -363,10 +364,18 @@ fun QuizScreen(
                                 Spacer(Modifier.height(14.dp))
                                 if (q.quizType == QuizType.LISTENING_TO_MEANING) {
                                     if (!answered) {
-                                        FilledTonalButton(onClick = viewModel::speakCurrentPrompt) {
-                                            Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = null)
-                                            Spacer(Modifier.width(8.dp))
-                                            Text("발음 다시 듣기")
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            FilledTonalButton(onClick = { viewModel.speakCurrentPrompt() }) {
+                                                Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = null)
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("발음 다시 듣기")
+                                            }
+                                            OutlinedButton(onClick = { viewModel.speakCurrentPrompt(slow = true) }) {
+                                                Text("느리게")
+                                            }
                                         }
                                     } else {
                                         Text(
@@ -423,13 +432,12 @@ fun QuizScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        FilledTonalIconButton(onClick = viewModel::speakCurrentPrompt) {
-                                            Icon(
-                                                Icons.AutoMirrored.Outlined.VolumeUp,
-                                                contentDescription = "발음 듣기",
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
+                                        SlowableTtsButton(
+                                            onSpeak = { viewModel.speakCurrentPrompt() },
+                                            onSpeakSlow = { viewModel.speakCurrentPrompt(slow = true) },
+                                            contentDescription = "발음 듣기",
+                                            tonal = true
+                                        )
                                         FilledTonalIconButton(onClick = {
                                             viewModel.cancelAutoAdvance()
                                             showWordbookDialog = true
