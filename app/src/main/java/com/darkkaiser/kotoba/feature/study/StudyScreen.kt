@@ -415,6 +415,7 @@ fun StudyScreen(
                                     viewModel.toggleMemorizedCurrent(!activeWord.isMemorized)
                                 },
                                 shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(50.dp)
@@ -429,13 +430,14 @@ fun StudyScreen(
                                     viewModel.nextWord()
                                 },
                                 shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp),
                                 modifier = Modifier
                                     .weight(1.3f)
                                     .height(50.dp)
                             ) {
                                 Text("다음 단어", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Spacer(Modifier.width(6.dp))
-                                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
+                                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
                             }
                         }
                     }

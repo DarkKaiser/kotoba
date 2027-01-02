@@ -246,6 +246,11 @@ fun SettingsScreen(
                     Spacer(Modifier.width(6.dp))
                     Text("일본어 음성 테스트")
                 }
+                Text(
+                    text = "팁: 단어·예문의 발음 버튼을 길게 누르면 느린 속도(0.65배)로 들을 수 있습니다.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             // 3. 화면 및 글꼴

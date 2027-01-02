@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -148,6 +149,125 @@ fun QuizScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            when (state.phase) {
+                QuizPhase.SETUP -> {
+                    val effectiveCount = state.availableWordCount.coerceAtMost(state.questionCount)
+                    val infoText = when {
+                        state.totalVisibleWordCount < 4 -> "퀴즈를 시작하려면 최소 4개 이상의 단어가 필요합니다."
+                        state.availableWordCount == 0 -> "선택한 범위에 출제할 단어가 없습니다."
+                        else -> "선택 범위 단어: ${state.availableWordCount}개 (실제 출제: ${effectiveCount}문제)"
+                    }
+                    Surface(tonalElevation = 2.dp) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = infoText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (state.canStartQuiz) MaterialTheme.colorScheme.onSurfaceVariant else errorColor,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = { viewModel.startQuiz() },
+                                enabled = state.canStartQuiz,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                            ) {
+                                Icon(Icons.Outlined.PlayArrow, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("퀴즈 시작하기", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+                QuizPhase.PLAYING -> {
+                    if (state.currentQuestion != null) {
+                        val answered = state.selectedOptionIndex != null
+                        Surface(tonalElevation = 2.dp) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                                    .height(52.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (answered) {
+                                    Button(
+                                        onClick = viewModel::nextQuestion,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.fillMaxSize()
+                                    ) {
+                                        Text(
+                                            if (state.currentIndex + 1 >= state.questions.size) "결과 보기" else "다음 문제",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 15.sp
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        text = "알맞은 보기를 선택해 주세요",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                QuizPhase.RESULT -> {
+                    Surface(tonalElevation = 2.dp) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = viewModel::backToSetup,
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                            ) {
+                                Text(
+                                    "새 퀴즈 설정",
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Button(
+                                onClick = { viewModel.startQuiz() },
+                                enabled = state.canStartQuiz,
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                modifier = Modifier
+                                    .weight(1.25f)
+                                    .height(50.dp)
+                            ) {
+                                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    "다시 풀기",
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
         topBar = {
             TopAppBar(
                 navigationIcon = {
@@ -191,12 +311,6 @@ fun QuizScreen(
     ) { innerPadding ->
         when (state.phase) {
             QuizPhase.SETUP -> {
-                val effectiveCount = state.availableWordCount.coerceAtMost(state.questionCount)
-                val infoText = when {
-                    state.totalVisibleWordCount < 4 -> "퀴즈를 시작하려면 최소 4개 이상의 단어가 필요합니다."
-                    state.availableWordCount == 0 -> "선택한 범위에 출제할 단어가 없습니다."
-                    else -> "선택 범위 단어: ${state.availableWordCount}개 (실제 출제: ${effectiveCount}문제)"
-                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -293,35 +407,6 @@ fun QuizScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        }
-                    }
-
-                    Surface(tonalElevation = 2.dp) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = infoText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (state.canStartQuiz) MaterialTheme.colorScheme.onSurfaceVariant else errorColor,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Button(
-                                onClick = { viewModel.startQuiz() },
-                                enabled = state.canStartQuiz,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(54.dp)
-                            ) {
-                                Icon(Icons.Outlined.PlayArrow, contentDescription = null)
-                                Spacer(Modifier.width(6.dp))
-                                Text("퀴즈 시작하기", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            }
                         }
                     }
                 }
@@ -441,8 +526,14 @@ fun QuizScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         SlowableTtsButton(
-                                            onSpeak = { viewModel.speakCurrentPrompt() },
-                                            onSpeakSlow = { viewModel.speakCurrentPrompt(slow = true) },
+                                            onSpeak = {
+                                                viewModel.cancelAutoAdvance()
+                                                viewModel.speakCurrentPrompt()
+                                            },
+                                            onSpeakSlow = {
+                                                viewModel.cancelAutoAdvance()
+                                                viewModel.speakCurrentPrompt(slow = true)
+                                            },
                                             contentDescription = "발음 듣기",
                                             tonal = true
                                         )
@@ -554,34 +645,6 @@ fun QuizScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                     }
-
-                    Spacer(Modifier.height(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (answered) {
-                            Button(
-                                onClick = viewModel::nextQuestion,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                Text(
-                                    if (state.currentIndex + 1 >= state.questions.size) "결과 보기" else "다음 문제",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp
-                                )
-                            }
-                        } else {
-                            Text(
-                                text = "알맞은 보기를 선택해 주세요",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
                 }
             }
 
@@ -684,49 +747,6 @@ fun QuizScreen(
                                         JlptBadge(w.jlptLevel)
                                     }
                                 }
-                            }
-                        }
-                    }
-
-                    Surface(tonalElevation = 2.dp) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = viewModel::backToSetup,
-                                shape = RoundedCornerShape(14.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(50.dp)
-                            ) {
-                                Text(
-                                    "새 퀴즈 설정",
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Button(
-                                onClick = { viewModel.startQuiz() },
-                                enabled = state.canStartQuiz,
-                                shape = RoundedCornerShape(14.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                                modifier = Modifier
-                                    .weight(1.25f)
-                                    .height(50.dp)
-                            ) {
-                                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    "다시 풀기",
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
                             }
                         }
                     }
