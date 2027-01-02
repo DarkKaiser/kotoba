@@ -53,8 +53,14 @@ sealed interface StudyScope {
 
 data class StudySnackbar(
     val message: String,
-    val canUndoSrs: Boolean = false,
+    val canUndo: Boolean = false,
     val openTtsSettings: Boolean = false
+)
+
+private data class StudyUndoEntry(
+    val prevIndex: Int,
+    val prevState: UserStudyStateEntity,
+    val isSrs: Boolean
 )
 
 data class StudyUiState(
@@ -95,7 +101,7 @@ class StudyViewModel @Inject constructor(
     private val isRevealed = MutableStateFlow(false)
     private val historyStack = ArrayDeque<Int>()
     private val snackbarQueue = MutableStateFlow<List<StudySnackbar>>(emptyList())
-    private var lastSrsUndo: Pair<Int, UserStudyStateEntity>? = null
+    private var lastStudyUndo: StudyUndoEntry? = null
     private var lastOrderApplied: MemorizeOrder? = null
     private var restoredInitialPosition = false
     private var pendingRandomStartScope: StudyScope? = null
@@ -340,10 +346,10 @@ class StudyViewModel @Inject constructor(
         }
     }
 
-    fun nextWord() {
+    fun nextWord(justMemorizedWordId: Long? = null): Boolean {
         val state = uiState.value
         val deck = state.deck
-        if (deck.isEmpty()) return
+        if (deck.isEmpty()) return false
 
         val curr = state.currentIndex
         if (historyStack.lastOrNull() != curr) {
@@ -352,9 +358,19 @@ class StudyViewModel @Inject constructor(
         }
 
         val isSrsDueScope = state.scope is StudyScope.SrsDue
-        val unmemorizedIndices = if (isSrsDueScope) emptyList() else deck.indices.filter { !deck[it].isMemorized }
-        val onlyCurrentUnmemorized = !isSrsDueScope && deck.size > 1 &&
-            unmemorizedIndices.size == 1 && unmemorizedIndices[0] == curr
+        val hadUnmemorized = !isSrsDueScope && deck.any { !it.isMemorized }
+        val unmemorizedIndices = if (isSrsDueScope) {
+            emptyList()
+        } else {
+            deck.indices.filter { idx ->
+                val w = deck[idx]
+                !w.isMemorized && w.id != justMemorizedWordId
+            }
+        }
+        val completedAllInScope = !isSrsDueScope && justMemorizedWordId != null &&
+            hadUnmemorized && unmemorizedIndices.isEmpty()
+        val onlyCurrentUnmemorized = !isSrsDueScope && justMemorizedWordId == null &&
+            deck.size > 1 && unmemorizedIndices.size == 1 && unmemorizedIndices[0] == curr
 
         val nextIdx = if (state.prefs.memorizeOrder == MemorizeOrder.RANDOM) {
             val pool = if (!isSrsDueScope && unmemorizedIndices.isNotEmpty() && !onlyCurrentUnmemorized) {
@@ -369,8 +385,14 @@ class StudyViewModel @Inject constructor(
         } else if (onlyCurrentUnmemorized) {
             (curr + 1) % deck.size
         } else {
-            val forward = ((curr + 1) until deck.size).firstOrNull { !deck[it].isMemorized }
-            val wrap = (0 until curr).firstOrNull { !deck[it].isMemorized }
+            val forward = ((curr + 1) until deck.size).firstOrNull {
+                val w = deck[it]
+                !w.isMemorized && w.id != justMemorizedWordId
+            }
+            val wrap = (0 until curr).firstOrNull {
+                val w = deck[it]
+                !w.isMemorized && w.id != justMemorizedWordId
+            }
             forward ?: wrap ?: ((curr + 1) % deck.size)
         }
 
@@ -382,6 +404,7 @@ class StudyViewModel @Inject constructor(
         isRevealed.value = false
         persistSequentialPosition(state.prefs.memorizeOrder, nextIdx)
         autoSpeakIfEnabled(deck.getOrNull(nextIdx), state.prefs)
+        return completedAllInScope
     }
 
     fun previousWord() {
@@ -426,9 +449,9 @@ class StudyViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val prevState = repository.getStudyState(word.id) ?: UserStudyStateEntity(wordId = word.id)
-                lastSrsUndo = prevIndex to prevState
+                lastStudyUndo = StudyUndoEntry(prevIndex = prevIndex, prevState = prevState, isSrs = true)
                 repository.applySrsRating(word.id, rating)
-                if (isSrsDueScope) {
+                val completedAllInScope = if (isSrsDueScope) {
                     // 오늘 복습 덱에서는 평가 즉시 해당 단어가 제거되어 뒤 단어가 현재 인덱스로 당겨짐
                     val remainingDeck = state.deck.filter { it.id != word.id }
                     if (remainingDeck.isEmpty()) {
@@ -440,13 +463,19 @@ class StudyViewModel @Inject constructor(
                     }
                     isRevealed.value = false
                     autoSpeakIfEnabled(remainingDeck.getOrNull(currentIndex.value), state.prefs)
+                    false
                 } else {
-                    nextWord()
+                    nextWord(justMemorizedWordId = if (rating != SrsRating.AGAIN) word.id else null)
+                }
+                val message = if (completedAllInScope) {
+                    "'${word.expression}' · ${rating.label} · ${state.scope.label} 모두 암기!"
+                } else {
+                    "'${word.expression}' · ${rating.label} 처리됨"
                 }
                 enqueueSnackbar(
                     StudySnackbar(
-                        message = "'${word.expression}' · ${rating.label} 처리됨",
-                        canUndoSrs = true
+                        message = message,
+                        canUndo = true
                     )
                 )
             } finally {
@@ -472,29 +501,50 @@ class StudyViewModel @Inject constructor(
         }
     }
 
-    fun undoLastSrs() {
-        val (prevIndex, prevState) = lastSrsUndo ?: return
-        lastSrsUndo = null
+    fun undoLastAction() {
+        val entry = lastStudyUndo ?: return
+        lastStudyUndo = null
         viewModelScope.launch {
-            repository.restoreStudyState(prevState)
+            repository.restoreStudyState(entry.prevState)
             val deck = uiState.value.deck
             if (deck.isNotEmpty()) {
-                currentIndex.value = prevIndex.coerceIn(0, deck.lastIndex)
+                currentIndex.value = entry.prevIndex.coerceIn(0, deck.lastIndex)
             }
             isRevealed.value = false
-            enqueueSnackbar(StudySnackbar("직전 SRS 평가를 되돌렸습니다."))
+            enqueueSnackbar(
+                StudySnackbar(
+                    if (entry.isSrs) "직전 SRS 평가를 되돌렸습니다." else "직전 암기완료 처리를 되돌렸습니다."
+                )
+            )
         }
     }
 
     fun toggleMemorizedCurrent(markCompleted: Boolean) {
         if (isSubmittingCardAction) return
-        val word = uiState.value.currentWord ?: return
+        val state = uiState.value
+        val word = state.currentWord ?: return
+        val prevIndex = state.currentIndex
         isSubmittingCardAction = true
         viewModelScope.launch {
             try {
+                if (markCompleted) {
+                    val prevState = repository.getStudyState(word.id) ?: UserStudyStateEntity(wordId = word.id)
+                    lastStudyUndo = StudyUndoEntry(prevIndex = prevIndex, prevState = prevState, isSrs = false)
+                }
                 repository.setMemorized(word.id, markCompleted, mode = "FLASHCARD")
                 if (markCompleted) {
-                    nextWord()
+                    val completedAllInScope = nextWord(justMemorizedWordId = word.id)
+                    val message = if (completedAllInScope) {
+                        "'${word.expression}' 암기완료 · ${state.scope.label} 모두 암기!"
+                    } else {
+                        "'${word.expression}' 암기완료 처리됨"
+                    }
+                    enqueueSnackbar(
+                        StudySnackbar(
+                            message = message,
+                            canUndo = true
+                        )
+                    )
                 }
             } finally {
                 isSubmittingCardAction = false
@@ -564,9 +614,9 @@ class StudyViewModel @Inject constructor(
 
     private fun enqueueSnackbar(event: StudySnackbar) {
         snackbarQueue.update { queue ->
-            // 연속 SRS 평가로 직전 실행 취소 스낵바가 쌓이는 것을 방지하고, 목표 달성/오류 메시지는 유실 없이 순차 표시
-            if (event.canUndoSrs) {
-                queue.filterNot { it.canUndoSrs } + event
+            // 연속 평가·완료로 직전 실행 취소 스낵바가 쌓이는 것을 방지하고, 목표 달성/오류 메시지는 유실 없이 순차 표시
+            if (event.canUndo) {
+                queue.filterNot { it.canUndo } + event
             } else {
                 queue + event
             }

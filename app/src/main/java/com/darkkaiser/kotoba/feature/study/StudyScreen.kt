@@ -184,7 +184,7 @@ fun StudyScreen(
     LaunchedEffect(state.snackbarEvent) {
         state.snackbarEvent?.let { event ->
             val actionLabel = when {
-                event.canUndoSrs -> "실행 취소"
+                event.canUndo -> "실행 취소"
                 event.openTtsSettings -> "설정 열기"
                 else -> null
             }
@@ -195,7 +195,7 @@ fun StudyScreen(
             )
             if (result == SnackbarResult.ActionPerformed) {
                 when {
-                    event.canUndoSrs -> viewModel.undoLastSrs()
+                    event.canUndo -> viewModel.undoLastAction()
                     event.openTtsSettings -> JapaneseTtsManager.openTtsInstallOrSettings(context)
                 }
             }
