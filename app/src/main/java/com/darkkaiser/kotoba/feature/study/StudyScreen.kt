@@ -793,11 +793,12 @@ fun StudyScreen(
                                                 modifier = Modifier.size(20.dp)
                                             )
                                         }
-                                        FilledTonalIconButton(
-                                            onClick = { viewModel.speakCurrent() }
-                                        ) {
-                                            Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "발음 듣기", modifier = Modifier.size(20.dp))
-                                        }
+                                        SlowableTtsButton(
+                                            onSpeak = { viewModel.speakCurrent() },
+                                            onSpeakSlow = { viewModel.speakCurrent(slow = true) },
+                                            contentDescription = "발음 듣기",
+                                            tonal = true
+                                        )
                                         FilledTonalIconButton(
                                             onClick = {
                                                 viewModel.prepareDetailNavigation()?.let(onOpenDetail)
@@ -1056,6 +1057,7 @@ fun StudyScreen(
                 }
             }
         }
+    }
     }
 
     if (showLongPressDialog) {
