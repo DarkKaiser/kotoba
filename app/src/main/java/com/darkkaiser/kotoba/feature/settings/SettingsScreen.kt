@@ -165,7 +165,8 @@ fun SettingsScreen(
         }
     }
 
-    BackHandler(enabled = state.isBackupBusy) {}
+    val isDataTaskBusy = state.isBackupBusy || state.isCheckingDbUpdate
+    BackHandler(enabled = isDataTaskBusy) {}
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -173,7 +174,7 @@ fun SettingsScreen(
             TopAppBar(
                 title = { Text("환경설정", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, enabled = !state.isBackupBusy) {
+                    IconButton(onClick = onBack, enabled = !isDataTaskBusy) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "뒤로")
                     }
                 }
@@ -387,7 +388,7 @@ fun SettingsScreen(
                             val stamp = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
                             exportLauncher.launch("kotoba_backup_$stamp.json")
                         },
-                        enabled = !state.isBackupBusy,
+                        enabled = !isDataTaskBusy,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -401,7 +402,7 @@ fun SettingsScreen(
                     }
                     OutlinedButton(
                         onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
-                        enabled = !state.isBackupBusy,
+                        enabled = !isDataTaskBusy,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -434,7 +435,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(10.dp))
                 FilledTonalButton(
                     onClick = viewModel::checkRemoteDbUpdate,
-                    enabled = !state.isCheckingDbUpdate,
+                    enabled = !isDataTaskBusy,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (state.isCheckingDbUpdate) {

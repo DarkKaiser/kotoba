@@ -304,7 +304,7 @@ class KotobaRepository @Inject constructor(
                 )
             )
         }
-        if (wordbookId != null) {
+        if (wordbookId != null && wordbookDao.existsWordbook(wordbookId)) {
             wordbookDao.addWordToWordbook(WordbookItemEntity(wordbookId = wordbookId, wordId = id, addedAt = now))
         }
         id

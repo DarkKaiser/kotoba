@@ -9,11 +9,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.darkkaiser.kotoba.core.model.ThemeMode
 import com.darkkaiser.kotoba.core.notification.ReviewReminderWorker
 import com.darkkaiser.kotoba.data.preferences.UserPreferences
@@ -38,11 +38,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        pendingOpenSrsDue = savedInstanceState?.getBoolean(KEY_PENDING_OPEN_SRS_DUE, false) ?: false
         handleReminderIntent(intent)
         enableEdgeToEdge()
 
         setContent {
-            val prefs by preferencesRepository.preferencesFlow.collectAsState(initial = UserPreferences())
+            val prefs by preferencesRepository.preferencesFlow.collectAsStateWithLifecycle(initialValue = UserPreferences())
             val useDarkTheme = when (prefs.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -72,6 +73,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_PENDING_OPEN_SRS_DUE, pendingOpenSrsDue)
+    }
+
     override fun onResume() {
         super.onResume()
         kotobaRepository.refreshTodayDate()
@@ -89,5 +95,9 @@ class MainActivity : ComponentActivity() {
             intent.removeExtra(ReviewReminderWorker.EXTRA_OPEN_SRS_DUE)
             pendingOpenSrsDue = true
         }
+    }
+
+    companion object {
+        private const val KEY_PENDING_OPEN_SRS_DUE = "pending_open_srs_due"
     }
 }

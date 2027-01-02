@@ -208,84 +208,84 @@ class LocalBackupManager @Inject constructor(
     private val database: KotobaDatabase
 ) {
     suspend fun exportToJson(): String = withContext(Dispatchers.IO) {
-        val wordDao = database.wordDao()
-        val stateDao = database.studyStateDao()
-        val wordbookDao = database.wordbookDao()
-        val logDao = database.studyLogDao()
+        val payload = database.withTransaction {
+            val wordDao = database.wordDao()
+            val stateDao = database.studyStateDao()
+            val wordbookDao = database.wordbookDao()
+            val logDao = database.studyLogDao()
 
-        val allMasters = wordDao.getAllMasterWords()
-        val allUsers = wordDao.getAllUserWords()
-        val allWords = allMasters + allUsers
-        val wordById = allWords.associateBy { it.id }
-        val keyById = BackupCodec.buildWordKeyMap(allWords)
+            val allMasters = wordDao.getAllMasterWords()
+            val allUsers = wordDao.getAllUserWords()
+            val allWords = allMasters + allUsers
+            val wordById = allWords.associateBy { it.id }
+            val keyById = BackupCodec.buildWordKeyMap(allWords)
 
-        val customWords = allUsers.map { w ->
-            BackupCustomWord(
-                key = keyById[w.id] ?: BackupCodec.makeWordKey(w),
-                expression = w.expression,
-                reading = w.reading,
-                meaning = w.meaning,
-                jlptLevel = w.jlptLevel,
-                posCodes = w.posCodes,
-                pitchHint = w.pitchHint,
-                createdAt = w.createdAt,
-                updatedAt = w.updatedAt
-            )
-        }
-
-        val studyStates = stateDao.getAll().mapNotNull { s ->
-            val word = wordById[s.wordId] ?: return@mapNotNull null
-            BackupStudyState(
-                wordKey = keyById[word.id] ?: BackupCodec.makeWordKey(word),
-                isTarget = s.isTarget,
-                isMemorized = s.isMemorized,
-                memorizedCount = s.memorizedCount,
-                isHidden = s.isHidden,
-                personalMemo = s.personalMemo,
-                srsRepetition = s.srsRepetition,
-                srsIntervalDays = s.srsIntervalDays,
-                srsEaseFactor = s.srsEaseFactor,
-                nextReviewAt = s.nextReviewAt,
-                lastStudiedAt = s.lastStudiedAt
-            )
-        }
-
-        val userExamples = wordDao.getAllUserExamples().mapNotNull { ex ->
-            val word = wordById[ex.wordId] ?: return@mapNotNull null
-            BackupUserExample(
-                wordKey = keyById[word.id] ?: BackupCodec.makeWordKey(word),
-                sentenceRuby = ex.sentenceRuby,
-                translation = ex.translation,
-                sortOrder = ex.sortOrder
-            )
-        }
-
-        val itemsByWb = wordbookDao.getAllWordbookItems().groupBy { it.wordbookId }
-        val wordbooks = wordbookDao.getAllWordbooks().map { wb ->
-            val keys = itemsByWb[wb.id].orEmpty().mapNotNull { item ->
-                wordById[item.wordId]?.let { keyById[it.id] ?: BackupCodec.makeWordKey(it) }
+            val customWords = allUsers.map { w ->
+                BackupCustomWord(
+                    key = keyById[w.id] ?: BackupCodec.makeWordKey(w),
+                    expression = w.expression,
+                    reading = w.reading,
+                    meaning = w.meaning,
+                    jlptLevel = w.jlptLevel,
+                    posCodes = w.posCodes,
+                    pitchHint = w.pitchHint,
+                    createdAt = w.createdAt,
+                    updatedAt = w.updatedAt
+                )
             }
-            BackupWordbook(
-                name = wb.name,
-                description = wb.description,
-                colorHex = wb.colorHex,
-                createdAt = wb.createdAt,
-                wordKeys = keys
-            )
-        }
 
-        val logs = logDao.getAll().mapNotNull { log ->
-            val word = wordById[log.wordId] ?: return@mapNotNull null
-            BackupStudyLog(
-                studyDate = log.studyDate,
-                wordKey = keyById[word.id] ?: BackupCodec.makeWordKey(word),
-                mode = log.mode,
-                isCorrect = log.isCorrect,
-                studiedAt = log.studiedAt
-            )
-        }
+            val studyStates = stateDao.getAll().mapNotNull { s ->
+                val word = wordById[s.wordId] ?: return@mapNotNull null
+                BackupStudyState(
+                    wordKey = keyById[word.id] ?: BackupCodec.makeWordKey(word),
+                    isTarget = s.isTarget,
+                    isMemorized = s.isMemorized,
+                    memorizedCount = s.memorizedCount,
+                    isHidden = s.isHidden,
+                    personalMemo = s.personalMemo,
+                    srsRepetition = s.srsRepetition,
+                    srsIntervalDays = s.srsIntervalDays,
+                    srsEaseFactor = s.srsEaseFactor,
+                    nextReviewAt = s.nextReviewAt,
+                    lastStudiedAt = s.lastStudiedAt
+                )
+            }
 
-        BackupCodec.encode(
+            val userExamples = wordDao.getAllUserExamples().mapNotNull { ex ->
+                val word = wordById[ex.wordId] ?: return@mapNotNull null
+                BackupUserExample(
+                    wordKey = keyById[word.id] ?: BackupCodec.makeWordKey(word),
+                    sentenceRuby = ex.sentenceRuby,
+                    translation = ex.translation,
+                    sortOrder = ex.sortOrder
+                )
+            }
+
+            val itemsByWb = wordbookDao.getAllWordbookItems().groupBy { it.wordbookId }
+            val wordbooks = wordbookDao.getAllWordbooks().map { wb ->
+                val keys = itemsByWb[wb.id].orEmpty().mapNotNull { item ->
+                    wordById[item.wordId]?.let { keyById[it.id] ?: BackupCodec.makeWordKey(it) }
+                }
+                BackupWordbook(
+                    name = wb.name,
+                    description = wb.description,
+                    colorHex = wb.colorHex,
+                    createdAt = wb.createdAt,
+                    wordKeys = keys
+                )
+            }
+
+            val logs = logDao.getAll().mapNotNull { log ->
+                val word = wordById[log.wordId] ?: return@mapNotNull null
+                BackupStudyLog(
+                    studyDate = log.studyDate,
+                    wordKey = keyById[word.id] ?: BackupCodec.makeWordKey(word),
+                    mode = log.mode,
+                    isCorrect = log.isCorrect,
+                    studiedAt = log.studiedAt
+                )
+            }
+
             KotobaBackupPayload(
                 schemaVersion = 1,
                 exportedAt = System.currentTimeMillis(),
@@ -295,7 +295,9 @@ class LocalBackupManager @Inject constructor(
                 wordbooks = wordbooks,
                 studyLogs = logs
             )
-        )
+        }
+
+        BackupCodec.encode(payload)
     }
 
     suspend fun importFromJson(rawJson: String, overwriteExisting: Boolean): BackupRestoreSummary =

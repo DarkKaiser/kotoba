@@ -146,7 +146,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun exportBackupToUri(uri: Uri) {
-        if (isBackupBusy.value) return
+        if (isBackupBusy.value || isCheckingDbUpdate.value) return
         viewModelScope.launch {
             isBackupBusy.value = true
             try {
@@ -171,7 +171,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun importBackupFromUri(uri: Uri, overwriteExisting: Boolean) {
-        if (isBackupBusy.value) return
+        if (isBackupBusy.value || isCheckingDbUpdate.value) return
         viewModelScope.launch {
             isBackupBusy.value = true
             try {
@@ -216,7 +216,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun checkRemoteDbUpdate() {
-        if (isCheckingDbUpdate.value) return
+        if (isCheckingDbUpdate.value || isBackupBusy.value) return
         viewModelScope.launch {
             isCheckingDbUpdate.value = true
             try {
