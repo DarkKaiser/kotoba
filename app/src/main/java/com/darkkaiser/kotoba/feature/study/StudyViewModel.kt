@@ -96,6 +96,7 @@ class StudyViewModel @Inject constructor(
     private var lastSrsUndo: Pair<Int, UserStudyStateEntity>? = null
     private var lastOrderApplied: MemorizeOrder? = null
     private var restoredInitialPosition = false
+    private var pendingRandomStartScope: StudyScope? = null
 
     private val wordbookFilterIds = selectedScope.flatMapLatest { scope ->
         if (scope is StudyScope.Wordbook) {
@@ -144,18 +145,32 @@ class StudyViewModel @Inject constructor(
             MemorizeOrder.MEANING -> scopedAll.sortedBy { it.meaning }
         }
 
-        // 순차 모드 최초 복원
+        // 최초 복원 및 RANDOM 모드 초기 카드 무작위 선택
         var effectiveIndex = rawIndex
         if (!restoredInitialPosition && sorted.isNotEmpty() && scope == StudyScope.AllTargets) {
             restoredInitialPosition = true
             if (prefs.memorizeOrder != MemorizeOrder.RANDOM && prefs.lastStudyOrder == prefs.memorizeOrder) {
                 effectiveIndex = prefs.lastStudyPosition.coerceIn(0, sorted.lastIndex)
                 if (effectiveIndex != rawIndex) currentIndex.value = effectiveIndex
+            } else if (prefs.memorizeOrder == MemorizeOrder.RANDOM) {
+                effectiveIndex = pickRandomStartIndex(sorted, scope)
+                if (effectiveIndex != rawIndex) currentIndex.value = effectiveIndex
+            }
+        }
+        if (pendingRandomStartScope == scope && sorted.isNotEmpty()) {
+            pendingRandomStartScope = null
+            if (prefs.memorizeOrder == MemorizeOrder.RANDOM) {
+                effectiveIndex = pickRandomStartIndex(sorted, scope)
+                if (effectiveIndex != rawIndex) currentIndex.value = effectiveIndex
             }
         }
         if (lastOrderApplied != null && lastOrderApplied != prefs.memorizeOrder) {
-            effectiveIndex = 0
-            currentIndex.value = 0
+            effectiveIndex = if (prefs.memorizeOrder == MemorizeOrder.RANDOM && sorted.isNotEmpty()) {
+                pickRandomStartIndex(sorted, scope)
+            } else {
+                0
+            }
+            currentIndex.value = effectiveIndex
             historyStack.clear()
         }
         lastOrderApplied = prefs.memorizeOrder
@@ -205,9 +220,21 @@ class StudyViewModel @Inject constructor(
 
     fun selectScope(scope: StudyScope) {
         selectedScope.value = scope
+        pendingRandomStartScope = scope
         currentIndex.value = 0
         isRevealed.value = false
         historyStack.clear()
+    }
+
+    private fun pickRandomStartIndex(deck: List<WordWithState>, scope: StudyScope): Int {
+        if (deck.size <= 1) return 0
+        val pool = if (scope is StudyScope.SrsDue) {
+            deck.indices.toList()
+        } else {
+            val unmemorized = deck.indices.filter { !deck[it].isMemorized }
+            if (unmemorized.isNotEmpty()) unmemorized else deck.indices.toList()
+        }
+        return pool[Random.nextInt(pool.size)]
     }
 
     fun toggleReveal() {
@@ -265,15 +292,31 @@ class StudyViewModel @Inject constructor(
             historyStack.addLast(curr)
         }
 
-        val unmemorizedIndices = deck.indices.filter { !deck[it].isMemorized }
+        val isSrsDueScope = state.scope is StudyScope.SrsDue
+        val unmemorizedIndices = if (isSrsDueScope) emptyList() else deck.indices.filter { !deck[it].isMemorized }
+        val onlyCurrentUnmemorized = !isSrsDueScope && deck.size > 1 &&
+            unmemorizedIndices.size == 1 && unmemorizedIndices[0] == curr
+
         val nextIdx = if (state.prefs.memorizeOrder == MemorizeOrder.RANDOM) {
-            val pool = if (unmemorizedIndices.isNotEmpty()) unmemorizedIndices else deck.indices.toList()
+            val pool = if (!isSrsDueScope && unmemorizedIndices.isNotEmpty() && !onlyCurrentUnmemorized) {
+                unmemorizedIndices
+            } else {
+                deck.indices.toList()
+            }
             val candidates = if (pool.size > 1) pool.filter { it != curr } else pool
             candidates[Random.nextInt(candidates.size)]
+        } else if (isSrsDueScope) {
+            (curr + 1) % deck.size
+        } else if (onlyCurrentUnmemorized) {
+            (curr + 1) % deck.size
         } else {
             val forward = ((curr + 1) until deck.size).firstOrNull { !deck[it].isMemorized }
             val wrap = (0 until curr).firstOrNull { !deck[it].isMemorized }
             forward ?: wrap ?: ((curr + 1) % deck.size)
+        }
+
+        if (onlyCurrentUnmemorized) {
+            snackbarEvent.value = StudySnackbar("남은 미암기 단어가 1개입니다.")
         }
 
         currentIndex.value = nextIdx

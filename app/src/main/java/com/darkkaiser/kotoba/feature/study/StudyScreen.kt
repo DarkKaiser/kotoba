@@ -113,6 +113,8 @@ fun StudyScreen(
     onConsumeOpenSrsDue: () -> Unit = {},
     openWordbook: Pair<Long, String>? = null,
     onConsumeOpenWordbook: () -> Unit = {},
+    openJlptLevel: JlptLevel? = null,
+    onConsumeOpenJlptLevel: () -> Unit = {},
     viewModel: StudyViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -139,6 +141,13 @@ fun StudyScreen(
         if (openWordbook != null) {
             viewModel.selectScope(StudyScope.Wordbook(openWordbook.first, openWordbook.second))
             onConsumeOpenWordbook()
+        }
+    }
+
+    LaunchedEffect(openJlptLevel) {
+        if (openJlptLevel != null) {
+            viewModel.selectScope(StudyScope.Jlpt(openJlptLevel))
+            onConsumeOpenJlptLevel()
         }
     }
 
@@ -658,7 +667,8 @@ fun StudyScreen(
                 }
 
                 // 하단 SRS 평가 또는 간편 버튼
-                if (state.prefs.useSrsButtons) {
+                val showSrsButtons = state.prefs.useSrsButtons || state.scope is StudyScope.SrsDue
+                if (showSrsButtons) {
                     val currentSrs = remember(word.id, word.srsRepetition, word.srsIntervalDays, word.srsEaseFactor, word.nextReviewAt, word.isMemorized) {
                         SrsState(
                             repetition = word.srsRepetition,
@@ -701,17 +711,24 @@ fun StudyScreen(
                                     containerColor = containerColor,
                                     contentColor = contentColor
                                 ),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(rating.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text(
+                                        rating.label,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                     Text(
                                         previewInterval,
                                         fontSize = 10.sp,
                                         color = contentColor.copy(alpha = 0.8f),
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -738,7 +755,7 @@ fun StudyScreen(
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "이전")
                     }
 
-                    if (!state.prefs.useSrsButtons) {
+                    if (!showSrsButtons) {
                         FilledTonalButton(
                             onClick = {
                                 vibrateIfEnabled()

@@ -60,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.darkkaiser.kotoba.core.furigana.FuriganaParser
@@ -107,11 +109,11 @@ fun WordDetailScreen(
     val coroutineScope = rememberCoroutineScope()
     val bodyScrollState = rememberScrollState()
 
-    var showEditDialog by remember { mutableStateOf(false) }
-    var showWordbookDialog by remember { mutableStateOf(false) }
-    var showAddExampleDialog by remember { mutableStateOf(false) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    var pendingDeleteExampleId by remember { mutableStateOf<Long?>(null) }
+    var showEditDialog by rememberSaveable { mutableStateOf(false) }
+    var showWordbookDialog by rememberSaveable { mutableStateOf(false) }
+    var showAddExampleDialog by rememberSaveable { mutableStateOf(false) }
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
+    var pendingDeleteExampleId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     fun copyToClipboard(text: String, label: String) {
         clipboardManager.setText(AnnotatedString(text))
@@ -558,10 +560,12 @@ fun WordDetailScreen(
     }
 
     if (showAddExampleDialog) {
-        var exJa by remember { mutableStateOf("") }
-        var exKo by remember { mutableStateOf("") }
+        var exJa by rememberSaveable { mutableStateOf("") }
+        var exKo by rememberSaveable { mutableStateOf("") }
+        val hasChanges = exJa.isNotBlank() || exKo.isNotBlank()
         AlertDialog(
             onDismissRequest = { showAddExampleDialog = false },
+            properties = DialogProperties(dismissOnClickOutside = !hasChanges),
             title = { Text("나만의 예문 추가") },
             text = {
                 Column(
@@ -572,6 +576,7 @@ fun WordDetailScreen(
                         value = exJa,
                         onValueChange = { exJa = it },
                         label = { Text("일본어 예문 ({한자|가나} 지원)") },
+                        placeholder = { Text("예: {図書館|としょかん}で{勉強|べんきょう}します。") },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                         modifier = Modifier.fillMaxWidth()
@@ -602,6 +607,7 @@ fun WordDetailScreen(
                         value = exKo,
                         onValueChange = { exKo = it },
                         label = { Text("한국어 해석") },
+                        placeholder = { Text("예: 도서관에서 공부합니다.") },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(
                             onDone = {

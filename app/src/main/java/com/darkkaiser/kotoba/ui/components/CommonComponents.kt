@@ -56,21 +56,20 @@ import com.darkkaiser.kotoba.core.model.JlptLevel
 import com.darkkaiser.kotoba.core.model.PartOfSpeech
 import com.darkkaiser.kotoba.data.local.dao.WordWithState
 import com.darkkaiser.kotoba.data.local.dao.WordbookSummary
-import com.darkkaiser.kotoba.ui.theme.JlptN1Color
-import com.darkkaiser.kotoba.ui.theme.JlptN2Color
-import com.darkkaiser.kotoba.ui.theme.JlptN3Color
-import com.darkkaiser.kotoba.ui.theme.JlptN4Color
-import com.darkkaiser.kotoba.ui.theme.JlptN5Color
-import com.darkkaiser.kotoba.ui.theme.JlptNoneColor
 import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
+import com.darkkaiser.kotoba.ui.theme.LocalKotobaColors
 
-fun jlptColor(level: JlptLevel): Color = when (level) {
-    JlptLevel.N5 -> JlptN5Color
-    JlptLevel.N4 -> JlptN4Color
-    JlptLevel.N3 -> JlptN3Color
-    JlptLevel.N2 -> JlptN2Color
-    JlptLevel.N1 -> JlptN1Color
-    JlptLevel.NONE -> JlptNoneColor
+@Composable
+fun jlptColor(level: JlptLevel): Color {
+    val colors = LocalKotobaColors.current
+    return when (level) {
+        JlptLevel.N5 -> colors.jlptN5
+        JlptLevel.N4 -> colors.jlptN4
+        JlptLevel.N3 -> colors.jlptN3
+        JlptLevel.N2 -> colors.jlptN2
+        JlptLevel.N1 -> colors.jlptN1
+        JlptLevel.NONE -> colors.jlptNone
+    }
 }
 
 @Composable

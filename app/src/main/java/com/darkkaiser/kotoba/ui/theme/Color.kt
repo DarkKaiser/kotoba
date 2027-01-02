@@ -69,10 +69,18 @@ val ErrorContainerDark = Color(0xFF6B1E1A)
 
 val WarningGold = Color(0xFFD98A00)
 
-// JLPT Badge Palette
+// JLPT Badge Palette (Light)
 val JlptN5Color = Color(0xFF257A5B)
 val JlptN4Color = Color(0xFF2B6CB0)
 val JlptN3Color = Color(0xFFB7791F)
 val JlptN2Color = Color(0xFFC05621)
 val JlptN1Color = Color(0xFF803999)
 val JlptNoneColor = Color(0xFF64748B)
+
+// JLPT Badge Palette (Dark)
+val JlptN5ColorDark = Color(0xFF6CD3AD)
+val JlptN4ColorDark = Color(0xFF7BB8F7)
+val JlptN3ColorDark = Color(0xFFF0B95B)
+val JlptN2ColorDark = Color(0xFFF4996B)
+val JlptN1ColorDark = Color(0xFFCFA0EB)
+val JlptNoneColorDark = Color(0xFF94A3B8)

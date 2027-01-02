@@ -68,6 +68,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.darkkaiser.kotoba.R
+import com.darkkaiser.kotoba.core.model.JlptLevel
 import com.darkkaiser.kotoba.data.local.sync.MasterDbSyncManager
 import com.darkkaiser.kotoba.data.local.sync.MasterSyncResult
 import com.darkkaiser.kotoba.data.local.sync.RemoteSyncResult
@@ -200,6 +201,7 @@ fun KotobaApp(
     var openSrsDueRequest by remember { mutableStateOf(false) }
     var lastHandledSrsSignal by rememberSaveable { mutableIntStateOf(0) }
     var openWordbookRequest by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var openJlptLevelRequest by remember { mutableStateOf<JlptLevel?>(null) }
     var openSearchQueryRequest by remember { mutableStateOf<String?>(null) }
 
     val navigateToDetail: (Long) -> Unit = { wordId ->
@@ -263,7 +265,9 @@ fun KotobaApp(
                     openSrsDue = openSrsDueRequest,
                     onConsumeOpenSrsDue = { openSrsDueRequest = false },
                     openWordbook = openWordbookRequest,
-                    onConsumeOpenWordbook = { openWordbookRequest = null }
+                    onConsumeOpenWordbook = { openWordbookRequest = null },
+                    openJlptLevel = openJlptLevelRequest,
+                    onConsumeOpenJlptLevel = { openJlptLevelRequest = null }
                 )
             }
             composable(MainTab.VOCABULARY.route) {
@@ -287,6 +291,10 @@ fun KotobaApp(
                     onOpenSettings = navigateToSettings,
                     onStartSrsReview = {
                         openSrsDueRequest = true
+                        navigateToTab(MainTab.STUDY)
+                    },
+                    onStartJlptStudy = { level ->
+                        openJlptLevelRequest = level
                         navigateToTab(MainTab.STUDY)
                     }
                 )

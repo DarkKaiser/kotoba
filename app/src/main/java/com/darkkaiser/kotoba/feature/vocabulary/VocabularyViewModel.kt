@@ -69,6 +69,17 @@ class VocabularyViewModel @Inject constructor(
 
     private val filterState = MutableStateFlow(VocabularyFilter())
     private val snackbarEvent = MutableStateFlow<VocabularySnackbar?>(null)
+    private val pickerWordId = MutableStateFlow<Long?>(null)
+
+    val pickerWordbookIds: StateFlow<Set<Long>> = pickerWordId
+        .flatMapLatest { id ->
+            if (id != null) repository.observeWordbookIdsForWord(id)
+            else flowOf(emptyList())
+        }
+        .combine(pickerWordId) { ids, id ->
+            if (id != null) ids.toSet() else emptySet()
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
     private val activeWordbookIds = filterState.flatMapLatest { f ->
         if (f.activeWordbookId != null) repository.observeWordIdsInWordbook(f.activeWordbookId)
@@ -335,6 +346,42 @@ class VocabularyViewModel @Inject constructor(
             }
             repository.deleteWordbook(wordbookId)
             snackbarEvent.value = VocabularySnackbar("단어장을 삭제했습니다.")
+        }
+    }
+
+    fun setPickerWordId(wordId: Long?) {
+        pickerWordId.value = wordId
+    }
+
+    fun toggleWordInWordbook(wordbookId: Long, wordId: Long, add: Boolean) {
+        viewModelScope.launch {
+            repository.toggleWordInWordbook(wordbookId, wordId, add)
+        }
+    }
+
+    fun createWordbookAndAddWord(name: String, wordId: Long) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            val wbId = repository.createWordbook(trimmed)
+            repository.toggleWordInWordbook(wbId, wordId, true)
+            snackbarEvent.value = VocabularySnackbar("'$trimmed' 단어장에 담았습니다.")
+        }
+    }
+
+    fun removeWordFromActiveWordbook(word: WordWithState) {
+        val wbId = filterState.value.activeWordbookId ?: return
+        val wbName = uiState.value.activeWordbookName ?: "단어장"
+        viewModelScope.launch {
+            repository.toggleWordInWordbook(wbId, word.id, add = false)
+            snackbarEvent.value = VocabularySnackbar(
+                message = "'$wbName'에서 '${word.expression}'을(를) 제거했습니다.",
+                undoAction = {
+                    viewModelScope.launch {
+                        repository.toggleWordInWordbook(wbId, word.id, add = true)
+                    }
+                }
+            )
         }
     }
 

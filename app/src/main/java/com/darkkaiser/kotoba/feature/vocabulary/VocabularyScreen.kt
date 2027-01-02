@@ -1,5 +1,6 @@
 package com.darkkaiser.kotoba.feature.vocabulary
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,8 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.BookmarkRemove
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -89,6 +92,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.darkkaiser.kotoba.core.model.JlptLevel
@@ -101,6 +105,7 @@ import com.darkkaiser.kotoba.ui.components.EmptyStateView
 import com.darkkaiser.kotoba.ui.components.JlptBadge
 import com.darkkaiser.kotoba.ui.components.SourceBadge
 import com.darkkaiser.kotoba.ui.components.WordEditorDialog
+import com.darkkaiser.kotoba.ui.components.WordbookPickerDialog
 import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
 import com.darkkaiser.kotoba.ui.theme.LocalKotobaColors
 import kotlinx.coroutines.launch
@@ -121,6 +126,7 @@ fun VocabularyScreen(
     viewModel: VocabularyViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val pickerWordbookIds by viewModel.pickerWordbookIds.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val focusManager = LocalFocusManager.current
@@ -136,11 +142,24 @@ fun VocabularyScreen(
     var showBulkMenu by remember { mutableStateOf(false) }
     var showTargetChoiceDialog by remember { mutableStateOf(false) }
     var showBulkWordbookDialog by remember { mutableStateOf(false) }
-    var showAddWordDialog by remember { mutableStateOf(false) }
-    var editingWordbook by remember { mutableStateOf<WordbookSummary?>(null) }
-    var deletingWordbook by remember { mutableStateOf<WordbookSummary?>(null) }
+    var showAddWordDialog by rememberSaveable { mutableStateOf(false) }
+    var editingWordbookId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var deletingWordbookId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pendingBulkAction by remember { mutableStateOf<BulkAction?>(null) }
-    var showCreateWordbookDialog by remember { mutableStateOf(false) }
+    var showCreateWordbookDialog by rememberSaveable { mutableStateOf(false) }
+    var pickerWordId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    val editingWordbook = editingWordbookId?.let { id -> state.wordbooks.firstOrNull { it.id == id } }
+    val deletingWordbook = deletingWordbookId?.let { id -> state.wordbooks.firstOrNull { it.id == id } }
+
+    LaunchedEffect(pickerWordId) {
+        viewModel.setPickerWordId(pickerWordId)
+    }
+
+    BackHandler(enabled = selectedTab == 0 && state.filter.activeWordbookId != null) {
+        viewModel.selectWordbookFilter(null)
+        selectedTab = 1
+    }
 
     LaunchedEffect(openSearchQuery) {
         if (!openSearchQuery.isNullOrBlank()) {
@@ -505,10 +524,19 @@ fun VocabularyScreen(
                             .imePadding()
                     ) {
                         items(state.words, key = { it.id }) { word ->
+                            val inWordbookFilter = state.filter.activeWordbookId != null
                             WordListRow(
                                 word = word,
+                                isInWordbookFilter = inWordbookFilter,
                                 onClick = { onOpenDetail(viewModel.prepareDetailNavigation(word.id)) },
                                 onSpeak = { viewModel.speak(word) },
+                                onWordbookAction = {
+                                    if (inWordbookFilter) {
+                                        viewModel.removeWordFromActiveWordbook(word)
+                                    } else {
+                                        pickerWordId = word.id
+                                    }
+                                },
                                 onToggleTarget = { viewModel.toggleTarget(word) },
                                 onToggleMemorized = { viewModel.toggleMemorized(word) }
                             )
@@ -603,7 +631,7 @@ fun VocabularyScreen(
                                                 text = { Text("단어장 수정") },
                                                 onClick = {
                                                     wbMenuExpanded = false
-                                                    editingWordbook = wb
+                                                    editingWordbookId = wb.id
                                                 }
                                             )
                                             DropdownMenuItem(
@@ -617,7 +645,7 @@ fun VocabularyScreen(
                                                 text = { Text("단어장 삭제", color = MaterialTheme.colorScheme.error) },
                                                 onClick = {
                                                     wbMenuExpanded = false
-                                                    deletingWordbook = wb
+                                                    deletingWordbookId = wb.id
                                                 }
                                             )
                                         }
@@ -659,19 +687,19 @@ fun VocabularyScreen(
 
     deletingWordbook?.let { wb ->
         AlertDialog(
-            onDismissRequest = { deletingWordbook = null },
+            onDismissRequest = { deletingWordbookId = null },
             title = { Text("단어장 삭제") },
             text = {
                 Text("'${wb.name}' 단어장(${wb.wordCount}단어)을 삭제할까요?\n단어장에 담긴 단어 자체와 암기 기록은 유지됩니다.")
             },
             confirmButton = {
                 TextButton(onClick = {
-                    deletingWordbook = null
+                    deletingWordbookId = null
                     viewModel.deleteWordbook(wb.id)
                 }) { Text("삭제", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingWordbook = null }) { Text("취소") }
+                TextButton(onClick = { deletingWordbookId = null }) { Text("취소") }
             }
         )
     }
@@ -819,16 +847,33 @@ fun VocabularyScreen(
         )
     }
 
+    pickerWordId?.let { wordId ->
+        WordbookPickerDialog(
+            wordbooks = state.wordbooks,
+            selectedIds = pickerWordbookIds,
+            onToggle = { wbId, add -> viewModel.toggleWordInWordbook(wbId, wordId, add) },
+            onCreateWordbook = { name -> viewModel.createWordbookAndAddWord(name, wordId) },
+            onDismiss = { pickerWordId = null }
+        )
+    }
+
     if (showCreateWordbookDialog || editingWordbook != null) {
         val target = editingWordbook
-        var name by remember(target) { mutableStateOf(target?.name.orEmpty()) }
-        var desc by remember(target) { mutableStateOf(target?.description.orEmpty()) }
+        val dialogKey = target?.id
+        var name by rememberSaveable(dialogKey) { mutableStateOf(target?.name.orEmpty()) }
+        var desc by rememberSaveable(dialogKey) { mutableStateOf(target?.description.orEmpty()) }
+        val hasChanges = if (target == null) {
+            name.isNotBlank() || desc.isNotBlank()
+        } else {
+            name != target.name || desc != target.description
+        }
 
         AlertDialog(
             onDismissRequest = {
                 showCreateWordbookDialog = false
-                editingWordbook = null
+                editingWordbookId = null
             },
+            properties = DialogProperties(dismissOnClickOutside = !hasChanges),
             title = { Text(if (target == null) "새 단어장 만들기" else "단어장 수정") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -853,7 +898,7 @@ fun VocabularyScreen(
                                     if (target == null) viewModel.createWordbook(name, desc)
                                     else viewModel.renameWordbook(target.id, name, desc)
                                     showCreateWordbookDialog = false
-                                    editingWordbook = null
+                                    editingWordbookId = null
                                 }
                             }
                         ),
@@ -868,14 +913,14 @@ fun VocabularyScreen(
                         if (target == null) viewModel.createWordbook(name, desc)
                         else viewModel.renameWordbook(target.id, name, desc)
                         showCreateWordbookDialog = false
-                        editingWordbook = null
+                        editingWordbookId = null
                     }
                 ) { Text("저장") }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showCreateWordbookDialog = false
-                    editingWordbook = null
+                    editingWordbookId = null
                 }) { Text("취소") }
             }
         )
@@ -886,8 +931,10 @@ fun VocabularyScreen(
 @Composable
 private fun WordListRow(
     word: WordWithState,
+    isInWordbookFilter: Boolean,
     onClick: () -> Unit,
     onSpeak: () -> Unit,
+    onWordbookAction: () -> Unit,
     onToggleTarget: () -> Unit,
     onToggleMemorized: () -> Unit
 ) {
@@ -986,8 +1033,18 @@ private fun WordListRow(
                     }
                 }
             }
-            IconButton(onClick = onSpeak) {
-                Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "발음 듣기", tint = MaterialTheme.colorScheme.primary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onWordbookAction) {
+                    Icon(
+                        imageVector = if (isInWordbookFilter) Icons.Outlined.BookmarkRemove else Icons.Outlined.BookmarkAdd,
+                        contentDescription = if (isInWordbookFilter) "단어장에서 제거" else "단어장에 담기",
+                        tint = if (isInWordbookFilter) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                IconButton(onClick = onSpeak) {
+                    Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "발음 듣기", tint = MaterialTheme.colorScheme.primary)
+                }
             }
         }
     }

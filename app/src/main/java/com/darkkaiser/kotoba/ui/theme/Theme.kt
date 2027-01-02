@@ -19,21 +19,39 @@ data class KotobaExtendedColors(
     val success: Color,
     val successContainer: Color,
     val error: Color,
-    val errorContainer: Color
+    val errorContainer: Color,
+    val jlptN5: Color,
+    val jlptN4: Color,
+    val jlptN3: Color,
+    val jlptN2: Color,
+    val jlptN1: Color,
+    val jlptNone: Color
 )
 
 private val LightExtendedColors = KotobaExtendedColors(
     success = SuccessLight,
     successContainer = SuccessContainerLight,
     error = ErrorLight,
-    errorContainer = ErrorContainerLight
+    errorContainer = ErrorContainerLight,
+    jlptN5 = JlptN5Color,
+    jlptN4 = JlptN4Color,
+    jlptN3 = JlptN3Color,
+    jlptN2 = JlptN2Color,
+    jlptN1 = JlptN1Color,
+    jlptNone = JlptNoneColor
 )
 
 private val DarkExtendedColors = KotobaExtendedColors(
     success = SuccessDark,
     successContainer = SuccessContainerDark,
     error = ErrorDark,
-    errorContainer = ErrorContainerDark
+    errorContainer = ErrorContainerDark,
+    jlptN5 = JlptN5ColorDark,
+    jlptN4 = JlptN4ColorDark,
+    jlptN3 = JlptN3ColorDark,
+    jlptN2 = JlptN2ColorDark,
+    jlptN1 = JlptN1ColorDark,
+    jlptNone = JlptNoneColorDark
 )
 
 val LocalKotobaColors = staticCompositionLocalOf { LightExtendedColors }
