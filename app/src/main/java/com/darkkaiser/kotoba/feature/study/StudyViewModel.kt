@@ -67,6 +67,7 @@ data class StudyUiState(
     val memorizedInScope: Int = 0,
     val nonTargetCountInScope: Int = 0,
     val dueReviewCount: Int = 0,
+    val todayStudyCount: Int = 0,
     val wordbooks: List<WordbookSummary> = emptyList(),
     val currentWordWordbookIds: Set<Long> = emptySet(),
     val currentWordExamples: List<WordExampleEntity> = emptyList(),
@@ -99,6 +100,26 @@ class StudyViewModel @Inject constructor(
     private var restoredInitialPosition = false
     private var pendingRandomStartScope: StudyScope? = null
     private var isSubmittingCardAction = false
+    private var lastObservedTodayCount: Int? = null
+    private var notifiedDailyGoalForSession = false
+
+    init {
+        viewModelScope.launch {
+            combine(
+                repository.observeTodayStudyCount(),
+                prefsRepo.preferencesFlow
+            ) { todayCount, prefs ->
+                todayCount to prefs.dailyGoal.coerceAtLeast(1)
+            }.collect { (todayCount, dailyGoal) ->
+                val prev = lastObservedTodayCount
+                lastObservedTodayCount = todayCount
+                if (prev != null && !notifiedDailyGoalForSession && prev < dailyGoal && todayCount >= dailyGoal) {
+                    notifiedDailyGoalForSession = true
+                    snackbarEvent.value = StudySnackbar("오늘의 학습 목표(${dailyGoal}단어)를 달성했습니다!")
+                }
+            }
+        }
+    }
 
     private val wordbookFilterIds = selectedScope.flatMapLatest { scope ->
         if (scope is StudyScope.Wordbook) {
@@ -116,7 +137,8 @@ class StudyViewModel @Inject constructor(
         repository.observeWordbookSummaries(),
         currentIndex,
         isRevealed,
-        snackbarEvent
+        snackbarEvent,
+        repository.observeTodayStudyCount()
     ) { arr ->
         @Suppress("UNCHECKED_CAST")
         val allWords = arr[0] as List<WordWithState>
@@ -129,6 +151,7 @@ class StudyViewModel @Inject constructor(
         val rawIndex = arr[5] as Int
         val revealed = arr[6] as Boolean
         val snack = arr[7] as StudySnackbar?
+        val todayCount = arr[8] as Int
 
         val scope = if (rawScope is StudyScope.Wordbook) {
             val matched = wordbooks.firstOrNull { it.id == rawScope.id }
@@ -214,6 +237,7 @@ class StudyViewModel @Inject constructor(
             memorizedInScope = memorizedCount,
             nonTargetCountInScope = nonTargetCount,
             dueReviewCount = dueCount,
+            todayStudyCount = todayCount,
             wordbooks = wordbooks,
             canGoBackHistory = historyStack.isNotEmpty(),
             snackbarEvent = snack

@@ -53,7 +53,8 @@ data class WordbookSummary(
     val description: String,
     @ColumnInfo(name = "color_hex") val colorHex: Long,
     @ColumnInfo(name = "created_at") val createdAt: Long,
-    val wordCount: Int
+    val wordCount: Int,
+    val memorizedCount: Int = 0
 )
 
 data class DailyStudyCount(
@@ -294,7 +295,8 @@ interface WordbookDao {
     @Query(
         """
         SELECT wb.id, wb.name, wb.description, wb.color_hex, wb.created_at,
-               COUNT(CASE WHEN w.is_active = 1 AND COALESCE(s.is_hidden, 0) = 0 THEN 1 END) AS wordCount
+               COUNT(CASE WHEN w.is_active = 1 AND COALESCE(s.is_hidden, 0) = 0 THEN 1 END) AS wordCount,
+               COUNT(CASE WHEN w.is_active = 1 AND COALESCE(s.is_hidden, 0) = 0 AND COALESCE(s.is_memorized, 0) = 1 THEN 1 END) AS memorizedCount
         FROM wordbooks wb
         LEFT JOIN wordbook_items wi ON wi.wordbook_id = wb.id
         LEFT JOIN words w ON w.id = wi.word_id

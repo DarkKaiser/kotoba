@@ -47,6 +47,8 @@ import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -61,6 +63,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -125,6 +128,12 @@ private enum class BulkAction(val title: String, val confirmLabel: String) {
     UNSET_TARGET("검색 결과 암기대상 해제", "해제")
 }
 
+private enum class ListMaskMode(val label: String) {
+    NONE("모두 보기"),
+    HIDE_MEANING("뜻 가리기"),
+    HIDE_JAPANESE("일본어 가리기")
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun VocabularyScreen(
@@ -159,6 +168,8 @@ fun VocabularyScreen(
     var showCreateWordbookDialog by rememberSaveable { mutableStateOf(false) }
     var pickerWordId by rememberSaveable { mutableStateOf<Long?>(null) }
     var isSearchFocused by remember { mutableStateOf(false) }
+    var maskMode by rememberSaveable { mutableStateOf(ListMaskMode.NONE) }
+    var revealedWordIds by remember { mutableStateOf(setOf<Long>()) }
 
     val editingWordbook = editingWordbookId?.let { id -> state.wordbooks.firstOrNull { it.id == id } }
     val deletingWordbook = deletingWordbookId?.let { id -> state.wordbooks.firstOrNull { it.id == id } }
@@ -235,7 +246,12 @@ fun VocabularyScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.imePadding()
+            )
+        },
         topBar = {
             TopAppBar(
                 title = {
@@ -250,6 +266,30 @@ fun VocabularyScreen(
                 },
                 actions = {
                     if (selectedTab == 0) {
+                        IconButton(
+                            onClick = {
+                                val next = when (maskMode) {
+                                    ListMaskMode.NONE -> ListMaskMode.HIDE_MEANING
+                                    ListMaskMode.HIDE_MEANING -> ListMaskMode.HIDE_JAPANESE
+                                    ListMaskMode.HIDE_JAPANESE -> ListMaskMode.NONE
+                                }
+                                maskMode = next
+                                revealedWordIds = emptySet()
+                                coroutineScope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar(
+                                        message = "목록 표시: ${next.label}",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = if (maskMode == ListMaskMode.NONE) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                                contentDescription = "목록 가리기 (${maskMode.label})",
+                                tint = if (maskMode == ListMaskMode.NONE) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+                            )
+                        }
                         IconButton(onClick = { showFilterDialog = true }) {
                             BadgedBox(
                                 badge = {
@@ -690,6 +730,15 @@ fun VocabularyScreen(
                                 word = word,
                                 isInWordbookFilter = inWordbookFilter,
                                 isInAnyWordbook = isInAnyWordbook,
+                                maskMode = maskMode,
+                                isRevealed = word.id in revealedWordIds,
+                                onToggleReveal = {
+                                    revealedWordIds = if (word.id in revealedWordIds) {
+                                        revealedWordIds - word.id
+                                    } else {
+                                        revealedWordIds + word.id
+                                    }
+                                },
                                 onClick = {
                                     if (state.filter.query.isNotBlank()) {
                                         viewModel.saveRecentSearch(state.filter.query)
@@ -771,7 +820,32 @@ fun VocabularyScreen(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
-                                        Text("${wb.wordCount}단어", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                        val wbPct = if (wb.wordCount > 0) (wb.memorizedCount * 100) / wb.wordCount else 0
+                                        Text(
+                                            text = if (wb.wordCount > 0) {
+                                                "${wb.wordCount}단어 · 암기 ${wb.memorizedCount} ($wbPct%)"
+                                            } else {
+                                                "0단어"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        if (wb.wordCount > 0) {
+                                            Spacer(Modifier.height(6.dp))
+                                            LinearProgressIndicator(
+                                                progress = { (wb.memorizedCount.toFloat() / wb.wordCount).coerceIn(0f, 1f) },
+                                                color = if (wb.memorizedCount >= wb.wordCount) {
+                                                    LocalKotobaColors.current.success
+                                                } else {
+                                                    MaterialTheme.colorScheme.primary
+                                                },
+                                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(6.dp)
+                                                    .clip(RoundedCornerShape(999.dp))
+                                            )
+                                        }
                                     }
                                     IconButton(
                                         onClick = { onStartWordbookStudy(wb.id, wb.name) },
@@ -1122,6 +1196,9 @@ private fun WordListRow(
     word: WordWithState,
     isInWordbookFilter: Boolean,
     isInAnyWordbook: Boolean,
+    maskMode: ListMaskMode,
+    isRevealed: Boolean,
+    onToggleReveal: () -> Unit,
     onClick: () -> Unit,
     onSpeak: () -> Unit,
     onWordbookAction: () -> Unit,
@@ -1130,6 +1207,8 @@ private fun WordListRow(
 ) {
     val jpFont = LocalJapaneseFontFamily.current
     val successColor = LocalKotobaColors.current.success
+    val hideJapanese = maskMode == ListMaskMode.HIDE_JAPANESE && !isRevealed
+    val hideMeaning = maskMode == ListMaskMode.HIDE_MEANING && !isRevealed
 
     ElevatedCard(
         shape = RoundedCornerShape(14.dp),
@@ -1145,35 +1224,85 @@ private fun WordListRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = word.expression,
-                        fontSize = 18.sp,
-                        fontFamily = jpFont,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.align(Alignment.CenterVertically)
-                    )
-                    if (word.reading != word.expression) {
+                if (hideJapanese) {
+                    Surface(
+                        onClick = onToggleReveal,
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.heightIn(min = 32.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.CenterStart,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "일본어 · 탭하여 확인",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = if (maskMode == ListMaskMode.HIDE_JAPANESE) {
+                            Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(onClick = onToggleReveal)
+                        } else Modifier
+                    ) {
                         Text(
-                            text = word.reading,
-                            fontSize = 13.sp,
+                            text = word.expression,
+                            fontSize = 18.sp,
                             fontFamily = jpFont,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.align(Alignment.CenterVertically)
                         )
+                        if (word.reading != word.expression) {
+                            Text(
+                                text = word.reading,
+                                fontSize = 13.sp,
+                                fontFamily = jpFont,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(3.dp))
-                Text(
-                    text = word.meaning,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (hideMeaning) {
+                    Surface(
+                        onClick = onToggleReveal,
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.heightIn(min = 30.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.CenterStart,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "뜻 · 탭하여 확인",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = word.meaning,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = if (maskMode == ListMaskMode.HIDE_MEANING) {
+                            Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(onClick = onToggleReveal)
+                        } else Modifier
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
