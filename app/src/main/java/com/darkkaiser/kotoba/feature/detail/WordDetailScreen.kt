@@ -606,7 +606,7 @@ fun WordDetailScreen(
                         onValueChange = { exJa = it.replace('\n', ' ').replace('\r', ' ') },
                         label = { Text("일본어 예문 ({한자|가나} 지원)") },
                         placeholder = { Text("예: {図書館|としょかん}で{勉強|べんきょう}します。") },
-                        singleLine = true,
+                        maxLines = 3,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                         modifier = Modifier.fillMaxWidth()
@@ -638,7 +638,7 @@ fun WordDetailScreen(
                         onValueChange = { exKo = it.replace('\n', ' ').replace('\r', ' ') },
                         label = { Text("한국어 해석") },
                         placeholder = { Text("예: 도서관에서 공부합니다.") },
-                        singleLine = true,
+                        maxLines = 3,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(
                             onDone = {

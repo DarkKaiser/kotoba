@@ -433,7 +433,7 @@ fun WordEditorDialog(
                         onValueChange = { exJa = it.replace('\n', ' ').replace('\r', ' ') },
                         label = { Text("예문 일본어 (선택 · {한자|가나} 지원)") },
                         placeholder = { Text("예: {図書館|としょかん}で{勉強|べんきょう}します。") },
-                        singleLine = true,
+                        maxLines = 3,
                         isError = missingExJa,
                         supportingText = if (missingExJa) {
                             { Text("예문을 저장하려면 일본어와 한국어 뜻을 모두 입력해 주세요.") }
@@ -469,7 +469,7 @@ fun WordEditorDialog(
                         onValueChange = { exKo = it.replace('\n', ' ').replace('\r', ' ') },
                         label = { Text("예문 한국어 뜻 (선택)") },
                         placeholder = { Text("예: 도서관에서 공부합니다.") },
-                        singleLine = true,
+                        maxLines = 3,
                         isError = missingExKo,
                         supportingText = if (missingExKo) {
                             { Text("예문을 저장하려면 일본어와 한국어 뜻을 모두 입력해 주세요.") }

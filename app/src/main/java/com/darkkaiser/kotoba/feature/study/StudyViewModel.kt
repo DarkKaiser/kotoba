@@ -316,11 +316,17 @@ class StudyViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StudyUiState())
 
     fun selectScope(scope: StudyScope) {
+        // 알림·다른 탭에서 명시적으로 범위를 지정한 경우 이후 초기 복원 로직이 덮어쓰지 않도록 표시
+        restoredInitialScope = true
+        restoredInitialPosition = true
         selectedScope.value = scope
         pendingRandomStartScope = scope
         currentIndex.value = 0
         isRevealed.value = false
         historyStack.clear()
+        scope.toPreferenceKey()?.let { key ->
+            viewModelScope.launch { prefsRepo.saveLastStudyScope(key) }
+        }
     }
 
     private fun pickRandomStartIndex(deck: List<WordWithState>, scope: StudyScope): Int {
