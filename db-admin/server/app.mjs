@@ -8,7 +8,7 @@ import { exportAndroidAssets } from '../scripts/export_android_assets.mjs';
 const VALID_JLPT = new Set(['N5', 'N4', 'N3', 'N2', 'N1', 'NONE']);
 const VALID_MASTER_ID_RE = /^[A-Za-z0-9_-]+$/;
 const KANJI_CHAR_RE = /[\u4e00-\u9faf\u3400-\u4dbf]/;
-const SINGLE_HANJA_RE = /^[\p{Script=Han}\u3005]$/u;
+const SINGLE_HANJA_RE = /^[\u4e00-\u9faf\u3400-\u4dbf]$/;
 const KANA_CHAR_RE = /^[\u3040-\u309f\u30a0-\u30ff]$/;
 
 function buildWordRubySnippet(expr, read) {

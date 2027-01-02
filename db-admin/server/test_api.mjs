@@ -1148,7 +1148,7 @@ try {
   await req(`/api/words/${catId}?hard=1`, { method: 'DELETE' });
   await req(`/api/words/${nextExplicitId}?hard=1`, { method: 'DELETE' });
 
-  // 57. Reject non-hanja characters (including '/') in POST /api/hanja and POST /api/import/hanja/json
+  // 57. Reject non-hanja or unsupported characters (including '/', '々', compatibility ideographs) in hanja APIs
   const badHanjaSlash = await req('/api/hanja', {
     method: 'POST',
     body: JSON.stringify({ character: '/', korean_meaning: '슬래시' }),
@@ -1161,6 +1161,12 @@ try {
   });
   assert.equal(badHanjaAscii.status, 400);
 
+  const badHanjaRepeat = await req('/api/hanja', {
+    method: 'POST',
+    body: JSON.stringify({ character: '々', korean_meaning: '반복 기호' }),
+  });
+  assert.equal(badHanjaRepeat.status, 400);
+
   const badHanjaImport = await req('/api/import/hanja/json', {
     method: 'POST',
     body: JSON.stringify({
@@ -1168,12 +1174,14 @@ try {
       items: [
         { character: '/', korean_meaning: '슬래시' },
         { character: 'あ', korean_meaning: '히라가나' },
+        { character: '々', korean_meaning: '반복 기호' },
+        { character: '\uF929', korean_meaning: '호환 한자' },
       ],
     }),
   });
   assert.equal(badHanjaImport.status, 200);
   assert.equal(badHanjaImport.json.inserted, 0);
-  assert.equal(badHanjaImport.json.skippedWords.length, 2);
+  assert.equal(badHanjaImport.json.skippedWords.length, 4);
 
   // Encoded slash stays unmatched on route regex instead of collapsing into /api/hanja//
   const encodedSlashGet = await req('/api/hanja/%2F');

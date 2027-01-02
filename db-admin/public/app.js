@@ -2259,7 +2259,19 @@ function renderExamples(examples) {
             if (state.activeTab === 'audit') await loadAudit();
           }
           if (shouldMoveNext) {
-            await moveDrawerWord(1, { skipDirtyCheck: true });
+            if (hasUnsavedExampleDraft()) {
+              const discardDraft = await openConfirmModal({
+                title: '미저장 예문 확인',
+                message: '수정 중인 예문은 저장되었습니다.\n작성 중인 새 예문 초안은 아직 저장되지 않았습니다. 버리고 다음 단어로 이동할까요?',
+                confirmLabel: '버리고 이동',
+                danger: true,
+              });
+              if (discardDraft) {
+                await moveDrawerWord(1, { skipDirtyCheck: true });
+              }
+            } else {
+              await moveDrawerWord(1, { skipDirtyCheck: true });
+            }
           }
         } catch (err) {
           showToast(err.message, true);
@@ -3984,6 +3996,12 @@ document.getElementById('newExampleForm').addEventListener('submit', async e => 
       if (wordPayload) showToast('상단 단어의 표기, 읽기, 뜻을 모두 입력하세요.', true);
       return;
     }
+  }
+  if (!(await confirmDiscardExampleEdit())) return;
+  if (!state.editingWordId || state.isSavingExample) return;
+  if (state.editingExampleId !== null) {
+    state.editingExampleId = null;
+    updateDirtyBadge();
   }
   const btn = document.getElementById('btnAddExample');
   const nextBtn = document.getElementById('btnAddExampleAndNext');
