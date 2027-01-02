@@ -275,6 +275,12 @@ fun WordEditorDialog(
         )
     }
 
+    val initialPosCsv = remember(dialogKey) {
+        if (editingWord != null) PartOfSpeech.parseList(editingWord.posCodes).joinToString(",") { it.code }
+        else PartOfSpeech.NOUN.code
+    }
+    var showDiscardConfirm by remember { mutableStateOf(false) }
+
     val selectedJlpt = JlptLevel.fromCode(selectedJlptCode)
     val selectedPos = PartOfSpeech.parseList(selectedPosCsv).toSet()
     val hasPartialExample = !isEditing && (exJa.isNotBlank() xor exKo.isNotBlank())
@@ -286,11 +292,17 @@ fun WordEditorDialog(
         expression != editingWord?.expression.orEmpty() ||
             reading != editingWord?.reading.orEmpty() ||
             meaning != editingWord?.meaning.orEmpty() ||
-            memo != editingWord?.personalMemo.orEmpty()
+            memo != editingWord?.personalMemo.orEmpty() ||
+            (!isMasterWord && selectedJlptCode != (editingWord?.jlptLevel ?: JlptLevel.NONE.code)) ||
+            (!isMasterWord && selectedPosCsv != initialPosCsv)
+    }
+
+    val requestDismiss = {
+        if (hasChanges) showDiscardConfirm = true else onDismiss()
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = requestDismiss,
         properties = DialogProperties(dismissOnClickOutside = !hasChanges),
         title = {
             Text(
@@ -479,7 +491,37 @@ fun WordEditorDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("취소") }
+            TextButton(onClick = requestDismiss) { Text("취소") }
+        }
+    )
+
+    if (showDiscardConfirm) {
+        DiscardChangesDialog(
+            onKeepEditing = { showDiscardConfirm = false },
+            onDiscard = {
+                showDiscardConfirm = false
+                onDismiss()
+            }
+        )
+    }
+}
+
+@Composable
+fun DiscardChangesDialog(
+    onKeepEditing: () -> Unit,
+    onDiscard: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onKeepEditing,
+        title = { Text("작성 중인 내용을 버릴까요?") },
+        text = { Text("저장하지 않은 변경사항은 사라집니다.") },
+        confirmButton = {
+            TextButton(onClick = onDiscard) {
+                Text("버리기", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onKeepEditing) { Text("계속 작성") }
         }
     )
 }

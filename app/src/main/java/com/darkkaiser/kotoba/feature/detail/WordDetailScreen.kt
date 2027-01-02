@@ -79,6 +79,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.darkkaiser.kotoba.core.furigana.FuriganaParser
 import com.darkkaiser.kotoba.core.model.PartOfSpeech
 import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
+import com.darkkaiser.kotoba.ui.components.DiscardChangesDialog
 import com.darkkaiser.kotoba.ui.components.FuriganaText
 import com.darkkaiser.kotoba.ui.components.JlptBadge
 import com.darkkaiser.kotoba.ui.components.SourceBadge
@@ -454,20 +455,30 @@ fun WordDetailScreen(
             }
 
             // 4. 후리가나 예문 섹션
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text("예문 (${state.examples.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = viewModel::toggleFurigana) {
-                        Text(if (state.prefs.showFuriganaInExamples) "후리가나 끄기" else "후리가나 켜기")
-                    }
+                Text(
+                    "예문 (${state.examples.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.CenterVertically)
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    FilterChip(
+                        selected = state.prefs.showFuriganaInExamples,
+                        onClick = viewModel::toggleFurigana,
+                        label = { Text("후리가나") }
+                    )
                     TextButton(onClick = { showAddExampleDialog = true }) {
                         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(2.dp))
-                        Text("예문 추가")
+                        Text("추가")
                     }
                 }
             }
@@ -562,9 +573,13 @@ fun WordDetailScreen(
     if (showAddExampleDialog) {
         var exJa by rememberSaveable { mutableStateOf("") }
         var exKo by rememberSaveable { mutableStateOf("") }
+        var showDiscardConfirm by remember { mutableStateOf(false) }
         val hasChanges = exJa.isNotBlank() || exKo.isNotBlank()
+        val requestDismiss = {
+            if (hasChanges) showDiscardConfirm = true else showAddExampleDialog = false
+        }
         AlertDialog(
-            onDismissRequest = { showAddExampleDialog = false },
+            onDismissRequest = requestDismiss,
             properties = DialogProperties(dismissOnClickOutside = !hasChanges),
             title = { Text("나만의 예문 추가") },
             text = {
@@ -631,9 +646,18 @@ fun WordDetailScreen(
                 ) { Text("추가") }
             },
             dismissButton = {
-                TextButton(onClick = { showAddExampleDialog = false }) { Text("취소") }
+                TextButton(onClick = requestDismiss) { Text("취소") }
             }
         )
+        if (showDiscardConfirm) {
+            DiscardChangesDialog(
+                onKeepEditing = { showDiscardConfirm = false },
+                onDiscard = {
+                    showDiscardConfirm = false
+                    showAddExampleDialog = false
+                }
+            )
+        }
     }
 
     pendingDeleteExampleId?.let { exId ->

@@ -9,6 +9,7 @@ import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
 import com.darkkaiser.kotoba.core.tts.TtsSpeakResult
 import com.darkkaiser.kotoba.data.local.dao.WordWithState
 import com.darkkaiser.kotoba.data.local.dao.WordbookSummary
+import com.darkkaiser.kotoba.data.preferences.UserPreferences
 import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
 import com.darkkaiser.kotoba.data.repository.KotobaRepository
 import com.darkkaiser.kotoba.feature.detail.DetailNavigationHolder
@@ -25,6 +26,22 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+/**
+ * 히라가나·가타카나 상호 검색을 위해 가타카나(U+30A1..U+30F6)를 히라가나(U+3041..U+3096)로 정규화합니다.
+ */
+object KanaNormalizer {
+    fun normalize(input: String): String {
+        val sb = StringBuilder(input.length)
+        for (ch in input) {
+            sb.append(
+                if (ch in '\u30A1'..'\u30F6') (ch.code - 0x60).toChar()
+                else ch.lowercaseChar()
+            )
+        }
+        return sb.toString()
+    }
+}
 
 enum class TargetFilter(val label: String) { ALL("전체"), TARGET_ONLY("암기대상"), NON_TARGET_ONLY("비대상") }
 enum class MemorizedFilter(val label: String) { ALL("전체"), MEMORIZED_ONLY("암기완료"), UNMEMORIZED_ONLY("미암기") }
@@ -56,6 +73,7 @@ data class VocabularyUiState(
     val wordbooks: List<WordbookSummary> = emptyList(),
     val wordbookWordIds: Set<Long> = emptySet(),
     val activeWordbookName: String? = null,
+    val recentSearches: List<String> = emptyList(),
     val snackbarEvent: VocabularySnackbar? = null
 )
 
@@ -93,7 +111,8 @@ class VocabularyViewModel @Inject constructor(
         repository.observeAllWordIdsInAnyWordbook(),
         filterState,
         activeWordbookIds,
-        snackbarEvent
+        snackbarEvent,
+        prefsRepo.preferencesFlow
     ) { arr ->
         @Suppress("UNCHECKED_CAST")
         val allWords = arr[0] as List<WordWithState>
@@ -105,8 +124,9 @@ class VocabularyViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val wbIds = arr[4] as List<Long>?
         val snack = arr[5] as VocabularySnackbar?
+        val prefs = arr[6] as UserPreferences
         val wbSet = wbIds?.toSet()
-        val q = filter.query.trim().lowercase()
+        val q = KanaNormalizer.normalize(filter.query.trim())
         val selectedJlptCodes = filter.selectedJlpt.map { it.code }.toSet()
 
         val filtered = allWords.asSequence()
@@ -139,10 +159,10 @@ class VocabularyViewModel @Inject constructor(
             }
             .filter { w ->
                 if (q.isEmpty()) true
-                else w.expression.lowercase().contains(q) ||
-                    w.reading.lowercase().contains(q) ||
-                    w.meaning.lowercase().contains(q) ||
-                    w.personalMemo.lowercase().contains(q)
+                else KanaNormalizer.normalize(w.expression).contains(q) ||
+                    KanaNormalizer.normalize(w.reading).contains(q) ||
+                    KanaNormalizer.normalize(w.meaning).contains(q) ||
+                    KanaNormalizer.normalize(w.personalMemo).contains(q)
             }
             .toList()
 
@@ -166,12 +186,27 @@ class VocabularyViewModel @Inject constructor(
             wordbooks = wordbooks,
             wordbookWordIds = allWbWordIds,
             activeWordbookName = activeWbName,
+            recentSearches = prefs.recentSearches,
             snackbarEvent = snack
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), VocabularyUiState())
 
     fun updateQuery(query: String) {
         filterState.update { it.copy(query = query) }
+    }
+
+    fun saveRecentSearch(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch { prefsRepo.addRecentSearch(trimmed) }
+    }
+
+    fun removeRecentSearch(query: String) {
+        viewModelScope.launch { prefsRepo.removeRecentSearch(query) }
+    }
+
+    fun clearRecentSearches() {
+        viewModelScope.launch { prefsRepo.clearRecentSearches() }
     }
 
     fun updateFilter(transform: (VocabularyFilter) -> VocabularyFilter) {

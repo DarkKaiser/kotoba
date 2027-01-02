@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.BookmarkRemove
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FilterList
@@ -58,6 +59,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -87,6 +89,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -104,6 +107,7 @@ import com.darkkaiser.kotoba.core.model.WordSort
 import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
 import com.darkkaiser.kotoba.data.local.dao.WordWithState
 import com.darkkaiser.kotoba.data.local.dao.WordbookSummary
+import com.darkkaiser.kotoba.ui.components.DiscardChangesDialog
 import com.darkkaiser.kotoba.ui.components.EmptyStateView
 import com.darkkaiser.kotoba.ui.components.JlptBadge
 import com.darkkaiser.kotoba.ui.components.SourceBadge
@@ -151,6 +155,7 @@ fun VocabularyScreen(
     var pendingBulkAction by remember { mutableStateOf<BulkAction?>(null) }
     var showCreateWordbookDialog by rememberSaveable { mutableStateOf(false) }
     var pickerWordId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var isSearchFocused by remember { mutableStateOf(false) }
 
     val editingWordbook = editingWordbookId?.let { id -> state.wordbooks.firstOrNull { it.id == id } }
     val deletingWordbook = deletingWordbookId?.let { id -> state.wordbooks.firstOrNull { it.id == id } }
@@ -392,6 +397,7 @@ fun VocabularyScreen(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(
                         onSearch = {
+                            viewModel.saveRecentSearch(state.filter.query)
                             focusManager.clearFocus()
                             keyboardController?.hide()
                         }
@@ -400,7 +406,44 @@ fun VocabularyScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .onFocusChanged { isSearchFocused = it.isFocused }
                 )
+
+                // 최근 검색어 칩 (검색창 포커스 + 빈 검색어일 때 노출)
+                if (isSearchFocused && state.filter.query.isBlank() && state.recentSearches.isNotEmpty()) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        items(state.recentSearches, key = { it }) { recent ->
+                            InputChip(
+                                selected = false,
+                                onClick = {
+                                    viewModel.updateQuery(recent)
+                                    viewModel.saveRecentSearch(recent)
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                },
+                                label = { Text(recent, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                trailingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = "최근 검색어 삭제",
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .clickable { viewModel.removeRecentSearch(recent) }
+                                    )
+                                }
+                            )
+                        }
+                        item {
+                            TextButton(onClick = viewModel::clearRecentSearches) {
+                                Text("전체 삭제", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
 
                 // 원탭 JLPT 급수 퀵 필터 바 (키보드 열림 시 결과 가시 영역 확보를 위해 접음)
                 if (!isImeVisible) {
@@ -553,7 +596,12 @@ fun VocabularyScreen(
                                 word = word,
                                 isInWordbookFilter = inWordbookFilter,
                                 isInAnyWordbook = isInAnyWordbook,
-                                onClick = { onOpenDetail(viewModel.prepareDetailNavigation(word.id)) },
+                                onClick = {
+                                    if (state.filter.query.isNotBlank()) {
+                                        viewModel.saveRecentSearch(state.filter.query)
+                                    }
+                                    onOpenDetail(viewModel.prepareDetailNavigation(word.id))
+                                },
                                 onSpeak = { viewModel.speak(word) },
                                 onWordbookAction = {
                                     if (inWordbookFilter) {
@@ -887,17 +935,23 @@ fun VocabularyScreen(
         val dialogKey = target?.id
         var name by rememberSaveable(dialogKey) { mutableStateOf(target?.name.orEmpty()) }
         var desc by rememberSaveable(dialogKey) { mutableStateOf(target?.description.orEmpty()) }
+        var showDiscardConfirm by remember { mutableStateOf(false) }
         val hasChanges = if (target == null) {
             name.isNotBlank() || desc.isNotBlank()
         } else {
             name != target.name || desc != target.description
         }
-
-        AlertDialog(
-            onDismissRequest = {
+        val requestDismiss = {
+            if (hasChanges) {
+                showDiscardConfirm = true
+            } else {
                 showCreateWordbookDialog = false
                 editingWordbookId = null
-            },
+            }
+        }
+
+        AlertDialog(
+            onDismissRequest = requestDismiss,
             properties = DialogProperties(dismissOnClickOutside = !hasChanges),
             title = { Text(if (target == null) "새 단어장 만들기" else "단어장 수정") },
             text = {
@@ -943,12 +997,20 @@ fun VocabularyScreen(
                 ) { Text("저장") }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    showCreateWordbookDialog = false
-                    editingWordbookId = null
-                }) { Text("취소") }
+                TextButton(onClick = requestDismiss) { Text("취소") }
             }
         )
+
+        if (showDiscardConfirm) {
+            DiscardChangesDialog(
+                onKeepEditing = { showDiscardConfirm = false },
+                onDiscard = {
+                    showDiscardConfirm = false
+                    showCreateWordbookDialog = false
+                    editingWordbookId = null
+                }
+            )
+        }
     }
 }
 

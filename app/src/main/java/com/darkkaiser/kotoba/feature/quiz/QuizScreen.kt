@@ -2,6 +2,7 @@ package com.darkkaiser.kotoba.feature.quiz
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,16 +14,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -44,6 +48,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -66,6 +71,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -97,6 +103,7 @@ fun QuizScreen(
     val errorColor = extendedColors.error
     var showExitConfirmDialog by remember { mutableStateOf(false) }
     var showWordbookDialog by remember { mutableStateOf(false) }
+    var showWrongWordbookDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.phase) {
         onPlayingChanged(state.phase == QuizPhase.PLAYING)
@@ -161,106 +168,119 @@ fun QuizScreen(
     ) { innerPadding ->
         when (state.phase) {
             QuizPhase.SETUP -> {
+                val effectiveCount = state.availableWordCount.coerceAtMost(state.questionCount)
+                val infoText = when {
+                    state.totalVisibleWordCount < 4 -> "퀴즈를 시작하려면 최소 4개 이상의 단어가 필요합니다."
+                    state.availableWordCount == 0 -> "선택한 범위에 출제할 단어가 없습니다."
+                    else -> "선택 범위 단어: ${state.availableWordCount}개 (실제 출제: ${effectiveCount}문제)"
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                    Text("출제 범위", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(
-                            selected = state.selectedScope == QuizScope.AllTargets,
-                            onClick = { viewModel.selectScope(QuizScope.AllTargets) },
-                            label = { Text("전체 암기대상") }
-                        )
-                        FilterChip(
-                            selected = state.selectedScope == QuizScope.Unmemorized,
-                            onClick = { viewModel.selectScope(QuizScope.Unmemorized) },
-                            label = { Text("미암기 단어") }
-                        )
-                        JlptLevel.graded.forEach { lv ->
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp)
+                    ) {
+                        Text("출제 범위", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             FilterChip(
-                                selected = state.selectedScope == QuizScope.Jlpt(lv),
-                                onClick = { viewModel.selectScope(QuizScope.Jlpt(lv)) },
-                                label = { Text("JLPT ${lv.label}") }
+                                selected = state.selectedScope == QuizScope.AllTargets,
+                                onClick = { viewModel.selectScope(QuizScope.AllTargets) },
+                                label = { Text("전체 암기대상") }
                             )
-                        }
-                        state.wordbooks.forEach { wb ->
                             FilterChip(
-                                selected = state.selectedScope == QuizScope.Wordbook(wb.id, wb.name),
-                                onClick = { viewModel.selectScope(QuizScope.Wordbook(wb.id, wb.name)) },
-                                label = { Text("${wb.name} (${wb.wordCount})") }
+                                selected = state.selectedScope == QuizScope.Unmemorized,
+                                onClick = { viewModel.selectScope(QuizScope.Unmemorized) },
+                                label = { Text("미암기 단어") }
                             )
+                            JlptLevel.graded.forEach { lv ->
+                                FilterChip(
+                                    selected = state.selectedScope == QuizScope.Jlpt(lv),
+                                    onClick = { viewModel.selectScope(QuizScope.Jlpt(lv)) },
+                                    label = { Text("JLPT ${lv.label}") }
+                                )
+                            }
+                            state.wordbooks.forEach { wb ->
+                                FilterChip(
+                                    selected = state.selectedScope == QuizScope.Wordbook(wb.id, wb.name),
+                                    onClick = { viewModel.selectScope(QuizScope.Wordbook(wb.id, wb.name)) },
+                                    label = { Text("${wb.name} (${wb.wordCount})") }
+                                )
+                            }
                         }
-                    }
 
-                    Text("퀴즈 유형", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        QuizType.entries.forEach { type ->
-                            val selected = state.selectedType == type
-                            OutlinedCard(
-                                onClick = { viewModel.selectType(type) },
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(
-                                    width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                ),
-                                colors = CardDefaults.outlinedCardColors(
-                                    containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                                    else MaterialTheme.colorScheme.surfaceContainerHigh
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
-                                    Text(type.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                    Text(type.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("퀴즈 유형", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            QuizType.entries.forEach { type ->
+                                val selected = state.selectedType == type
+                                OutlinedCard(
+                                    onClick = { viewModel.selectType(type) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(
+                                        width = if (selected) 2.dp else 1.dp,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                    ),
+                                    colors = CardDefaults.outlinedCardColors(
+                                        containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                                        else MaterialTheme.colorScheme.surfaceContainerHigh
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(14.dp)) {
+                                        Text(type.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        Text(type.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
+                            }
+                        }
+
+                        Text("문항 수", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(10, 20, 30, 50).forEach { cnt ->
+                                FilterChip(
+                                    selected = state.questionCount == cnt,
+                                    onClick = { viewModel.selectCount(cnt) },
+                                    label = { Text("${cnt}문제") }
+                                )
                             }
                         }
                     }
 
-                    Text("문항 수", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf(10, 20, 30, 50).forEach { cnt ->
-                            FilterChip(
-                                selected = state.questionCount == cnt,
-                                onClick = { viewModel.selectCount(cnt) },
-                                label = { Text("${cnt}문제") }
+                    Surface(tonalElevation = 2.dp) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = infoText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (state.canStartQuiz) MaterialTheme.colorScheme.onSurfaceVariant else errorColor,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
                             )
+                            Button(
+                                onClick = { viewModel.startQuiz() },
+                                enabled = state.canStartQuiz,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                            ) {
+                                Icon(Icons.Outlined.PlayArrow, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("퀴즈 시작하기", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
-                    }
-
-                    Spacer(Modifier.height(2.dp))
-                    val effectiveCount = state.availableWordCount.coerceAtMost(state.questionCount)
-                    val infoText = when {
-                        state.totalVisibleWordCount < 4 -> "퀴즈를 시작하려면 최소 4개 이상의 단어가 필요합니다."
-                        state.availableWordCount == 0 -> "선택한 범위에 출제할 단어가 없습니다."
-                        else -> "선택 범위 단어: ${state.availableWordCount}개 (실제 출제: ${effectiveCount}문제)"
-                    }
-                    Text(
-                        text = infoText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (state.canStartQuiz) MaterialTheme.colorScheme.onSurfaceVariant else errorColor,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Button(
-                        onClick = { viewModel.startQuiz() },
-                        enabled = state.canStartQuiz,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp)
-                    ) {
-                        Icon(Icons.Outlined.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("퀴즈 시작하기", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -278,7 +298,6 @@ fun QuizScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
                     Column(
@@ -568,6 +587,14 @@ fun QuizScreen(
                                 Text("오답 다시 풀기", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
+                        OutlinedButton(
+                            onClick = { showWrongWordbookDialog = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Outlined.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("오답 단어장에 담기")
+                        }
 
                         state.wrongWords.distinctBy { it.id }.forEach { w ->
                             Surface(
@@ -630,6 +657,94 @@ fun QuizScreen(
             onToggle = viewModel::toggleWordbook,
             onCreateWordbook = viewModel::createWordbookAndAdd,
             onDismiss = { showWordbookDialog = false }
+        )
+    }
+
+    if (showWrongWordbookDialog) {
+        val uniqueWrongCount = state.wrongWords.distinctBy { it.id }.size
+        var newWordbookName by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showWrongWordbookDialog = false },
+            title = { Text("오답 (${uniqueWrongCount}개) 단어장에 담기") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (state.wordbooks.isEmpty()) {
+                        Text(
+                            "아직 만든 단어장이 없습니다. 아래에서 새 단어장을 만들어 바로 담아 보세요.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 220.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            state.wordbooks.forEach { wb ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            viewModel.addWrongWordsToWordbook(wb.id, wb.name)
+                                            showWrongWordbookDialog = false
+                                        }
+                                ) {
+                                    Text(
+                                        "${wb.name} (${wb.wordCount}단어)",
+                                        modifier = Modifier.padding(12.dp),
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = newWordbookName,
+                            onValueChange = { newWordbookName = it },
+                            placeholder = { Text("새 단어장 이름") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = {
+                                if (newWordbookName.isNotBlank()) {
+                                    viewModel.createWordbookAndAddWrongWords(newWordbookName)
+                                    showWrongWordbookDialog = false
+                                }
+                            }),
+                            modifier = Modifier.weight(1f)
+                        )
+                        val canCreate = newWordbookName.isNotBlank()
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (canCreate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clickable(enabled = canCreate) {
+                                    viewModel.createWordbookAndAddWrongWords(newWordbookName)
+                                    showWrongWordbookDialog = false
+                                }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Outlined.Add,
+                                    contentDescription = "생성 후 담기",
+                                    tint = if (canCreate) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showWrongWordbookDialog = false }) { Text("닫기") }
+            }
         )
     }
 

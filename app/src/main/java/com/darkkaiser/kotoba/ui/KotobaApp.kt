@@ -57,6 +57,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -305,19 +306,35 @@ fun KotobaApp(
             composable(
                 route = "detail/{wordId}",
                 arguments = listOf(navArgument("wordId") { type = NavType.LongType })
-            ) {
+            ) { entry ->
                 WordDetailScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = {
+                        if (entry.lifecycle.currentState == Lifecycle.State.RESUMED &&
+                            navController.currentBackStackEntry?.id == entry.id
+                        ) {
+                            navController.popBackStack()
+                        }
+                    },
                     onSearchHanja = { hanjaChar ->
                         openSearchQueryRequest = hanjaChar
                         // detail/{wordId}가 백스택에 남아 저장/복원되지 않도록 먼저 제거
-                        navController.popBackStack()
+                        if (navController.currentBackStackEntry?.id == entry.id) {
+                            navController.popBackStack()
+                        }
                         navigateToTab(MainTab.VOCABULARY)
                     }
                 )
             }
-            composable("settings") {
-                SettingsScreen(onBack = { navController.popBackStack() })
+            composable("settings") { entry ->
+                SettingsScreen(
+                    onBack = {
+                        if (entry.lifecycle.currentState == Lifecycle.State.RESUMED &&
+                            navController.currentBackStackEntry?.id == entry.id
+                        ) {
+                            navController.popBackStack()
+                        }
+                    }
+                )
             }
         }
     }

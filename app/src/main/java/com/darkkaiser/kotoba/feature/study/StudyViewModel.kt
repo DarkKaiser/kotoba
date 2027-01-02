@@ -245,6 +245,7 @@ class StudyViewModel @Inject constructor(
     }
 
     fun toggleReveal() {
+        if (uiState.value.prefs.showMeaningByDefault) return
         isRevealed.update { !it }
     }
 
@@ -456,6 +457,18 @@ class StudyViewModel @Inject constructor(
         }
     }
 
+    fun enableAllTargets() {
+        viewModelScope.launch {
+            val ids = repository.getAllVisibleWordsOnce()
+                .filter { !it.isTarget }
+                .map { it.id }
+            if (ids.isNotEmpty()) {
+                repository.bulkSetTarget(ids, isTarget = true)
+                snackbarEvent.value = StudySnackbar("전체 단어 ${ids.size}개를 암기대상으로 설정했습니다.")
+            }
+        }
+    }
+
     fun setMemorizeTarget(target: MemorizeTarget) {
         viewModelScope.launch { prefsRepo.setMemorizeTarget(target) }
     }
@@ -465,8 +478,14 @@ class StudyViewModel @Inject constructor(
     }
 
     fun toggleShowMeaning() {
-        val curr = uiState.value.prefs.showMeaningByDefault
-        viewModelScope.launch { prefsRepo.setShowMeaningByDefault(!curr) }
+        val next = !uiState.value.prefs.showMeaningByDefault
+        if (!next) {
+            isRevealed.value = false
+        }
+        viewModelScope.launch { prefsRepo.setShowMeaningByDefault(next) }
+        snackbarEvent.value = StudySnackbar(
+            if (next) "뜻 상시 표시를 켰습니다." else "뜻 상시 표시를 껐습니다."
+        )
     }
 
     fun prepareDetailNavigation(): Long? {

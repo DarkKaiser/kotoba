@@ -34,7 +34,33 @@ class QuizAndStreakTest {
             assertEquals(4, q.options.size)
             assertEquals(1, q.options.count { it.isCorrect })
             assertEquals(4, q.options.map { it.label }.toSet().size)
+            assertTrue(q.options.all { it.subLabel.isNotBlank() })
         }
+        val kanaWord = word(6, "テレビ", "テレビ", "텔레비전")
+        val listeningQuestions = QuizGenerator.generate(
+            pool + kanaWord,
+            pool + kanaWord,
+            QuizType.LISTENING_TO_MEANING,
+            count = 5,
+            random = Random(7)
+        )
+        assertTrue(listeningQuestions.all { q -> q.options.all { it.subLabel.isNotBlank() } })
+    }
+
+    @Test
+    fun kanaNormalizerMatchesHiraganaAndKatakana() {
+        assertEquals(
+            com.darkkaiser.kotoba.feature.vocabulary.KanaNormalizer.normalize("コーヒー"),
+            com.darkkaiser.kotoba.feature.vocabulary.KanaNormalizer.normalize("こーひー")
+        )
+        assertEquals(
+            com.darkkaiser.kotoba.feature.vocabulary.KanaNormalizer.normalize("テレビ"),
+            com.darkkaiser.kotoba.feature.vocabulary.KanaNormalizer.normalize("てれび")
+        )
+        assertEquals(
+            "abc",
+            com.darkkaiser.kotoba.feature.vocabulary.KanaNormalizer.normalize("ABC")
+        )
     }
 
     @Test

@@ -17,12 +17,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -222,9 +225,11 @@ fun StudyScreen(
                 },
                 actions = {
                     IconButton(onClick = { viewModel.toggleShowMeaning() }) {
+                        val alwaysShow = state.prefs.showMeaningByDefault
                         Icon(
-                            imageVector = if (state.prefs.showMeaningByDefault) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
-                            contentDescription = "뜻 상시 표시"
+                            imageVector = if (alwaysShow) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                            contentDescription = if (alwaysShow) "뜻 상시 표시 켜짐" else "뜻 상시 표시 꺼짐",
+                            tint = if (alwaysShow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     IconButton(onClick = onOpenSettings) {
@@ -362,10 +367,12 @@ fun StudyScreen(
             if (word == null) {
                 val jlptScope = state.scope as? StudyScope.Jlpt
                 val hasNonTargetInJlpt = jlptScope != null && state.nonTargetCountInScope > 0
+                val hasNonTargetInAll = state.scope is StudyScope.AllTargets && state.nonTargetCountInScope > 0
                 EmptyStateView(
                     title = when {
                         state.scope is StudyScope.SrsDue -> "오늘 복습할 단어가 없습니다!"
                         hasNonTargetInJlpt -> "${jlptScope.label} 암기대상 단어가 없습니다"
+                        hasNonTargetInAll -> "암기대상으로 설정된 단어가 없습니다"
                         else -> "암기할 단어가 없습니다"
                     },
                     subtitle = when {
@@ -373,19 +380,22 @@ fun StudyScreen(
                             "모든 SRS 복습을 마쳤습니다. 전체 암기대상이나 급수별 학습을 진행해 보세요."
                         hasNonTargetInJlpt ->
                             "${jlptScope.label} 단어 ${state.nonTargetCountInScope}개가 현재 모두 '암기 비대상'으로 설정되어 있습니다."
+                        hasNonTargetInAll ->
+                            "전체 단어 ${state.nonTargetCountInScope}개가 현재 모두 '암기 비대상'으로 설정되어 있습니다."
                         else ->
                             "단어장 탭에서 암기 대상 단어를 설정하거나 새 단어를 추가해 보세요."
                     },
                     actionLabel = when {
                         hasNonTargetInJlpt -> "${jlptScope.level.label} 단어 암기대상으로 설정"
+                        hasNonTargetInAll -> "모든 단어 암기대상으로 설정"
                         state.scope !is StudyScope.AllTargets -> "전체 암기대상으로 전환"
                         else -> null
                     },
                     onAction = {
-                        if (hasNonTargetInJlpt) {
-                            viewModel.enableAllTargetsForCurrentJlpt()
-                        } else {
-                            viewModel.selectScope(StudyScope.AllTargets)
+                        when {
+                            hasNonTargetInJlpt -> viewModel.enableAllTargetsForCurrentJlpt()
+                            hasNonTargetInAll -> viewModel.enableAllTargets()
+                            else -> viewModel.selectScope(StudyScope.AllTargets)
                         }
                     },
                     modifier = Modifier.weight(1f)
@@ -743,6 +753,7 @@ fun StudyScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .height(IntrinsicSize.Min)
                                 .padding(horizontal = 16.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -777,7 +788,8 @@ fun StudyScreen(
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(52.dp)
+                                        .fillMaxHeight()
+                                        .heightIn(min = 52.dp)
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(

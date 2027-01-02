@@ -297,9 +297,33 @@ class QuizViewModel @Inject constructor(
 
     fun prepareCurrentDetailNavigation(): Long? {
         val q = internalState.value.currentQuestion ?: return null
-        val ids = internalState.value.questions.map { it.word.id }.distinct()
-        detailNavHolder.setWordSequence(ids)
+        // 진행 중 아직 출제되지 않은 다음 문항이 상세 화면 이전/다음 바로 노출되지 않도록 현재 단어만 전달
+        detailNavHolder.setWordSequence(listOf(q.word.id))
         return q.word.id
+    }
+
+    fun addWrongWordsToWordbook(wordbookId: Long, wordbookName: String) {
+        val wrongIds = internalState.value.wrongWords.map { it.id }.distinct()
+        if (wrongIds.isEmpty()) return
+        viewModelScope.launch {
+            repository.addWordsToWordbook(wordbookId, wrongIds)
+            internalState.update {
+                it.copy(snackbarEvent = QuizSnackbar("'$wordbookName' 단어장에 오답 ${wrongIds.size}개를 담았습니다."))
+            }
+        }
+    }
+
+    fun createWordbookAndAddWrongWords(name: String) {
+        val trimmed = name.trim()
+        val wrongIds = internalState.value.wrongWords.map { it.id }.distinct()
+        if (trimmed.isEmpty() || wrongIds.isEmpty()) return
+        viewModelScope.launch {
+            val wbId = repository.createWordbook(trimmed)
+            repository.addWordsToWordbook(wbId, wrongIds)
+            internalState.update {
+                it.copy(snackbarEvent = QuizSnackbar("'$trimmed' 단어장을 만들고 오답 ${wrongIds.size}개를 담았습니다."))
+            }
+        }
     }
 
     fun toggleWordbook(wordbookId: Long, add: Boolean) {

@@ -41,7 +41,8 @@ data class UserPreferences(
     val reminderMinute: Int = 0,
     val lastStudyPosition: Int = 0,
     val lastStudyOrder: MemorizeOrder = MemorizeOrder.RANDOM,
-    val appliedMasterVersion: Int = 0
+    val appliedMasterVersion: Int = 0,
+    val recentSearches: List<String> = emptyList()
 )
 
 @Singleton
@@ -68,6 +69,7 @@ class UserPreferencesRepository @Inject constructor(
         val LAST_STUDY_POS = intPreferencesKey("last_study_pos")
         val LAST_STUDY_ORDER = stringPreferencesKey("last_study_order")
         val APPLIED_MASTER_VERSION = intPreferencesKey("applied_master_version")
+        val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { p ->
@@ -90,7 +92,8 @@ class UserPreferencesRepository @Inject constructor(
             reminderMinute = p[Keys.REMINDER_MINUTE] ?: 0,
             lastStudyPosition = p[Keys.LAST_STUDY_POS] ?: 0,
             lastStudyOrder = p[Keys.LAST_STUDY_ORDER]?.let { runCatching { MemorizeOrder.valueOf(it) }.getOrNull() } ?: MemorizeOrder.RANDOM,
-            appliedMasterVersion = p[Keys.APPLIED_MASTER_VERSION] ?: 0
+            appliedMasterVersion = p[Keys.APPLIED_MASTER_VERSION] ?: 0,
+            recentSearches = decodeRecentSearches(p[Keys.RECENT_SEARCHES])
         )
     }
 
@@ -166,4 +169,30 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setAppliedMasterVersion(version: Int) {
         context.dataStore.edit { it[Keys.APPLIED_MASTER_VERSION] = version }
     }
+
+    suspend fun addRecentSearch(query: String, maxItems: Int = 8) {
+        val cleaned = query.replace('\n', ' ').replace('\r', ' ').trim()
+        if (cleaned.isEmpty()) return
+        context.dataStore.edit { p ->
+            val current = decodeRecentSearches(p[Keys.RECENT_SEARCHES])
+            val next = (listOf(cleaned) + current.filterNot { it.equals(cleaned, ignoreCase = true) })
+                .take(maxItems)
+            p[Keys.RECENT_SEARCHES] = next.joinToString("\n")
+        }
+    }
+
+    suspend fun removeRecentSearch(query: String) {
+        context.dataStore.edit { p ->
+            val next = decodeRecentSearches(p[Keys.RECENT_SEARCHES])
+                .filterNot { it == query }
+            p[Keys.RECENT_SEARCHES] = next.joinToString("\n")
+        }
+    }
+
+    suspend fun clearRecentSearches() {
+        context.dataStore.edit { it.remove(Keys.RECENT_SEARCHES) }
+    }
+
+    private fun decodeRecentSearches(raw: String?): List<String> =
+        raw?.split('\n')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
 }

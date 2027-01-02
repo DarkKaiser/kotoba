@@ -54,10 +54,16 @@ object QuizGenerator {
             if (distractors.size < 3) return@mapNotNull null
 
             val options = (listOf(answer) + distractors).map { w ->
+                val subLabel = when (quizType) {
+                    QuizType.MEANING_TO_EXPRESSION -> if (w.reading != w.expression) w.reading else ""
+                    QuizType.EXPRESSION_TO_MEANING,
+                    QuizType.READING_TO_MEANING,
+                    QuizType.LISTENING_TO_MEANING -> if (w.reading != w.expression) "${w.expression} (${w.reading})" else w.expression
+                }
                 QuizOption(
                     wordId = w.id,
                     label = optionLabel(w, quizType),
-                    subLabel = if (quizType == QuizType.MEANING_TO_EXPRESSION && w.reading != w.expression) w.reading else "",
+                    subLabel = subLabel,
                     isCorrect = w.id == answer.id
                 )
             }.shuffled(random)

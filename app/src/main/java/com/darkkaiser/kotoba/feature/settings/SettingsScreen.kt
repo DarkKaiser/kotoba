@@ -544,18 +544,7 @@ fun SettingsScreen(
         var useKeyboardInput by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { showTimePickerDialog = false },
-            title = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("알림 시각 직접 선택")
-                    TextButton(onClick = { useKeyboardInput = !useKeyboardInput }) {
-                        Text(if (useKeyboardInput) "시계로 입력" else "직접 입력")
-                    }
-                }
-            },
+            title = { Text("알림 시각 직접 선택") },
             text = {
                 Column(
                     modifier = Modifier
@@ -567,6 +556,13 @@ fun SettingsScreen(
                         TimeInput(state = timePickerState)
                     } else {
                         TimePicker(state = timePickerState)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    TextButton(
+                        onClick = { useKeyboardInput = !useKeyboardInput },
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text(if (useKeyboardInput) "시계로 입력" else "키보드로 직접 입력")
                     }
                 }
             },
