@@ -1604,10 +1604,7 @@ private fun VocabularyFilterBottomSheet(
                 Text("품사", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FilterChip(selected = pos == null, onClick = { pos = null }, label = { Text("전체") })
-                    listOf(
-                        PartOfSpeech.NOUN, PartOfSpeech.VERB, PartOfSpeech.ADJ_I,
-                        PartOfSpeech.ADJ_NA, PartOfSpeech.ADV, PartOfSpeech.EXPR, PartOfSpeech.OTHER
-                    ).forEach { p ->
+                    PartOfSpeech.entries.forEach { p ->
                         FilterChip(selected = pos == p, onClick = { pos = p }, label = { Text(p.labelKo) })
                     }
                 }

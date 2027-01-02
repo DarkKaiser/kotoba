@@ -399,10 +399,7 @@ fun WordEditorDialog(
 
                     Text("품사 (선택)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf(
-                            PartOfSpeech.NOUN, PartOfSpeech.VERB, PartOfSpeech.ADJ_I,
-                            PartOfSpeech.ADJ_NA, PartOfSpeech.ADV, PartOfSpeech.EXPR, PartOfSpeech.OTHER
-                        ).forEach { pos ->
+                        PartOfSpeech.entries.forEach { pos ->
                             val isSel = pos in selectedPos
                             FilterChip(
                                 selected = isSel,
