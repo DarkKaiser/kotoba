@@ -46,15 +46,25 @@ class KotobaRepository @Inject constructor(
 ) {
     private val dateFmt = DateTimeFormatter.ISO_LOCAL_DATE
     private val currentDateFlow = MutableStateFlow(LocalDate.now())
+    private val reviewClockFlow = MutableStateFlow(System.currentTimeMillis())
 
     private val activeDateFlow: Flow<LocalDate> = combine(
         currentDateFlow,
         studyLogDao.observeDistinctStudyDates().onStart { emit(emptyList()) }
     ) { _, _ -> LocalDate.now() }.distinctUntilChanged()
 
-    /** 자정 경과 후 화면 복귀 시 오늘 학습량·최근 7일 통계 쿼리를 즉시 갱신합니다. */
+    /** SRS 복습 예정 시각 비교를 위한 기준 시각(epoch ms) 스트림입니다. */
+    fun observeReviewClock(): Flow<Long> = reviewClockFlow
+
+    /** SRS 복습 범위 재진입 시 기준 시각을 즉시 현재 시각으로 갱신합니다. */
+    fun refreshReviewClock() {
+        reviewClockFlow.value = System.currentTimeMillis()
+    }
+
+    /** 자정 경과 후 화면 복귀 시 오늘 학습량·최근 7일 통계와 SRS 복습 기준 시각을 즉시 갱신합니다. */
     fun refreshTodayDate() {
         currentDateFlow.value = LocalDate.now()
+        reviewClockFlow.value = System.currentTimeMillis()
     }
 
     fun observeAllVisibleWords(): Flow<List<WordWithState>> = wordDao.observeAllVisibleWords()
@@ -112,9 +122,9 @@ class KotobaRepository @Inject constructor(
         }
     }
 
-    suspend fun setMemorized(wordId: Long, isMemorized: Boolean, mode: String = "FLASHCARD") {
+    suspend fun setMemorized(wordId: Long, isMemorized: Boolean, mode: String = "FLASHCARD"): Long? {
         val now = System.currentTimeMillis()
-        database.withTransaction {
+        return database.withTransaction {
             val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
             val nextCount = if (isMemorized && !current.isMemorized) current.memorizedCount + 1 else current.memorizedCount
             studyStateDao.upsert(
@@ -126,19 +136,28 @@ class KotobaRepository @Inject constructor(
             )
             if (isMemorized) {
                 recordStudyLog(wordId, mode, isCorrect = true, now = now)
+            } else {
+                null
             }
         }
     }
 
     suspend fun getStudyState(wordId: Long): UserStudyStateEntity? = studyStateDao.getByWordId(wordId)
 
-    suspend fun restoreStudyState(state: UserStudyStateEntity) {
-        studyStateDao.upsert(state)
+    suspend fun restoreStudyState(state: UserStudyStateEntity, undoLogId: Long? = null) {
+        database.withTransaction {
+            if (wordDao.getWordById(state.wordId) != null) {
+                studyStateDao.upsert(state)
+            }
+            if (undoLogId != null) {
+                studyLogDao.deleteById(undoLogId)
+            }
+        }
     }
 
-    suspend fun applySrsRating(wordId: Long, rating: SrsRating) {
+    suspend fun applySrsRating(wordId: Long, rating: SrsRating): Long {
         val now = System.currentTimeMillis()
-        database.withTransaction {
+        return database.withTransaction {
             val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
             val nextSrs = Sm2Scheduler.calculateNext(
                 current = SrsState(
@@ -172,8 +191,8 @@ class KotobaRepository @Inject constructor(
         recordStudyLog(wordId, "QUIZ", isCorrect = isCorrect, now = now)
     }
 
-    private suspend fun recordStudyLog(wordId: Long, mode: String, isCorrect: Boolean, now: Long) {
-        studyLogDao.insert(
+    private suspend fun recordStudyLog(wordId: Long, mode: String, isCorrect: Boolean, now: Long): Long {
+        return studyLogDao.insert(
             StudyLogEntity(
                 studyDate = LocalDate.now().format(dateFmt),
                 wordId = wordId,

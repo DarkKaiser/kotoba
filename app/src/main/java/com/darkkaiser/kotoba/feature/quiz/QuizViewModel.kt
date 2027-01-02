@@ -124,7 +124,8 @@ class QuizViewModel @Inject constructor(
         repository.observeAllVisibleWords(),
         selectedWordbookIds,
         currentWordWordbookIds,
-        quizPrefsFlow
+        quizPrefsFlow,
+        repository.observeReviewClock()
     ) { arr ->
         val state = arr[0] as QuizUiState
         @Suppress("UNCHECKED_CAST")
@@ -136,6 +137,7 @@ class QuizViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val currentWbIds = (arr[4] as List<Long>).toSet()
         val prefs = arr[5] as QuizPrefsSlice
+        val now = arr[6] as Long
 
         val wbSet = wbIds.toSet()
         val rawScope = state.selectedScope
@@ -150,7 +152,6 @@ class QuizViewModel @Inject constructor(
             rawScope
         }
 
-        val now = System.currentTimeMillis()
         val dueCount = allWords.count { it.isTarget && it.nextReviewAt in 1L..now }
         val available = when (effectiveScope) {
             QuizScope.AllTargets -> allWords.count { it.isTarget }
@@ -176,6 +177,9 @@ class QuizViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), QuizUiState())
 
     fun selectScope(scope: QuizScope) {
+        if (scope is QuizScope.SrsDue) {
+            repository.refreshReviewClock()
+        }
         internalState.update { it.copy(selectedScope = scope) }
     }
 

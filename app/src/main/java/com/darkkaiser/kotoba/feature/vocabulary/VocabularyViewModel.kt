@@ -283,14 +283,18 @@ class VocabularyViewModel @Inject constructor(
         }
         viewModelScope.launch {
             val prevState = repository.getStudyState(word.id)
-            repository.setMemorized(word.id, nextMemorized)
+            val createdLogId = repository.setMemorized(word.id, nextMemorized)
             if (willDisappear) {
                 snackbarEvent.value = VocabularySnackbar(
                     message = "'${word.expression}' " + if (nextMemorized) "암기완료 처리됨" else "미암기 처리됨",
                     undoAction = {
                         viewModelScope.launch {
-                            if (prevState != null) repository.restoreStudyState(prevState)
-                            else repository.setMemorized(word.id, word.isMemorized)
+                            val fallbackState = prevState ?: com.darkkaiser.kotoba.data.local.entity.UserStudyStateEntity(
+                                wordId = word.id,
+                                isTarget = word.isTarget,
+                                isMemorized = word.isMemorized
+                            )
+                            repository.restoreStudyState(fallbackState, createdLogId)
                         }
                     }
                 )

@@ -151,7 +151,7 @@ class SettingsViewModel @Inject constructor(
             isBackupBusy.value = true
             try {
                 val json = backupManager.exportToJson()
-                withContext(Dispatchers.IO) {
+                withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
                     val stream = runCatching { context.contentResolver.openOutputStream(uri, "wt") }.getOrNull()
                         ?: context.contentResolver.openOutputStream(uri)
                         ?: error("출력 스트림을 열 수 없습니다.")

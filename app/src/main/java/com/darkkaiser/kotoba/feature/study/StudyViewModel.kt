@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -92,7 +94,8 @@ data class StudySnackbar(
 private data class StudyUndoEntry(
     val prevIndex: Int,
     val prevState: UserStudyStateEntity,
-    val isSrs: Boolean
+    val isSrs: Boolean,
+    val logId: Long? = null
 )
 
 private data class DeckSnapshot(
@@ -176,8 +179,19 @@ class StudyViewModel @Inject constructor(
         memorizeOrderFlow,
         selectedScope,
         wordbookFilterIds,
-        repository.observeWordbookSummaries()
-    ) { allWords, memorizeOrder, rawScope, wbWordIds, wordbooks ->
+        repository.observeWordbookSummaries(),
+        repository.observeReviewClock()
+    ) { arr ->
+        @Suppress("UNCHECKED_CAST")
+        val allWords = arr[0] as List<WordWithState>
+        val memorizeOrder = arr[1] as MemorizeOrder
+        val rawScope = arr[2] as StudyScope
+        @Suppress("UNCHECKED_CAST")
+        val wbWordIds = arr[3] as List<Long>
+        @Suppress("UNCHECKED_CAST")
+        val wordbooks = arr[4] as List<WordbookSummary>
+        val now = arr[5] as Long
+
         val wbSet = wbWordIds.toSet()
         val scope = if (rawScope is StudyScope.Wordbook) {
             val matched = wordbooks.firstOrNull { it.id == rawScope.id }
@@ -190,7 +204,6 @@ class StudyViewModel @Inject constructor(
             rawScope
         }
 
-        val now = System.currentTimeMillis()
         val dueCount = allWords.count { it.isTarget && it.nextReviewAt in 1L..now }
 
         val scopedAll = when (scope) {
@@ -244,23 +257,96 @@ class StudyViewModel @Inject constructor(
         else flowOf(emptyList())
     }
 
+    // WhileSubscribed(5000)이 실제로 작동하도록 덱 보정·초기 위치 복원을 uiState 활성 구독 중에만 수행
+    private val deckSyncEffectFlow = combine(deckSnapshot, restoredInitialScope) { snap, scopeReady ->
+        snap to scopeReady
+    }.onEach { (snap, scopeReady) ->
+        if (!snap.isLoaded || !scopeReady) return@onEach
+
+        val rawScope = selectedScope.value
+        // 현재 선택된 범위로 계산된 스냅샷에서 보정(단어장 삭제·이름 변경)이 일어난 경우에만 반영
+        if (snap.requestedScope == rawScope && snap.scope != snap.requestedScope) {
+            selectedScope.value = snap.scope
+            if (snap.scope == StudyScope.AllTargets) {
+                currentIndex.value = 0
+                isRevealed.value = false
+                clearHistory()
+            }
+        }
+
+        if (!restoredInitialPosition &&
+            snap.requestedScope == selectedScope.value &&
+            snap.deck.isNotEmpty()
+        ) {
+            restoredInitialPosition = true
+            val savedScope = decodeStudyScope(initialPrefsSnapshot.lastStudyScopeKey, snap.wordbooks)
+            val targetIdx = if (snap.order != MemorizeOrder.RANDOM &&
+                snap.scope == savedScope &&
+                initialPrefsSnapshot.lastStudyOrder == snap.order
+            ) {
+                initialPrefsSnapshot.lastStudyPosition.coerceIn(0, snap.deck.lastIndex)
+            } else if (snap.order == MemorizeOrder.RANDOM) {
+                pickRandomStartIndex(snap.deck, snap.scope)
+            } else {
+                currentIndex.value.coerceIn(0, snap.deck.lastIndex)
+            }
+            if (targetIdx != currentIndex.value) {
+                currentIndex.value = targetIdx
+            }
+        }
+
+        if (pendingRandomStartScope == snap.scope && snap.deck.isNotEmpty()) {
+            pendingRandomStartScope = null
+            if (snap.order == MemorizeOrder.RANDOM) {
+                val targetIdx = pickRandomStartIndex(snap.deck, snap.scope)
+                if (targetIdx != currentIndex.value) {
+                    currentIndex.value = targetIdx
+                }
+            }
+        }
+
+        if (lastOrderApplied != null && lastOrderApplied != snap.order) {
+            currentIndex.value = if (snap.order == MemorizeOrder.RANDOM && snap.deck.isNotEmpty()) {
+                pickRandomStartIndex(snap.deck, snap.scope)
+            } else {
+                0
+            }
+            clearHistory()
+        }
+        lastOrderApplied = snap.order
+    }
+
+    private val goalNoticeFlow = combine(
+        repository.observeTodayStudyCount(),
+        prefsRepo.preferencesFlow.map { it.dailyGoal.coerceAtLeast(1) }.distinctUntilChanged()
+    ) { todayCount, dailyGoal ->
+        todayCount to dailyGoal
+    }.onStart {
+        // 다른 탭에서 목표를 이미 달성한 뒤 암기 탭으로 복귀했을 때 지연 스낵바가 뜨지 않도록 기준값 초기화
+        lastObservedTodayCount = null
+    }
+
     val uiState: StateFlow<StudyUiState> = combine(
-        deckSnapshot,
+        deckSyncEffectFlow,
         currentIndex,
         isRevealed,
         snackbarQueue,
-        repository.observeTodayStudyCount(),
+        goalNoticeFlow,
         currentWordWordbookIds,
         currentWordExamples,
         canGoBackHistoryFlow,
         prefsRepo.preferencesFlow
     ) { arr ->
-        val snap = arr[0] as DeckSnapshot
+        @Suppress("UNCHECKED_CAST")
+        val snap = (arr[0] as Pair<DeckSnapshot, Boolean>).first
         val rawIndex = arr[1] as Int
         val revealed = arr[2] as Boolean
         @Suppress("UNCHECKED_CAST")
         val snack = (arr[3] as List<StudySnackbar>).firstOrNull()
-        val todayCount = arr[4] as Int
+        @Suppress("UNCHECKED_CAST")
+        val goalPair = arr[4] as Pair<Int, Int>
+        val todayCount = goalPair.first
+        val dailyGoal = goalPair.second
         @Suppress("UNCHECKED_CAST")
         val wbIds = (arr[5] as List<Long>).toSet()
         @Suppress("UNCHECKED_CAST")
@@ -286,7 +372,14 @@ class StudyViewModel @Inject constructor(
             currentWordExamples = examples,
             canGoBackHistory = canGoBack,
             snackbarEvent = snack
-        )
+        ).also {
+            val prev = lastObservedTodayCount
+            lastObservedTodayCount = todayCount
+            if (prev != null && !notifiedDailyGoalForSession && prev < dailyGoal && todayCount >= dailyGoal) {
+                notifiedDailyGoalForSession = true
+                enqueueSnackbar(StudySnackbar("오늘의 학습 목표(${dailyGoal}단어)를 달성했습니다!"))
+            }
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StudyUiState())
 
     init {
@@ -300,82 +393,6 @@ class StudyViewModel @Inject constructor(
                     selectedScope.value = restored
                 }
                 restoredInitialScope.value = true
-            }
-        }
-
-        viewModelScope.launch {
-            combine(deckSnapshot, restoredInitialScope) { snap, scopeReady ->
-                snap to scopeReady
-            }.collect { (snap, scopeReady) ->
-                if (!snap.isLoaded || !scopeReady) return@collect
-
-                val rawScope = selectedScope.value
-                // 현재 선택된 범위로 계산된 스냅샷에서 보정(단어장 삭제·이름 변경)이 일어난 경우에만 반영
-                if (snap.requestedScope == rawScope && snap.scope != snap.requestedScope) {
-                    selectedScope.value = snap.scope
-                    if (snap.scope == StudyScope.AllTargets) {
-                        currentIndex.value = 0
-                        isRevealed.value = false
-                        clearHistory()
-                    }
-                }
-
-                if (!restoredInitialPosition &&
-                    snap.requestedScope == selectedScope.value &&
-                    snap.deck.isNotEmpty()
-                ) {
-                    restoredInitialPosition = true
-                    val savedScope = decodeStudyScope(initialPrefsSnapshot.lastStudyScopeKey, snap.wordbooks)
-                    val targetIdx = if (snap.order != MemorizeOrder.RANDOM &&
-                        snap.scope == savedScope &&
-                        initialPrefsSnapshot.lastStudyOrder == snap.order
-                    ) {
-                        initialPrefsSnapshot.lastStudyPosition.coerceIn(0, snap.deck.lastIndex)
-                    } else if (snap.order == MemorizeOrder.RANDOM) {
-                        pickRandomStartIndex(snap.deck, snap.scope)
-                    } else {
-                        currentIndex.value.coerceIn(0, snap.deck.lastIndex)
-                    }
-                    if (targetIdx != currentIndex.value) {
-                        currentIndex.value = targetIdx
-                    }
-                }
-
-                if (pendingRandomStartScope == snap.scope && snap.deck.isNotEmpty()) {
-                    pendingRandomStartScope = null
-                    if (snap.order == MemorizeOrder.RANDOM) {
-                        val targetIdx = pickRandomStartIndex(snap.deck, snap.scope)
-                        if (targetIdx != currentIndex.value) {
-                            currentIndex.value = targetIdx
-                        }
-                    }
-                }
-
-                if (lastOrderApplied != null && lastOrderApplied != snap.order) {
-                    currentIndex.value = if (snap.order == MemorizeOrder.RANDOM && snap.deck.isNotEmpty()) {
-                        pickRandomStartIndex(snap.deck, snap.scope)
-                    } else {
-                        0
-                    }
-                    clearHistory()
-                }
-                lastOrderApplied = snap.order
-            }
-        }
-
-        viewModelScope.launch {
-            combine(
-                repository.observeTodayStudyCount(),
-                prefsRepo.preferencesFlow
-            ) { todayCount, prefs ->
-                todayCount to prefs.dailyGoal.coerceAtLeast(1)
-            }.collect { (todayCount, dailyGoal) ->
-                val prev = lastObservedTodayCount
-                lastObservedTodayCount = todayCount
-                if (prev != null && !notifiedDailyGoalForSession && prev < dailyGoal && todayCount >= dailyGoal) {
-                    notifiedDailyGoalForSession = true
-                    enqueueSnackbar(StudySnackbar("오늘의 학습 목표(${dailyGoal}단어)를 달성했습니다!"))
-                }
             }
         }
     }
@@ -401,6 +418,9 @@ class StudyViewModel @Inject constructor(
     }
 
     fun selectScope(scope: StudyScope) {
+        if (scope is StudyScope.SrsDue) {
+            repository.refreshReviewClock()
+        }
         // 알림·다른 탭에서 명시적으로 범위를 지정한 경우 이후 초기 복원 로직이 덮어쓰지 않도록 표시
         restoredInitialScope.value = true
         restoredInitialPosition = true
@@ -576,8 +596,8 @@ class StudyViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val prevState = repository.getStudyState(word.id) ?: UserStudyStateEntity(wordId = word.id)
-                lastStudyUndo = StudyUndoEntry(prevIndex = prevIndex, prevState = prevState, isSrs = true)
-                repository.applySrsRating(word.id, rating)
+                val logId = repository.applySrsRating(word.id, rating)
+                lastStudyUndo = StudyUndoEntry(prevIndex = prevIndex, prevState = prevState, isSrs = true, logId = logId)
                 val completedAllInScope = if (isSrsDueScope) {
                     // 오늘 복습 덱에서는 평가 즉시 해당 단어가 제거되어 뒤 단어가 현재 인덱스로 당겨짐
                     val remainingDeck = state.deck.filter { it.id != word.id }
@@ -632,7 +652,7 @@ class StudyViewModel @Inject constructor(
         val entry = lastStudyUndo ?: return
         lastStudyUndo = null
         viewModelScope.launch {
-            repository.restoreStudyState(entry.prevState)
+            repository.restoreStudyState(entry.prevState, entry.logId)
             val deck = uiState.value.deck
             if (deck.isNotEmpty()) {
                 currentIndex.value = entry.prevIndex.coerceIn(0, deck.lastIndex)
@@ -654,11 +674,13 @@ class StudyViewModel @Inject constructor(
         isSubmittingCardAction = true
         viewModelScope.launch {
             try {
-                if (markCompleted) {
-                    val prevState = repository.getStudyState(word.id) ?: UserStudyStateEntity(wordId = word.id)
-                    lastStudyUndo = StudyUndoEntry(prevIndex = prevIndex, prevState = prevState, isSrs = false)
+                val prevState = if (markCompleted) {
+                    repository.getStudyState(word.id) ?: UserStudyStateEntity(wordId = word.id)
+                } else null
+                val logId = repository.setMemorized(word.id, markCompleted, mode = "FLASHCARD")
+                if (markCompleted && prevState != null) {
+                    lastStudyUndo = StudyUndoEntry(prevIndex = prevIndex, prevState = prevState, isSrs = false, logId = logId)
                 }
-                repository.setMemorized(word.id, markCompleted, mode = "FLASHCARD")
                 if (markCompleted) {
                     val completedAllInScope = nextWord(justMemorizedWordId = word.id)
                     val message = if (completedAllInScope) {

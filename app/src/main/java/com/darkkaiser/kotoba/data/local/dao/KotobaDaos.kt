@@ -367,10 +367,13 @@ interface WordbookDao {
 @Dao
 interface StudyLogDao {
     @Insert
-    suspend fun insert(log: StudyLogEntity)
+    suspend fun insert(log: StudyLogEntity): Long
 
     @Insert
     suspend fun insertAll(logs: List<StudyLogEntity>)
+
+    @Query("DELETE FROM study_logs WHERE id = :id")
+    suspend fun deleteById(id: Long)
 
     @Query("SELECT * FROM study_logs")
     suspend fun getAll(): List<StudyLogEntity>

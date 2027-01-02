@@ -76,7 +76,8 @@ class StatsViewModel @Inject constructor(
         repository.observeTodayStudyCount(),
         repository.observeDistinctStudyDates(),
         repository.observeLast7DaysCounts(),
-        dailyGoalFlow
+        dailyGoalFlow,
+        repository.observeReviewClock()
     ) { arr ->
         @Suppress("UNCHECKED_CAST")
         val words = arr[0] as List<WordWithState>
@@ -88,8 +89,8 @@ class StatsViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val dailyCounts = arr[4] as List<DailyStudyCount>
         val dailyGoal = arr[5] as Int
+        val now = arr[6] as Long
 
-        val now = System.currentTimeMillis()
         val dayMs = 24L * 60L * 60L * 1000L
         val dueToday = words.count { it.isTarget && it.nextReviewAt in 1L..now }
         val dueTomorrow = words.count { it.isTarget && it.nextReviewAt in (now + 1)..(now + dayMs) }
