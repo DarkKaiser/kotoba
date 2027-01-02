@@ -92,6 +92,7 @@ data class StudySnackbar(
 )
 
 private data class StudyUndoEntry(
+    val scope: StudyScope,
     val prevIndex: Int,
     val prevState: UserStudyStateEntity,
     val isSrs: Boolean,
@@ -155,6 +156,10 @@ class StudyViewModel @Inject constructor(
     private val restoredInitialScope = MutableStateFlow(false)
     private var restoredInitialPosition = false
     private var pendingRandomStartScope: StudyScope? = null
+    @Volatile
+    private var pendingUndoWordId: Long? = null
+    @Volatile
+    private var pendingUndoScope: StudyScope? = null
     private var isSubmittingCardAction = false
     private var lastObservedTodayCount: Int? = null
     private var notifiedDailyGoalForSession = false
@@ -314,6 +319,16 @@ class StudyViewModel @Inject constructor(
             clearHistory()
         }
         lastOrderApplied = snap.order
+
+        val undoWordId = pendingUndoWordId
+        if (undoWordId != null && snap.scope == pendingUndoScope) {
+            val restoredIdx = snap.deck.indexOfFirst { it.id == undoWordId }
+            if (restoredIdx >= 0) {
+                pendingUndoWordId = null
+                pendingUndoScope = null
+                currentIndex.value = restoredIdx
+            }
+        }
     }
 
     private val goalNoticeFlow = combine(
@@ -424,9 +439,26 @@ class StudyViewModel @Inject constructor(
         // 알림·다른 탭에서 명시적으로 범위를 지정한 경우 이후 초기 복원 로직이 덮어쓰지 않도록 표시
         restoredInitialScope.value = true
         restoredInitialPosition = true
+        pendingUndoWordId = null
+        pendingUndoScope = null
+
+        val snap = deckSnapshot.value
+        val isSameLoadedScope = selectedScope.value == scope &&
+            scope !is StudyScope.SrsDue &&
+            snap.isLoaded &&
+            snap.scope == scope
         selectedScope.value = scope
-        pendingRandomStartScope = scope
-        currentIndex.value = 0
+        if (isSameLoadedScope) {
+            pendingRandomStartScope = null
+            currentIndex.value = if (snap.order == MemorizeOrder.RANDOM && snap.deck.isNotEmpty()) {
+                pickRandomStartIndex(snap.deck, snap.scope)
+            } else {
+                0
+            }
+        } else {
+            pendingRandomStartScope = scope
+            currentIndex.value = 0
+        }
         isRevealed.value = false
         clearHistory()
         scope.toPreferenceKey()?.let { key ->
@@ -500,6 +532,8 @@ class StudyViewModel @Inject constructor(
         val state = uiState.value
         val deck = state.deck
         if (deck.isEmpty()) return false
+        pendingUndoWordId = null
+        pendingUndoScope = null
 
         val curr = state.currentIndex
         pushHistory(curr)
@@ -557,6 +591,8 @@ class StudyViewModel @Inject constructor(
     fun previousWord() {
         val state = uiState.value
         if (state.deck.isEmpty()) return
+        pendingUndoWordId = null
+        pendingUndoScope = null
 
         val popped = popHistory()
         val prevIdx = if (popped != null) {
@@ -579,6 +615,8 @@ class StudyViewModel @Inject constructor(
         if (state.deck.isEmpty()) return
         val clamped = position.coerceIn(0, state.deck.lastIndex)
         if (clamped != state.currentIndex) {
+            pendingUndoWordId = null
+            pendingUndoScope = null
             pushHistory(state.currentIndex)
             currentIndex.value = clamped
             isRevealed.value = false
@@ -597,7 +635,13 @@ class StudyViewModel @Inject constructor(
             try {
                 val prevState = repository.getStudyState(word.id) ?: UserStudyStateEntity(wordId = word.id)
                 val logId = repository.applySrsRating(word.id, rating)
-                lastStudyUndo = StudyUndoEntry(prevIndex = prevIndex, prevState = prevState, isSrs = true, logId = logId)
+                lastStudyUndo = StudyUndoEntry(
+                    scope = state.scope,
+                    prevIndex = prevIndex,
+                    prevState = prevState,
+                    isSrs = true,
+                    logId = logId
+                )
                 val completedAllInScope = if (isSrsDueScope) {
                     // 오늘 복습 덱에서는 평가 즉시 해당 단어가 제거되어 뒤 단어가 현재 인덱스로 당겨짐
                     val remainingDeck = state.deck.filter { it.id != word.id }
@@ -651,13 +695,29 @@ class StudyViewModel @Inject constructor(
     fun undoLastAction() {
         val entry = lastStudyUndo ?: return
         lastStudyUndo = null
+        val targetWordId = entry.prevState.wordId
+        val targetScope = entry.scope
+        if (selectedScope.value == targetScope) {
+            pendingUndoWordId = targetWordId
+            pendingUndoScope = targetScope
+        } else {
+            pendingUndoWordId = null
+            pendingUndoScope = null
+        }
         viewModelScope.launch {
             repository.restoreStudyState(entry.prevState, entry.logId)
-            val deck = uiState.value.deck
-            if (deck.isNotEmpty()) {
-                currentIndex.value = entry.prevIndex.coerceIn(0, deck.lastIndex)
+            val snap = deckSnapshot.value
+            if (snap.isLoaded && snap.scope == targetScope) {
+                val restoredIdx = snap.deck.indexOfFirst { it.id == targetWordId }
+                if (restoredIdx >= 0 && pendingUndoWordId == targetWordId) {
+                    pendingUndoWordId = null
+                    pendingUndoScope = null
+                    currentIndex.value = restoredIdx
+                }
             }
-            isRevealed.value = false
+            if (selectedScope.value == targetScope) {
+                isRevealed.value = false
+            }
             enqueueSnackbar(
                 StudySnackbar(
                     if (entry.isSrs) "직전 SRS 평가를 되돌렸습니다." else "직전 암기완료 처리를 되돌렸습니다."
@@ -679,7 +739,13 @@ class StudyViewModel @Inject constructor(
                 } else null
                 val logId = repository.setMemorized(word.id, markCompleted, mode = "FLASHCARD")
                 if (markCompleted && prevState != null) {
-                    lastStudyUndo = StudyUndoEntry(prevIndex = prevIndex, prevState = prevState, isSrs = false, logId = logId)
+                    lastStudyUndo = StudyUndoEntry(
+                        scope = state.scope,
+                        prevIndex = prevIndex,
+                        prevState = prevState,
+                        isSrs = false,
+                        logId = logId
+                    )
                 }
                 if (markCompleted) {
                     val completedAllInScope = nextWord(justMemorizedWordId = word.id)

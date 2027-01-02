@@ -50,6 +50,7 @@ object KanaNormalizer {
 
 private data class IndexedWord(
     val word: WordWithState,
+    val posSet: Set<PartOfSpeech>,
     val normExpression: String,
     val normReading: String,
     val normMeaning: String,
@@ -139,6 +140,7 @@ class VocabularyViewModel @Inject constructor(
             list.map { w ->
                 IndexedWord(
                     word = w,
+                    posSet = PartOfSpeech.parseList(w.posCodes).toSet(),
                     normExpression = KanaNormalizer.normalize(w.expression),
                     normReading = KanaNormalizer.normalize(w.reading),
                     normMeaning = KanaNormalizer.normalize(w.meaning),
@@ -210,7 +212,7 @@ class VocabularyViewModel @Inject constructor(
 
     fun countMatching(draft: VocabularyFilter): Int {
         val wbSet = if (draft.activeWordbookId != null) latestWordbookSet else null
-        return filterIndexedWords(latestIndexedWords, draft, wbSet).size
+        return countIndexedWords(latestIndexedWords, draft, wbSet)
     }
 
     fun updateQuery(query: String) {
@@ -477,49 +479,49 @@ class VocabularyViewModel @Inject constructor(
     }
 }
 
-internal fun filterVocabularyWords(
-    allWords: List<WordWithState>,
+private fun matchesIndexedWord(
+    item: IndexedWord,
+    filter: VocabularyFilter,
+    selectedJlptCodes: Set<String>,
+    normalizedQuery: String,
+    wbSet: Set<Long>?
+): Boolean {
+    val w = item.word
+    return (wbSet == null || w.id in wbSet) &&
+        w.jlptLevel in selectedJlptCodes &&
+        (filter.selectedPos == null || filter.selectedPos in item.posSet) &&
+        when (filter.targetFilter) {
+            TargetFilter.ALL -> true
+            TargetFilter.TARGET_ONLY -> w.isTarget
+            TargetFilter.NON_TARGET_ONLY -> !w.isTarget
+        } &&
+        when (filter.memorizedFilter) {
+            MemorizedFilter.ALL -> true
+            MemorizedFilter.MEMORIZED_ONLY -> w.isMemorized
+            MemorizedFilter.UNMEMORIZED_ONLY -> !w.isMemorized
+        } &&
+        when (filter.sourceFilter) {
+            SourceFilter.ALL -> true
+            SourceFilter.MASTER_ONLY -> w.source == "MASTER"
+            SourceFilter.USER_ONLY -> w.source == "USER"
+        } &&
+        (normalizedQuery.isEmpty() ||
+            item.normExpression.contains(normalizedQuery) ||
+            item.normReading.contains(normalizedQuery) ||
+            item.normMeaning.contains(normalizedQuery) ||
+            item.normMemo.contains(normalizedQuery))
+}
+
+private fun countIndexedWords(
+    indexedWords: List<IndexedWord>,
     filter: VocabularyFilter,
     wbSet: Set<Long>?
-): List<WordWithState> {
+): Int {
     val q = KanaNormalizer.normalize(filter.query.trim())
     val selectedJlptCodes = filter.selectedJlpt.map { it.code }.toSet()
-    return allWords.asSequence()
-        .filter { w -> wbSet == null || w.id in wbSet }
-        .filter { w -> w.jlptLevel in selectedJlptCodes }
-        .filter { w ->
-            filter.selectedPos == null ||
-                PartOfSpeech.parseList(w.posCodes).any { it == filter.selectedPos }
-        }
-        .filter { w ->
-            when (filter.targetFilter) {
-                TargetFilter.ALL -> true
-                TargetFilter.TARGET_ONLY -> w.isTarget
-                TargetFilter.NON_TARGET_ONLY -> !w.isTarget
-            }
-        }
-        .filter { w ->
-            when (filter.memorizedFilter) {
-                MemorizedFilter.ALL -> true
-                MemorizedFilter.MEMORIZED_ONLY -> w.isMemorized
-                MemorizedFilter.UNMEMORIZED_ONLY -> !w.isMemorized
-            }
-        }
-        .filter { w ->
-            when (filter.sourceFilter) {
-                SourceFilter.ALL -> true
-                SourceFilter.MASTER_ONLY -> w.source == "MASTER"
-                SourceFilter.USER_ONLY -> w.source == "USER"
-            }
-        }
-        .filter { w ->
-            if (q.isEmpty()) true
-            else KanaNormalizer.normalize(w.expression).contains(q) ||
-                KanaNormalizer.normalize(w.reading).contains(q) ||
-                KanaNormalizer.normalize(w.meaning).contains(q) ||
-                KanaNormalizer.normalize(w.personalMemo).contains(q)
-        }
-        .toList()
+    return indexedWords.count { item ->
+        matchesIndexedWord(item, filter, selectedJlptCodes, q, wbSet)
+    }
 }
 
 private fun filterIndexedWords(
@@ -530,33 +532,7 @@ private fun filterIndexedWords(
     val q = KanaNormalizer.normalize(filter.query.trim())
     val selectedJlptCodes = filter.selectedJlpt.map { it.code }.toSet()
     return indexedWords.asSequence()
-        .filter { item ->
-            val w = item.word
-            (wbSet == null || w.id in wbSet) &&
-                w.jlptLevel in selectedJlptCodes &&
-                (filter.selectedPos == null ||
-                    PartOfSpeech.parseList(w.posCodes).any { it == filter.selectedPos }) &&
-                when (filter.targetFilter) {
-                    TargetFilter.ALL -> true
-                    TargetFilter.TARGET_ONLY -> w.isTarget
-                    TargetFilter.NON_TARGET_ONLY -> !w.isTarget
-                } &&
-                when (filter.memorizedFilter) {
-                    MemorizedFilter.ALL -> true
-                    MemorizedFilter.MEMORIZED_ONLY -> w.isMemorized
-                    MemorizedFilter.UNMEMORIZED_ONLY -> !w.isMemorized
-                } &&
-                when (filter.sourceFilter) {
-                    SourceFilter.ALL -> true
-                    SourceFilter.MASTER_ONLY -> w.source == "MASTER"
-                    SourceFilter.USER_ONLY -> w.source == "USER"
-                } &&
-                (q.isEmpty() ||
-                    item.normExpression.contains(q) ||
-                    item.normReading.contains(q) ||
-                    item.normMeaning.contains(q) ||
-                    item.normMemo.contains(q))
-        }
+        .filter { item -> matchesIndexedWord(item, filter, selectedJlptCodes, q, wbSet) }
         .map { it.word }
         .toList()
 }
