@@ -1,17 +1,17 @@
 {
   "version": 1,
   "schemaVersion": 1,
-  "builtAt": "2027-01-02T15:19:56.352Z",
-  "wordCount": 5068,
-  "exampleCount": 5068,
-  "hanjaCount": 2450,
+  "builtAt": "2027-01-02T15:22:04.658Z",
+  "wordCount": 6000,
+  "exampleCount": 6000,
+  "hanjaCount": 2453,
   "jlptCounts": {
     "N5": 749,
     "N4": 693,
     "N3": 1500,
     "N2": 1500,
-    "N1": 626
+    "N1": 1558
   },
-  "sizeBytes": 2048000,
-  "sha256": "76f4fed7a57521d8c31622f29080969e2473c15363563ea64d7bd50a088ccab6"
+  "sizeBytes": 2383872,
+  "sha256": "d88f95c1640e04e5f5cfe51e4309d1b6b68a67d5196e179bc5dee5153465a387"
 }
