@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -90,6 +92,17 @@ private data class StudyUndoEntry(
     val isSrs: Boolean
 )
 
+private data class DeckSnapshot(
+    val scope: StudyScope = StudyScope.AllTargets,
+    val prefs: UserPreferences = UserPreferences(),
+    val deck: List<WordWithState> = emptyList(),
+    val totalInScope: Int = 0,
+    val memorizedInScope: Int = 0,
+    val nonTargetCountInScope: Int = 0,
+    val dueReviewCount: Int = 0,
+    val wordbooks: List<WordbookSummary> = emptyList()
+)
+
 data class StudyUiState(
     val scope: StudyScope = StudyScope.AllTargets,
     val prefs: UserPreferences = UserPreferences(),
@@ -127,6 +140,7 @@ class StudyViewModel @Inject constructor(
     private val currentIndex = MutableStateFlow(0)
     private val isRevealed = MutableStateFlow(false)
     private val historyStack = ArrayDeque<Int>()
+    private val canGoBackHistoryFlow = MutableStateFlow(false)
     private val snackbarQueue = MutableStateFlow<List<StudySnackbar>>(emptyList())
     private var lastStudyUndo: StudyUndoEntry? = null
     private var lastOrderApplied: MemorizeOrder? = null
@@ -137,7 +151,192 @@ class StudyViewModel @Inject constructor(
     private var lastObservedTodayCount: Int? = null
     private var notifiedDailyGoalForSession = false
 
+    private val wordbookFilterIds = selectedScope.flatMapLatest { scope ->
+        if (scope is StudyScope.Wordbook) {
+            repository.observeWordIdsInWordbook(scope.id)
+        } else {
+            flowOf(emptyList())
+        }
+    }
+
+    // 덱 필터·정렬은 순수 함수로 1회만 계산하고 StateFlow로 공유해 중복 연산 및 상태 경합을 방지
+    private val deckSnapshot: StateFlow<DeckSnapshot> = combine(
+        repository.observeAllVisibleWords(),
+        prefsRepo.preferencesFlow,
+        selectedScope,
+        wordbookFilterIds,
+        repository.observeWordbookSummaries()
+    ) { allWords, prefs, rawScope, wbWordIds, wordbooks ->
+        val wbSet = wbWordIds.toSet()
+        val scope = if (rawScope is StudyScope.Wordbook) {
+            val matched = wordbooks.firstOrNull { it.id == rawScope.id }
+            when {
+                matched == null -> StudyScope.AllTargets
+                matched.name != rawScope.name -> StudyScope.Wordbook(matched.id, matched.name)
+                else -> rawScope
+            }
+        } else {
+            rawScope
+        }
+
+        val now = System.currentTimeMillis()
+        val dueCount = allWords.count { it.isTarget && it.nextReviewAt in 1L..now }
+
+        val scopedAll = when (scope) {
+            StudyScope.AllTargets -> allWords.filter { it.isTarget }
+            StudyScope.SrsDue -> allWords.filter { it.isTarget && it.nextReviewAt in 1L..now }
+            is StudyScope.Jlpt -> allWords.filter { it.isTarget && it.jlptLevel == scope.level.code }
+            is StudyScope.Wordbook -> allWords.filter { it.id in wbSet }
+        }
+
+        val sorted = when (prefs.memorizeOrder) {
+            MemorizeOrder.RANDOM -> scopedAll
+            MemorizeOrder.EXPRESSION -> scopedAll.sortedBy { it.expression }
+            MemorizeOrder.READING -> scopedAll.sortedBy { it.reading }
+            MemorizeOrder.MEANING -> scopedAll.sortedBy { it.meaning }
+        }
+
+        val memorizedCount = scopedAll.count { it.isMemorized }
+        val nonTargetCount = when (scope) {
+            is StudyScope.Jlpt -> allWords.count { !it.isTarget && it.jlptLevel == scope.level.code }
+            StudyScope.AllTargets -> allWords.count { !it.isTarget }
+            else -> 0
+        }
+
+        DeckSnapshot(
+            scope = scope,
+            prefs = prefs,
+            deck = sorted,
+            totalInScope = scopedAll.size,
+            memorizedInScope = memorizedCount,
+            nonTargetCountInScope = nonTargetCount,
+            dueReviewCount = dueCount,
+            wordbooks = wordbooks
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DeckSnapshot())
+
+    private val currentWordIdFlow = combine(deckSnapshot, currentIndex) { snap, idx ->
+        if (snap.deck.isEmpty()) null else snap.deck[idx.coerceIn(0, snap.deck.lastIndex)].id
+    }.distinctUntilChanged()
+
+    private val currentWordWordbookIds = currentWordIdFlow.flatMapLatest { wordId ->
+        if (wordId != null) repository.observeWordbookIdsForWord(wordId)
+        else flowOf(emptyList())
+    }
+
+    private val currentWordExamples = currentWordIdFlow.flatMapLatest { wordId ->
+        if (wordId != null) repository.observeExamples(wordId)
+        else flowOf(emptyList())
+    }
+
+    val uiState: StateFlow<StudyUiState> = combine(
+        deckSnapshot,
+        currentIndex,
+        isRevealed,
+        snackbarQueue,
+        repository.observeTodayStudyCount(),
+        currentWordWordbookIds,
+        currentWordExamples,
+        canGoBackHistoryFlow
+    ) { arr ->
+        val snap = arr[0] as DeckSnapshot
+        val rawIndex = arr[1] as Int
+        val revealed = arr[2] as Boolean
+        @Suppress("UNCHECKED_CAST")
+        val snack = (arr[3] as List<StudySnackbar>).firstOrNull()
+        val todayCount = arr[4] as Int
+        @Suppress("UNCHECKED_CAST")
+        val wbIds = (arr[5] as List<Long>).toSet()
+        @Suppress("UNCHECKED_CAST")
+        val examples = arr[6] as List<WordExampleEntity>
+        val canGoBack = arr[7] as Boolean
+
+        val clampedIndex = if (snap.deck.isEmpty()) 0 else rawIndex.coerceIn(0, snap.deck.lastIndex)
+
+        StudyUiState(
+            scope = snap.scope,
+            prefs = snap.prefs,
+            deck = snap.deck,
+            currentIndex = clampedIndex,
+            isAnswerRevealed = revealed || snap.prefs.showMeaningByDefault,
+            totalInScope = snap.totalInScope,
+            memorizedInScope = snap.memorizedInScope,
+            nonTargetCountInScope = snap.nonTargetCountInScope,
+            dueReviewCount = snap.dueReviewCount,
+            todayStudyCount = todayCount,
+            wordbooks = snap.wordbooks,
+            currentWordWordbookIds = wbIds,
+            currentWordExamples = examples,
+            canGoBackHistory = canGoBack,
+            snackbarEvent = snack
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StudyUiState())
+
     init {
+        viewModelScope.launch {
+            val prefs = prefsRepo.getSnapshot()
+            val wordbooks = repository.observeWordbookSummaries().first()
+            if (!restoredInitialScope) {
+                restoredInitialScope = true
+                val restored = decodeStudyScope(prefs.lastStudyScopeKey, wordbooks)
+                if (restored != selectedScope.value) {
+                    selectedScope.value = restored
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            deckSnapshot.collect { snap ->
+                val rawScope = selectedScope.value
+                if (restoredInitialScope && snap.scope != rawScope) {
+                    selectedScope.value = snap.scope
+                    if (snap.scope == StudyScope.AllTargets) {
+                        currentIndex.value = 0
+                        isRevealed.value = false
+                        clearHistory()
+                    }
+                }
+
+                if (restoredInitialScope && !restoredInitialPosition && snap.deck.isNotEmpty()) {
+                    restoredInitialPosition = true
+                    val savedScope = decodeStudyScope(snap.prefs.lastStudyScopeKey, snap.wordbooks)
+                    val targetIdx = if (snap.prefs.memorizeOrder != MemorizeOrder.RANDOM &&
+                        snap.scope == savedScope &&
+                        snap.prefs.lastStudyOrder == snap.prefs.memorizeOrder
+                    ) {
+                        snap.prefs.lastStudyPosition.coerceIn(0, snap.deck.lastIndex)
+                    } else if (snap.prefs.memorizeOrder == MemorizeOrder.RANDOM) {
+                        pickRandomStartIndex(snap.deck, snap.scope)
+                    } else {
+                        currentIndex.value.coerceIn(0, snap.deck.lastIndex)
+                    }
+                    if (targetIdx != currentIndex.value) {
+                        currentIndex.value = targetIdx
+                    }
+                }
+
+                if (pendingRandomStartScope == snap.scope && snap.deck.isNotEmpty()) {
+                    pendingRandomStartScope = null
+                    if (snap.prefs.memorizeOrder == MemorizeOrder.RANDOM) {
+                        val targetIdx = pickRandomStartIndex(snap.deck, snap.scope)
+                        if (targetIdx != currentIndex.value) {
+                            currentIndex.value = targetIdx
+                        }
+                    }
+                }
+
+                if (lastOrderApplied != null && lastOrderApplied != snap.prefs.memorizeOrder) {
+                    currentIndex.value = if (snap.prefs.memorizeOrder == MemorizeOrder.RANDOM && snap.deck.isNotEmpty()) {
+                        pickRandomStartIndex(snap.deck, snap.scope)
+                    } else {
+                        0
+                    }
+                    clearHistory()
+                }
+                lastOrderApplied = snap.prefs.memorizeOrder
+            }
+        }
+
         viewModelScope.launch {
             combine(
                 repository.observeTodayStudyCount(),
@@ -155,165 +354,25 @@ class StudyViewModel @Inject constructor(
         }
     }
 
-    private val wordbookFilterIds = selectedScope.flatMapLatest { scope ->
-        if (scope is StudyScope.Wordbook) {
-            repository.observeWordIdsInWordbook(scope.id)
-        } else {
-            flowOf(emptyList())
+    private fun pushHistory(index: Int) {
+        if (historyStack.lastOrNull() != index) {
+            if (historyStack.size >= 100) historyStack.removeFirst()
+            historyStack.addLast(index)
+            canGoBackHistoryFlow.value = historyStack.isNotEmpty()
         }
     }
 
-    private val baseState = combine(
-        repository.observeAllVisibleWords(),
-        prefsRepo.preferencesFlow,
-        selectedScope,
-        wordbookFilterIds,
-        repository.observeWordbookSummaries(),
-        currentIndex,
-        isRevealed,
-        snackbarQueue,
-        repository.observeTodayStudyCount()
-    ) { arr ->
-        @Suppress("UNCHECKED_CAST")
-        val allWords = arr[0] as List<WordWithState>
-        val prefs = arr[1] as UserPreferences
-        val rawScope = arr[2] as StudyScope
-        @Suppress("UNCHECKED_CAST")
-        val wbWordIds = (arr[3] as List<Long>).toSet()
-        @Suppress("UNCHECKED_CAST")
-        val wordbooks = arr[4] as List<WordbookSummary>
-        val rawIndex = arr[5] as Int
-        val revealed = arr[6] as Boolean
-        @Suppress("UNCHECKED_CAST")
-        val snack = (arr[7] as List<StudySnackbar>).firstOrNull()
-        val todayCount = arr[8] as Int
-
-        val scope = if (!restoredInitialScope) {
-            restoredInitialScope = true
-            val restored = decodeStudyScope(prefs.lastStudyScopeKey, wordbooks)
-            if (restored != rawScope) {
-                selectedScope.value = restored
-            }
-            restored
-        } else if (rawScope is StudyScope.Wordbook) {
-            val matched = wordbooks.firstOrNull { it.id == rawScope.id }
-            when {
-                matched == null -> StudyScope.AllTargets
-                matched.name != rawScope.name -> StudyScope.Wordbook(matched.id, matched.name)
-                else -> rawScope
-            }
-        } else {
-            rawScope
-        }
-        if (restoredInitialScope && scope != rawScope && selectedScope.value != scope) {
-            selectedScope.value = scope
-            if (scope == StudyScope.AllTargets) {
-                currentIndex.value = 0
-                isRevealed.value = false
-                historyStack.clear()
-            }
-        }
-
-        val now = System.currentTimeMillis()
-        val dueCount = allWords.count { it.isTarget && it.nextReviewAt in 1L..now }
-
-        val scopedAll = when (scope) {
-            StudyScope.AllTargets -> allWords.filter { it.isTarget }
-            StudyScope.SrsDue -> allWords.filter { it.isTarget && it.nextReviewAt in 1L..now }
-            is StudyScope.Jlpt -> allWords.filter { it.isTarget && it.jlptLevel == scope.level.code }
-            is StudyScope.Wordbook -> allWords.filter { it.id in wbWordIds }
-        }
-
-        val sorted = when (prefs.memorizeOrder) {
-            MemorizeOrder.RANDOM -> scopedAll
-            MemorizeOrder.EXPRESSION -> scopedAll.sortedBy { it.expression }
-            MemorizeOrder.READING -> scopedAll.sortedBy { it.reading }
-            MemorizeOrder.MEANING -> scopedAll.sortedBy { it.meaning }
-        }
-
-        // 최초 복원 및 RANDOM 모드 초기 카드 무작위 선택
-        var effectiveIndex = rawIndex
-        if (!restoredInitialPosition && sorted.isNotEmpty()) {
-            restoredInitialPosition = true
-            val savedScope = decodeStudyScope(prefs.lastStudyScopeKey, wordbooks)
-            if (prefs.memorizeOrder != MemorizeOrder.RANDOM &&
-                scope == savedScope &&
-                prefs.lastStudyOrder == prefs.memorizeOrder
-            ) {
-                effectiveIndex = prefs.lastStudyPosition.coerceIn(0, sorted.lastIndex)
-                if (effectiveIndex != rawIndex) currentIndex.value = effectiveIndex
-            } else if (prefs.memorizeOrder == MemorizeOrder.RANDOM) {
-                effectiveIndex = pickRandomStartIndex(sorted, scope)
-                if (effectiveIndex != rawIndex) currentIndex.value = effectiveIndex
-            }
-        }
-        if (pendingRandomStartScope == scope && sorted.isNotEmpty()) {
-            pendingRandomStartScope = null
-            if (prefs.memorizeOrder == MemorizeOrder.RANDOM) {
-                effectiveIndex = pickRandomStartIndex(sorted, scope)
-                if (effectiveIndex != rawIndex) currentIndex.value = effectiveIndex
-            }
-        }
-        if (lastOrderApplied != null && lastOrderApplied != prefs.memorizeOrder) {
-            effectiveIndex = if (prefs.memorizeOrder == MemorizeOrder.RANDOM && sorted.isNotEmpty()) {
-                pickRandomStartIndex(sorted, scope)
-            } else {
-                0
-            }
-            currentIndex.value = effectiveIndex
-            historyStack.clear()
-        }
-        lastOrderApplied = prefs.memorizeOrder
-
-        val clampedIndex = if (sorted.isEmpty()) 0 else effectiveIndex.coerceIn(0, sorted.lastIndex)
-        val memorizedCount = scopedAll.count { it.isMemorized }
-        val nonTargetCount = when (scope) {
-            is StudyScope.Jlpt -> allWords.count { !it.isTarget && it.jlptLevel == scope.level.code }
-            StudyScope.AllTargets -> allWords.count { !it.isTarget }
-            else -> 0
-        }
-
-        StudyUiState(
-            scope = scope,
-            prefs = prefs,
-            deck = sorted,
-            currentIndex = clampedIndex,
-            isAnswerRevealed = revealed || prefs.showMeaningByDefault,
-            totalInScope = scopedAll.size,
-            memorizedInScope = memorizedCount,
-            nonTargetCountInScope = nonTargetCount,
-            dueReviewCount = dueCount,
-            todayStudyCount = todayCount,
-            wordbooks = wordbooks,
-            canGoBackHistory = historyStack.isNotEmpty(),
-            snackbarEvent = snack
-        )
+    private fun popHistory(): Int? {
+        if (historyStack.isEmpty()) return null
+        val popped = historyStack.removeLast()
+        canGoBackHistoryFlow.value = historyStack.isNotEmpty()
+        return popped
     }
 
-    private val currentWordWordbookIds = baseState
-        .flatMapLatest { state ->
-            val wordId = state.currentWord?.id
-            if (wordId != null) repository.observeWordbookIdsForWord(wordId)
-            else flowOf(emptyList())
-        }
-
-    private val currentWordExamples = baseState
-        .flatMapLatest { state ->
-            val wordId = state.currentWord?.id
-            if (wordId != null) repository.observeExamples(wordId)
-            else flowOf(emptyList())
-        }
-
-    val uiState: StateFlow<StudyUiState> = combine(
-        baseState,
-        currentWordWordbookIds,
-        currentWordExamples
-    ) { state, wbIds, examples ->
-        state.copy(
-            currentWordWordbookIds = wbIds.toSet(),
-            currentWordExamples = examples
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StudyUiState())
+    private fun clearHistory() {
+        historyStack.clear()
+        canGoBackHistoryFlow.value = false
+    }
 
     fun selectScope(scope: StudyScope) {
         // 알림·다른 탭에서 명시적으로 범위를 지정한 경우 이후 초기 복원 로직이 덮어쓰지 않도록 표시
@@ -323,7 +382,7 @@ class StudyViewModel @Inject constructor(
         pendingRandomStartScope = scope
         currentIndex.value = 0
         isRevealed.value = false
-        historyStack.clear()
+        clearHistory()
         scope.toPreferenceKey()?.let { key ->
             viewModelScope.launch { prefsRepo.saveLastStudyScope(key) }
         }
@@ -397,10 +456,7 @@ class StudyViewModel @Inject constructor(
         if (deck.isEmpty()) return false
 
         val curr = state.currentIndex
-        if (historyStack.lastOrNull() != curr) {
-            if (historyStack.size >= 100) historyStack.removeFirst()
-            historyStack.addLast(curr)
-        }
+        pushHistory(curr)
 
         val isSrsDueScope = state.scope is StudyScope.SrsDue
         val hadUnmemorized = !isSrsDueScope && deck.any { !it.isMemorized }
@@ -456,8 +512,9 @@ class StudyViewModel @Inject constructor(
         val state = uiState.value
         if (state.deck.isEmpty()) return
 
-        val prevIdx = if (historyStack.isNotEmpty()) {
-            historyStack.removeLast().coerceIn(0, state.deck.lastIndex)
+        val popped = popHistory()
+        val prevIdx = if (popped != null) {
+            popped.coerceIn(0, state.deck.lastIndex)
         } else if (state.prefs.memorizeOrder != MemorizeOrder.RANDOM) {
             (state.currentIndex - 1 + state.deck.size) % state.deck.size
         } else {
@@ -476,8 +533,7 @@ class StudyViewModel @Inject constructor(
         if (state.deck.isEmpty()) return
         val clamped = position.coerceIn(0, state.deck.lastIndex)
         if (clamped != state.currentIndex) {
-            if (historyStack.size >= 100) historyStack.removeFirst()
-            historyStack.addLast(state.currentIndex)
+            pushHistory(state.currentIndex)
             currentIndex.value = clamped
             isRevealed.value = false
             persistSequentialPosition(state.prefs.memorizeOrder, clamped)

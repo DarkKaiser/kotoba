@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -16,8 +17,10 @@ import com.darkkaiser.kotoba.core.model.QuizType
 import com.darkkaiser.kotoba.core.model.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -81,7 +84,11 @@ class UserPreferencesRepository @Inject constructor(
         val QUIZ_AUTO_ADVANCE = booleanPreferencesKey("quiz_auto_advance")
     }
 
-    val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { p ->
+    val preferencesFlow: Flow<UserPreferences> = context.dataStore.data
+        .catch { err ->
+            if (err is IOException) emit(emptyPreferences()) else throw err
+        }
+        .map { p ->
         UserPreferences(
             memorizeTarget = p[Keys.MEMORIZE_TARGET]?.let { runCatching { MemorizeTarget.valueOf(it) }.getOrNull() } ?: MemorizeTarget.EXPRESSION,
             memorizeOrder = p[Keys.MEMORIZE_ORDER]?.let { runCatching { MemorizeOrder.valueOf(it) }.getOrNull() } ?: MemorizeOrder.RANDOM,

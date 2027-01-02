@@ -80,6 +80,8 @@ import com.darkkaiser.kotoba.feature.stats.StatsScreen
 import com.darkkaiser.kotoba.feature.study.StudyScreen
 import com.darkkaiser.kotoba.feature.vocabulary.VocabularyScreen
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -100,20 +102,26 @@ class AppBootstrapViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(AppBootstrapState())
     val state: StateFlow<AppBootstrapState> = _state
+    private var syncJob: Job? = null
 
     init {
         runSync()
     }
 
     fun runSync() {
-        viewModelScope.launch {
+        if (syncJob?.isActive == true) return
+        syncJob = viewModelScope.launch {
             _state.value = AppBootstrapState(
                 isReady = false,
                 statusMessage = "일본어 단어장을 준비하고 있습니다...",
                 subMessage = ""
             )
 
-            val localResult = runCatching { syncManager.syncIfNeeded() }.getOrElse { err ->
+            val localResult = try {
+                syncManager.syncIfNeeded()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (err: Exception) {
                 _state.value = AppBootstrapState(
                     isReady = false,
                     errorMessage = err.message ?: "단어 DB 초기화 오류"
@@ -138,7 +146,7 @@ class AppBootstrapViewModel @Inject constructor(
                     statusMessage = "최신 단어장 확인 중...",
                     subMessage = ""
                 )
-                val remoteResult = runCatching {
+                val remoteResult = try {
                     syncManager.syncFromRemoteIfNeeded(
                         metaTimeoutMs = MasterDbSyncManager.STARTUP_META_TIMEOUT_MS,
                         onDownloadStart = { meta ->
@@ -148,7 +156,11 @@ class AppBootstrapViewModel @Inject constructor(
                             )
                         }
                     )
-                }.getOrNull()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
 
                 if (remoteResult is RemoteSyncResult.Updated) {
                     val r = remoteResult.syncResult

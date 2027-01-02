@@ -177,6 +177,12 @@ interface WordDao {
     @Query("DELETE FROM word_examples WHERE word_id = :wordId AND source = 'MASTER'")
     suspend fun deleteMasterExamplesForWord(wordId: Long)
 
+    @Query("DELETE FROM word_examples WHERE source = 'MASTER'")
+    suspend fun deleteAllMasterExamples()
+
+    @Query("DELETE FROM word_examples WHERE source = 'USER'")
+    suspend fun deleteAllUserExamples()
+
     @Query("DELETE FROM word_examples WHERE id = :exampleId AND source = 'USER'")
     suspend fun deleteUserExample(exampleId: Long)
 

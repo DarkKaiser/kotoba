@@ -18,6 +18,7 @@ import com.darkkaiser.kotoba.core.model.ThemeMode
 import com.darkkaiser.kotoba.core.notification.ReviewReminderWorker
 import com.darkkaiser.kotoba.data.preferences.UserPreferences
 import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
+import com.darkkaiser.kotoba.data.repository.KotobaRepository
 import com.darkkaiser.kotoba.ui.KotobaApp
 import com.darkkaiser.kotoba.ui.theme.KotobaTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -28,6 +29,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var preferencesRepository: UserPreferencesRepository
+
+    @Inject
+    lateinit var kotobaRepository: KotobaRepository
 
     private var openSrsDueSignal by mutableIntStateOf(0)
 
@@ -65,6 +69,11 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        kotobaRepository.refreshTodayDate()
     }
 
     override fun onNewIntent(intent: Intent) {

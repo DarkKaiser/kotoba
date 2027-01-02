@@ -15,13 +15,19 @@ import com.darkkaiser.kotoba.data.repository.KotobaRepository
 import com.darkkaiser.kotoba.feature.detail.DetailNavigationHolder
 import com.darkkaiser.kotoba.ui.components.WordEditorPayload
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,6 +48,14 @@ object KanaNormalizer {
         return sb.toString()
     }
 }
+
+private data class IndexedWord(
+    val word: WordWithState,
+    val normExpression: String,
+    val normReading: String,
+    val normMeaning: String,
+    val normMemo: String
+)
 
 enum class TargetFilter(val label: String) { ALL("전체"), TARGET_ONLY("암기대상"), NON_TARGET_ONLY("비대상") }
 enum class MemorizedFilter(val label: String) { ALL("전체"), MEMORIZED_ONLY("암기완료"), UNMEMORIZED_ONLY("미암기") }
@@ -77,7 +91,7 @@ data class VocabularyUiState(
     val snackbarEvent: VocabularySnackbar? = null
 )
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 class VocabularyViewModel @Inject constructor(
     private val repository: KotobaRepository,
@@ -89,7 +103,9 @@ class VocabularyViewModel @Inject constructor(
     private val filterState = MutableStateFlow(VocabularyFilter())
     private val snackbarEvent = MutableStateFlow<VocabularySnackbar?>(null)
     private val pickerWordId = MutableStateFlow<Long?>(null)
-    private var latestAllWords: List<WordWithState> = emptyList()
+    @Volatile
+    private var latestIndexedWords: List<IndexedWord> = emptyList()
+    @Volatile
     private var latestWordbookSet: Set<Long>? = null
 
     val pickerWordbookIds: StateFlow<Set<Long>> = pickerWordId
@@ -102,22 +118,47 @@ class VocabularyViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
-    private val activeWordbookIds = filterState.flatMapLatest { f ->
-        if (f.activeWordbookId != null) repository.observeWordIdsInWordbook(f.activeWordbookId)
-        else flowOf(null)
-    }
+    private val activeWordbookIds = filterState
+        .map { it.activeWordbookId }
+        .distinctUntilChanged()
+        .flatMapLatest { wbId ->
+            if (wbId != null) repository.observeWordIdsInWordbook(wbId)
+            else flowOf(null)
+        }
 
-    val uiState: StateFlow<VocabularyUiState> = combine(
-        repository.observeAllVisibleWords(),
+    private val debouncedQueryFlow = filterState
+        .map { it.query }
+        .distinctUntilChanged()
+        .debounce { q -> if (q.isBlank()) 0L else 150L }
+
+    private val effectiveFilterFlow = combine(filterState, debouncedQueryFlow) { f, dq ->
+        f.copy(query = dq)
+    }.distinctUntilChanged()
+
+    private val indexedWordsFlow = repository.observeAllVisibleWords()
+        .map { list ->
+            list.map { w ->
+                IndexedWord(
+                    word = w,
+                    normExpression = KanaNormalizer.normalize(w.expression),
+                    normReading = KanaNormalizer.normalize(w.reading),
+                    normMeaning = KanaNormalizer.normalize(w.meaning),
+                    normMemo = KanaNormalizer.normalize(w.personalMemo)
+                )
+            }
+        }
+        .flowOn(Dispatchers.Default)
+
+    private val computedState: StateFlow<VocabularyUiState> = combine(
+        indexedWordsFlow,
         repository.observeWordbookSummaries(),
         repository.observeAllWordIdsInAnyWordbook(),
-        filterState,
+        effectiveFilterFlow,
         activeWordbookIds,
-        snackbarEvent,
         prefsRepo.preferencesFlow
     ) { arr ->
         @Suppress("UNCHECKED_CAST")
-        val allWords = arr[0] as List<WordWithState>
+        val indexedWords = arr[0] as List<IndexedWord>
         @Suppress("UNCHECKED_CAST")
         val wordbooks = arr[1] as List<WordbookSummary>
         @Suppress("UNCHECKED_CAST")
@@ -125,13 +166,12 @@ class VocabularyViewModel @Inject constructor(
         val filter = arr[3] as VocabularyFilter
         @Suppress("UNCHECKED_CAST")
         val wbIds = arr[4] as List<Long>?
-        val snack = arr[5] as VocabularySnackbar?
-        val prefs = arr[6] as UserPreferences
+        val prefs = arr[5] as UserPreferences
         val wbSet = wbIds?.toSet()
-        latestAllWords = allWords
+        latestIndexedWords = indexedWords
         latestWordbookSet = wbSet
 
-        val filtered = filterVocabularyWords(allWords, filter, wbSet)
+        val filtered = filterIndexedWords(indexedWords, filter, wbSet)
 
         val sorted = when (filter.sort) {
             WordSort.EXPRESSION -> filtered.sortedBy { it.expression }
@@ -147,20 +187,32 @@ class VocabularyViewModel @Inject constructor(
         VocabularyUiState(
             filter = filter,
             words = sorted,
-            totalAllWords = allWords.size,
-            totalTargets = allWords.count { it.isTarget },
-            totalMemorized = allWords.count { it.isMemorized },
+            totalAllWords = indexedWords.size,
+            totalTargets = indexedWords.count { it.word.isTarget },
+            totalMemorized = indexedWords.count { it.word.isMemorized },
             wordbooks = wordbooks,
             wordbookWordIds = allWbWordIds,
             activeWordbookName = activeWbName,
-            recentSearches = prefs.recentSearches,
+            recentSearches = prefs.recentSearches
+        )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), VocabularyUiState())
+
+    val uiState: StateFlow<VocabularyUiState> = combine(
+        computedState,
+        filterState,
+        snackbarEvent
+    ) { computed, liveFilter, snack ->
+        computed.copy(
+            filter = liveFilter,
             snackbarEvent = snack
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), VocabularyUiState())
 
     fun countMatching(draft: VocabularyFilter): Int {
         val wbSet = if (draft.activeWordbookId != null) latestWordbookSet else null
-        return filterVocabularyWords(latestAllWords, draft, wbSet).size
+        return filterIndexedWords(latestIndexedWords, draft, wbSet).size
     }
 
     fun updateQuery(query: String) {
@@ -460,5 +512,44 @@ internal fun filterVocabularyWords(
                 KanaNormalizer.normalize(w.meaning).contains(q) ||
                 KanaNormalizer.normalize(w.personalMemo).contains(q)
         }
+        .toList()
+}
+
+private fun filterIndexedWords(
+    indexedWords: List<IndexedWord>,
+    filter: VocabularyFilter,
+    wbSet: Set<Long>?
+): List<WordWithState> {
+    val q = KanaNormalizer.normalize(filter.query.trim())
+    val selectedJlptCodes = filter.selectedJlpt.map { it.code }.toSet()
+    return indexedWords.asSequence()
+        .filter { item ->
+            val w = item.word
+            (wbSet == null || w.id in wbSet) &&
+                w.jlptLevel in selectedJlptCodes &&
+                (filter.selectedPos == null ||
+                    PartOfSpeech.parseList(w.posCodes).any { it == filter.selectedPos }) &&
+                when (filter.targetFilter) {
+                    TargetFilter.ALL -> true
+                    TargetFilter.TARGET_ONLY -> w.isTarget
+                    TargetFilter.NON_TARGET_ONLY -> !w.isTarget
+                } &&
+                when (filter.memorizedFilter) {
+                    MemorizedFilter.ALL -> true
+                    MemorizedFilter.MEMORIZED_ONLY -> w.isMemorized
+                    MemorizedFilter.UNMEMORIZED_ONLY -> !w.isMemorized
+                } &&
+                when (filter.sourceFilter) {
+                    SourceFilter.ALL -> true
+                    SourceFilter.MASTER_ONLY -> w.source == "MASTER"
+                    SourceFilter.USER_ONLY -> w.source == "USER"
+                } &&
+                (q.isEmpty() ||
+                    item.normExpression.contains(q) ||
+                    item.normReading.contains(q) ||
+                    item.normMeaning.contains(q) ||
+                    item.normMemo.contains(q))
+        }
+        .map { it.word }
         .toList()
 }

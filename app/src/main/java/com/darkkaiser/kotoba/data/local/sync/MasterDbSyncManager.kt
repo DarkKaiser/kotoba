@@ -12,6 +12,7 @@ import com.darkkaiser.kotoba.data.local.entity.WordEntity
 import com.darkkaiser.kotoba.data.local.entity.WordExampleEntity
 import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -249,6 +250,8 @@ class MasterDbSyncManager @Inject constructor(
             val remoteMeta = try {
                 val metaRaw = downloadText("$normalizedBase/$ASSET_META_NAME", metaTimeoutMs, metaTimeoutMs)
                 json.decodeFromString(MasterMetaInfo.serializer(), metaRaw)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 return@withContext RemoteSyncResult.NetworkError(e.message ?: "메타 정보 조회 실패")
             }
@@ -277,6 +280,8 @@ class MasterDbSyncManager @Inject constructor(
                 val isInitialLoad = currentVersion == 0 || existingMasterCount == 0
                 val syncResult = mergeFromSeedFile(tempRemoteFile, remoteMeta.version, isInitialLoad)
                 RemoteSyncResult.Updated(syncResult = syncResult, meta = remoteMeta)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 RemoteSyncResult.NetworkError(e.message ?: "DB 다운로드 실패")
             } finally {
@@ -358,14 +363,14 @@ class MasterDbSyncManager @Inject constructor(
                 deactivatedWords++
             }
 
-            // 3. 마스터 예문 갱신 (source='MASTER'만 교체, 사용자가 추가한 source='USER' 예문은 보존)
+            // 3. 마스터 예문 갱신 (source='MASTER'만 일괄 교체하여 삭제된 예문 정리 및 사용자 예문 보존)
+            if (!isInitialLoad) {
+                wordDao.deleteAllMasterExamples()
+            }
             val examplesByMaster = seedData.examples.groupBy { it.masterId }
             val examplesToInsert = ArrayList<WordExampleEntity>(seedData.examples.size)
             for ((masterId, exList) in examplesByMaster) {
                 val localWordId = masterIdToLocalId[masterId] ?: continue
-                if (!isInitialLoad) {
-                    wordDao.deleteMasterExamplesForWord(localWordId)
-                }
                 exList.forEach { ex ->
                     examplesToInsert += WordExampleEntity(
                         wordId = localWordId,

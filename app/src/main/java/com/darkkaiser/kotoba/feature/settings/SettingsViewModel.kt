@@ -21,6 +21,7 @@ import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
 import com.darkkaiser.kotoba.data.repository.KotobaRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 
 data class SettingsSnackbar(
@@ -148,18 +150,17 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             isBackupBusy.value = true
             try {
-                runCatching {
-                    val json = backupManager.exportToJson()
-                    withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { out ->
-                            out.write(json.toByteArray(Charsets.UTF_8))
-                        } ?: error("출력 스트림을 열 수 없습니다.")
-                    }
-                }.onSuccess {
-                    snackbarEvent.value = SettingsSnackbar("학습 데이터 백업 파일을 저장했습니다.")
-                }.onFailure { err ->
-                    snackbarEvent.value = SettingsSnackbar("백업 실패: ${err.message}")
+                val json = backupManager.exportToJson()
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray(Charsets.UTF_8))
+                    } ?: error("출력 스트림을 열 수 없습니다.")
                 }
+                snackbarEvent.value = SettingsSnackbar("학습 데이터 백업 파일을 저장했습니다.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (err: Exception) {
+                snackbarEvent.value = SettingsSnackbar("백업 실패: ${err.message}")
             } finally {
                 isBackupBusy.value = false
             }
@@ -171,17 +172,29 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             isBackupBusy.value = true
             try {
-                runCatching {
-                    val raw = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                            ?: error("파일을 읽을 수 없습니다.")
-                    }
-                    backupManager.importFromJson(raw, overwriteExisting)
-                }.onSuccess { summary ->
-                    snackbarEvent.value = SettingsSnackbar("복원 완료: 내 단어 ${summary.customWordsRestored}개, 학습기록 ${summary.studyStatesRestored}건, 단어장 ${summary.wordbooksRestored}개")
-                }.onFailure { err ->
-                    snackbarEvent.value = SettingsSnackbar("복원 실패: 올바른 코토바 백업 JSON 파일인지 확인해 주세요. (${err.message})")
+                val raw = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        val out = ByteArrayOutputStream()
+                        val buf = ByteArray(8192)
+                        var total = 0L
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read <= 0) break
+                            total += read
+                            if (total > MAX_BACKUP_FILE_BYTES) {
+                                error("백업 파일 크기가 허용 한도(10MB)를 초과했습니다.")
+                            }
+                            out.write(buf, 0, read)
+                        }
+                        out.toString(Charsets.UTF_8.name())
+                    } ?: error("파일을 읽을 수 없습니다.")
                 }
+                val summary = backupManager.importFromJson(raw, overwriteExisting)
+                snackbarEvent.value = SettingsSnackbar("복원 완료: 내 단어 ${summary.customWordsRestored}개, 학습기록 ${summary.studyStatesRestored}건, 단어장 ${summary.wordbooksRestored}개")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (err: Exception) {
+                snackbarEvent.value = SettingsSnackbar("복원 실패: 올바른 코토바 백업 JSON 파일인지 확인해 주세요. (${err.message})")
             } finally {
                 isBackupBusy.value = false
             }
@@ -231,5 +244,9 @@ class SettingsViewModel @Inject constructor(
 
     fun clearSnackbar() {
         snackbarEvent.value = null
+    }
+
+    companion object {
+        private const val MAX_BACKUP_FILE_BYTES = 10L * 1024L * 1024L
     }
 }

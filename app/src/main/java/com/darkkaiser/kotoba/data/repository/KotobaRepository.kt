@@ -1,9 +1,11 @@
 package com.darkkaiser.kotoba.data.repository
 
+import androidx.room.withTransaction
 import com.darkkaiser.kotoba.core.model.JlptLevel
 import com.darkkaiser.kotoba.core.model.SrsRating
 import com.darkkaiser.kotoba.core.srs.Sm2Scheduler
 import com.darkkaiser.kotoba.core.srs.SrsState
+import com.darkkaiser.kotoba.data.local.KotobaDatabase
 import com.darkkaiser.kotoba.data.local.dao.DailyStudyCount
 import com.darkkaiser.kotoba.data.local.dao.HanjaDao
 import com.darkkaiser.kotoba.data.local.dao.JlptProgressRow
@@ -20,14 +22,22 @@ import com.darkkaiser.kotoba.data.local.entity.WordEntity
 import com.darkkaiser.kotoba.data.local.entity.WordExampleEntity
 import com.darkkaiser.kotoba.data.local.entity.WordbookEntity
 import com.darkkaiser.kotoba.data.local.entity.WordbookItemEntity
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onStart
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class KotobaRepository @Inject constructor(
+    private val database: KotobaDatabase,
     private val wordDao: WordDao,
     private val hanjaDao: HanjaDao,
     private val studyStateDao: StudyStateDao,
@@ -35,6 +45,17 @@ class KotobaRepository @Inject constructor(
     private val studyLogDao: StudyLogDao
 ) {
     private val dateFmt = DateTimeFormatter.ISO_LOCAL_DATE
+    private val currentDateFlow = MutableStateFlow(LocalDate.now())
+
+    private val activeDateFlow: Flow<LocalDate> = combine(
+        currentDateFlow,
+        studyLogDao.observeDistinctStudyDates().onStart { emit(emptyList()) }
+    ) { _, _ -> LocalDate.now() }.distinctUntilChanged()
+
+    /** 자정 경과 후 화면 복귀 시 오늘 학습량·최근 7일 통계 쿼리를 즉시 갱신합니다. */
+    fun refreshTodayDate() {
+        currentDateFlow.value = LocalDate.now()
+    }
 
     fun observeAllVisibleWords(): Flow<List<WordWithState>> = wordDao.observeAllVisibleWords()
 
@@ -54,13 +75,15 @@ class KotobaRepository @Inject constructor(
 
     fun observeHiddenWords(): Flow<List<WordWithState>> = wordDao.observeHiddenWords()
 
-    fun observeTodayStudyCount(): Flow<Int> = studyLogDao.observeCountForDate(LocalDate.now().format(dateFmt))
+    fun observeTodayStudyCount(): Flow<Int> = activeDateFlow.flatMapLatest { today ->
+        studyLogDao.observeCountForDate(today.format(dateFmt))
+    }
 
     fun observeDistinctStudyDates(): Flow<List<String>> = studyLogDao.observeDistinctStudyDates()
 
-    fun observeLast7DaysCounts(): Flow<List<DailyStudyCount>> {
-        val from = LocalDate.now().minusDays(6).format(dateFmt)
-        return studyLogDao.observeDailyCountsSince(from)
+    fun observeLast7DaysCounts(): Flow<List<DailyStudyCount>> = activeDateFlow.flatMapLatest { today ->
+        val from = today.minusDays(6).format(dateFmt)
+        studyLogDao.observeDailyCountsSince(from)
     }
 
     suspend fun getAllVisibleWordsOnce(): List<WordWithState> = wordDao.getAllVisibleWordsOnce()
@@ -165,10 +188,12 @@ class KotobaRepository @Inject constructor(
     }
 
     suspend fun bulkSetTarget(wordIds: List<Long>, isTarget: Boolean, clearOthersFirst: Boolean = false) {
-        if (clearOthersFirst && isTarget) {
-            studyStateDao.clearAllTargets()
+        database.withTransaction {
+            if (clearOthersFirst && isTarget) {
+                studyStateDao.clearAllTargets()
+            }
+            wordIds.chunked(500).forEach { studyStateDao.bulkSetTarget(it, isTarget) }
         }
-        wordIds.chunked(500).forEach { studyStateDao.bulkSetTarget(it, isTarget) }
     }
 
     suspend fun updatePersonalMemo(wordId: Long, memo: String) {
@@ -196,7 +221,7 @@ class KotobaRepository @Inject constructor(
         exampleSentenceRuby: String = "",
         exampleTranslation: String = "",
         wordbookId: Long? = null
-    ): Long {
+    ): Long = database.withTransaction {
         val now = System.currentTimeMillis()
         val id = wordDao.insertWord(
             WordEntity(
@@ -234,7 +259,7 @@ class KotobaRepository @Inject constructor(
         if (wordbookId != null) {
             wordbookDao.addWordToWordbook(WordbookItemEntity(wordbookId = wordbookId, wordId = id, addedAt = now))
         }
-        return id
+        id
     }
 
     suspend fun updateUserWord(
@@ -245,8 +270,8 @@ class KotobaRepository @Inject constructor(
         jlptLevel: JlptLevel,
         posCodes: String,
         memo: String
-    ) {
-        val existing = wordDao.getWordById(wordId) ?: return
+    ) = database.withTransaction {
+        val existing = wordDao.getWordById(wordId) ?: return@withTransaction
         if (existing.source == "USER") {
             wordDao.updateWord(
                 existing.copy(

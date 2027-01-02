@@ -204,6 +204,9 @@ class LocalBackupManager @Inject constructor(
     suspend fun importFromJson(rawJson: String, overwriteExisting: Boolean): BackupRestoreSummary =
         withContext(Dispatchers.IO) {
             val payload = BackupCodec.decode(rawJson)
+            require(payload.schemaVersion <= SUPPORTED_SCHEMA_VERSION) {
+                "지원하지 않는 백업 파일 버전(v${payload.schemaVersion})입니다. 앱을 업데이트한 뒤 복원해 주세요."
+            }
             var customRestored = 0
             var statesRestored = 0
             var wordbooksRestored = 0
@@ -218,6 +221,7 @@ class LocalBackupManager @Inject constructor(
                 if (overwriteExisting) {
                     wordbookDao.deleteAllWordbooks()
                     logDao.deleteAll()
+                    wordDao.deleteAllUserExamples()
                     wordDao.deleteAllUserWords()
                     stateDao.deleteAll()
                 }
@@ -273,23 +277,33 @@ class LocalBackupManager @Inject constructor(
                     statesRestored++
                 }
 
-                // 누락된 마스터 단어의 기본 학습상태 보장
-                val defaultStates = wordDao.getAllMasterWords().map { UserStudyStateEntity(wordId = it.id, isTarget = true) }
+                // 누락된 마스터/사용자 단어의 기본 학습상태 보장
+                val allWordEntities = wordDao.getAllMasterWords() + wordDao.getAllUserWords()
+                val defaultStates = allWordEntities.map { UserStudyStateEntity(wordId = it.id, isTarget = true) }
                 defaultStates.chunked(500).forEach { stateDao.insertIgnoreAll(it) }
 
-                // 3. 사용자 예문 복원
+                // 3. 사용자 예문 복원 (병합 시 중복 방지)
+                val existingExamples = if (overwriteExisting) {
+                    mutableSetOf()
+                } else {
+                    wordDao.getAllUserExamples()
+                        .mapTo(mutableSetOf()) { Triple(it.wordId, it.sentenceRuby, it.translation) }
+                }
                 for (ex in payload.userExamples) {
                     val wordId = keyToId[ex.wordKey] ?: continue
-                    wordDao.insertExample(
-                        WordExampleEntity(
-                            wordId = wordId,
-                            masterExampleId = null,
-                            sentenceRuby = ex.sentenceRuby,
-                            translation = ex.translation,
-                            source = "USER",
-                            sortOrder = ex.sortOrder
+                    val sig = Triple(wordId, ex.sentenceRuby, ex.translation)
+                    if (existingExamples.add(sig)) {
+                        wordDao.insertExample(
+                            WordExampleEntity(
+                                wordId = wordId,
+                                masterExampleId = null,
+                                sentenceRuby = ex.sentenceRuby,
+                                translation = ex.translation,
+                                source = "USER",
+                                sortOrder = ex.sortOrder
+                            )
                         )
-                    )
+                    }
                 }
 
                 // 4. 나만의 단어장 복원
@@ -310,16 +324,25 @@ class LocalBackupManager @Inject constructor(
                     wordbooksRestored++
                 }
 
-                // 5. 학습 로그 복원
+                // 5. 학습 로그 복원 (병합 시 중복 방지)
+                val existingLogKeys = if (overwriteExisting) {
+                    mutableSetOf()
+                } else {
+                    logDao.getAll()
+                        .mapTo(mutableSetOf()) { "${it.studyDate}|${it.wordId}|${it.mode}|${it.isCorrect}|${it.studiedAt}" }
+                }
                 val logEntities = payload.studyLogs.mapNotNull { l ->
                     keyToId[l.wordKey]?.let { wid ->
-                        StudyLogEntity(
-                            studyDate = l.studyDate,
-                            wordId = wid,
-                            mode = l.mode,
-                            isCorrect = l.isCorrect,
-                            studiedAt = l.studiedAt
-                        )
+                        val sig = "${l.studyDate}|$wid|${l.mode}|${l.isCorrect}|${l.studiedAt}"
+                        if (existingLogKeys.add(sig)) {
+                            StudyLogEntity(
+                                studyDate = l.studyDate,
+                                wordId = wid,
+                                mode = l.mode,
+                                isCorrect = l.isCorrect,
+                                studiedAt = l.studiedAt
+                            )
+                        } else null
                     }
                 }
                 if (logEntities.isNotEmpty()) {
@@ -330,4 +353,8 @@ class LocalBackupManager @Inject constructor(
 
             BackupRestoreSummary(customRestored, statesRestored, wordbooksRestored, logsRestored)
         }
+
+    companion object {
+        const val SUPPORTED_SCHEMA_VERSION = 1
+    }
 }

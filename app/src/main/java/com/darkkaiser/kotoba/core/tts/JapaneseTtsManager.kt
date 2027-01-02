@@ -28,10 +28,9 @@ enum class TtsSpeakResult {
 class JapaneseTtsManager @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
+    private val lock = Any()
     private var tts: TextToSpeech? = null
-    @Volatile
     private var isReady = false
-    @Volatile
     private var isJapaneseAvailable = false
     private var pendingText: String? = null
     private var pendingSpeed: Float = 1.0f
@@ -40,40 +39,70 @@ class JapaneseTtsManager @Inject constructor(
     private val _availability = MutableStateFlow(TtsAvailability.UNKNOWN)
     val availability: StateFlow<TtsAvailability> = _availability
 
-    private fun ensureInitialized() {
+    private fun ensureInitializedLocked() {
+        if (tts != null && _availability.value == TtsAvailability.ENGINE_UNAVAILABLE) {
+            runCatching { tts?.shutdown() }
+            tts = null
+            isReady = false
+            isJapaneseAvailable = false
+            _availability.value = TtsAvailability.UNKNOWN
+        }
         if (tts != null) return
-        tts = TextToSpeech(context) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                val engine = tts ?: return@TextToSpeech
-                val langResult = engine.setLanguage(Locale.JAPANESE)
-                isJapaneseAvailable = langResult != TextToSpeech.LANG_MISSING_DATA &&
-                    langResult != TextToSpeech.LANG_NOT_SUPPORTED
-                isReady = true
-                _availability.value = if (isJapaneseAvailable) {
-                    TtsAvailability.READY
-                } else {
-                    TtsAvailability.MISSING_JAPANESE_VOICE
-                }
-                val text = pendingText
-                val callback = pendingResultCallback
-                pendingText = null
-                pendingResultCallback = null
-                if (text != null) {
-                    if (isJapaneseAvailable) {
-                        speakInternal(text, pendingSpeed)
+        var createdEngine: TextToSpeech? = null
+        createdEngine = TextToSpeech(context) { status ->
+            var deferredText: String? = null
+            var deferredSpeed = 1.0f
+            var deferredCallback: ((TtsSpeakResult) -> Unit)? = null
+            var deferredResult: TtsSpeakResult? = null
+            var engineToSpeak: TextToSpeech? = null
+
+            synchronized(lock) {
+                // 이미 새 엔진으로 교체된 오래된 콜백이면 무시
+                if (tts !== createdEngine) return@TextToSpeech
+                if (status == TextToSpeech.SUCCESS) {
+                    val engine = tts ?: return@TextToSpeech
+                    val langResult = engine.setLanguage(Locale.JAPANESE)
+                    isJapaneseAvailable = langResult != TextToSpeech.LANG_MISSING_DATA &&
+                        langResult != TextToSpeech.LANG_NOT_SUPPORTED
+                    isReady = true
+                    _availability.value = if (isJapaneseAvailable) {
+                        TtsAvailability.READY
                     } else {
-                        callback?.invoke(TtsSpeakResult.MISSING_JAPANESE_VOICE)
+                        TtsAvailability.MISSING_JAPANESE_VOICE
                     }
+                    deferredText = pendingText
+                    deferredSpeed = pendingSpeed
+                    deferredCallback = pendingResultCallback
+                    pendingText = null
+                    pendingResultCallback = null
+                    if (deferredText != null) {
+                        if (isJapaneseAvailable) {
+                            engineToSpeak = engine
+                        } else {
+                            deferredResult = TtsSpeakResult.MISSING_JAPANESE_VOICE
+                        }
+                    }
+                } else {
+                    isReady = false
+                    isJapaneseAvailable = false
+                    _availability.value = TtsAvailability.ENGINE_UNAVAILABLE
+                    deferredCallback = pendingResultCallback
+                    pendingText = null
+                    pendingResultCallback = null
+                    deferredResult = TtsSpeakResult.ENGINE_UNAVAILABLE
                 }
-            } else {
-                isReady = false
-                _availability.value = TtsAvailability.ENGINE_UNAVAILABLE
-                val callback = pendingResultCallback
-                pendingText = null
-                pendingResultCallback = null
-                callback?.invoke(TtsSpeakResult.ENGINE_UNAVAILABLE)
+            }
+
+            val targetEngine = engineToSpeak
+            val targetText = deferredText
+            val targetResult = deferredResult
+            if (targetEngine != null && targetText != null) {
+                speakInternal(targetEngine, targetText, deferredSpeed)
+            } else if (targetResult != null) {
+                deferredCallback?.invoke(targetResult)
             }
         }
+        tts = createdEngine
     }
 
     fun speak(
@@ -83,34 +112,42 @@ class JapaneseTtsManager @Inject constructor(
     ): TtsSpeakResult {
         val cleaned = text.trim()
         if (cleaned.isEmpty()) return TtsSpeakResult.STARTED
-        ensureInitialized()
-        if (!isReady) {
-            if (_availability.value == TtsAvailability.ENGINE_UNAVAILABLE) {
-                return TtsSpeakResult.ENGINE_UNAVAILABLE
+        val engineToSpeak: TextToSpeech? = synchronized(lock) {
+            ensureInitializedLocked()
+            if (!isReady) {
+                pendingText = cleaned
+                pendingSpeed = speechRate
+                pendingResultCallback = onDeferredResult
+                return TtsSpeakResult.INITIALIZING
             }
-            pendingText = cleaned
-            pendingSpeed = speechRate
-            pendingResultCallback = onDeferredResult
-            return TtsSpeakResult.INITIALIZING
+            val engine = tts ?: return TtsSpeakResult.ENGINE_UNAVAILABLE
+            if (!isJapaneseAvailable) {
+                // 음성 데이터 설치 후 앱으로 돌아왔을 때 재시도하면 즉시 사용 가능하도록 재확인
+                val langResult = engine.setLanguage(Locale.JAPANESE)
+                isJapaneseAvailable = langResult != TextToSpeech.LANG_MISSING_DATA &&
+                    langResult != TextToSpeech.LANG_NOT_SUPPORTED
+                if (!isJapaneseAvailable) {
+                    return TtsSpeakResult.MISSING_JAPANESE_VOICE
+                }
+                _availability.value = TtsAvailability.READY
+            }
+            engine
         }
-        if (!isJapaneseAvailable) {
-            return TtsSpeakResult.MISSING_JAPANESE_VOICE
-        }
-        speakInternal(cleaned, speechRate)
+        if (engineToSpeak == null) return TtsSpeakResult.ENGINE_UNAVAILABLE
+        speakInternal(engineToSpeak, cleaned, speechRate)
         return TtsSpeakResult.STARTED
     }
 
-    private fun speakInternal(text: String, speechRate: Float) {
-        val engine = tts ?: return
+    private fun speakInternal(engine: TextToSpeech, text: String, speechRate: Float) {
         engine.setSpeechRate(speechRate.coerceIn(0.5f, 1.8f))
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kotoba_${System.currentTimeMillis()}")
     }
 
     fun stop() {
-        tts?.stop()
+        synchronized(lock) { tts }?.stop()
     }
 
-    fun isJapaneseVoiceReady(): Boolean = isReady && isJapaneseAvailable
+    fun isJapaneseVoiceReady(): Boolean = synchronized(lock) { isReady && isJapaneseAvailable }
 
     companion object {
         private const val SLOW_RATE_MULTIPLIER = 0.65f
