@@ -191,7 +191,7 @@ fun VocabularyScreen(
     LaunchedEffect(openSearchQuery) {
         if (!openSearchQuery.isNullOrBlank()) {
             selectedTab = 0
-            viewModel.resetFilters()
+            viewModel.resetFilters(clearWordbook = true)
             viewModel.updateQuery(openSearchQuery)
             listState.scrollToItem(0)
             onConsumeOpenSearchQuery()

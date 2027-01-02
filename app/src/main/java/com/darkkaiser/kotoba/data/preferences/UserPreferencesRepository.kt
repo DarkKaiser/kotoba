@@ -40,6 +40,7 @@ data class UserPreferences(
     val reminderEnabled: Boolean = false,
     val reminderHour: Int = 21,
     val reminderMinute: Int = 0,
+    val lastStudyScopeKey: String = "ALL",
     val lastStudyPosition: Int = 0,
     val lastStudyOrder: MemorizeOrder = MemorizeOrder.RANDOM,
     val appliedMasterVersion: Int = 0,
@@ -70,6 +71,7 @@ class UserPreferencesRepository @Inject constructor(
         val REMINDER_ENABLED = booleanPreferencesKey("reminder_enabled")
         val REMINDER_HOUR = intPreferencesKey("reminder_hour")
         val REMINDER_MINUTE = intPreferencesKey("reminder_minute")
+        val LAST_STUDY_SCOPE = stringPreferencesKey("last_study_scope")
         val LAST_STUDY_POS = intPreferencesKey("last_study_pos")
         val LAST_STUDY_ORDER = stringPreferencesKey("last_study_order")
         val APPLIED_MASTER_VERSION = intPreferencesKey("applied_master_version")
@@ -97,6 +99,7 @@ class UserPreferencesRepository @Inject constructor(
             reminderEnabled = p[Keys.REMINDER_ENABLED] ?: false,
             reminderHour = p[Keys.REMINDER_HOUR] ?: 21,
             reminderMinute = p[Keys.REMINDER_MINUTE] ?: 0,
+            lastStudyScopeKey = p[Keys.LAST_STUDY_SCOPE] ?: "ALL",
             lastStudyPosition = p[Keys.LAST_STUDY_POS] ?: 0,
             lastStudyOrder = p[Keys.LAST_STUDY_ORDER]?.let { runCatching { MemorizeOrder.valueOf(it) }.getOrNull() } ?: MemorizeOrder.RANDOM,
             appliedMasterVersion = p[Keys.APPLIED_MASTER_VERSION] ?: 0,
@@ -169,8 +172,16 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    suspend fun saveLastStudyPosition(order: MemorizeOrder, position: Int) {
+    suspend fun saveLastStudyScope(scopeKey: String) {
         context.dataStore.edit {
+            it[Keys.LAST_STUDY_SCOPE] = scopeKey
+            it[Keys.LAST_STUDY_POS] = 0
+        }
+    }
+
+    suspend fun saveLastStudyPosition(scopeKey: String, order: MemorizeOrder, position: Int) {
+        context.dataStore.edit {
+            it[Keys.LAST_STUDY_SCOPE] = scopeKey
             it[Keys.LAST_STUDY_ORDER] = order.name
             it[Keys.LAST_STUDY_POS] = position.coerceAtLeast(0)
         }

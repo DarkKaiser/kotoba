@@ -51,6 +51,33 @@ sealed interface StudyScope {
     }
 }
 
+internal fun StudyScope.toPreferenceKey(): String? = when (this) {
+    StudyScope.AllTargets -> "ALL"
+    StudyScope.SrsDue -> null
+    is StudyScope.Jlpt -> "JLPT:${level.code}"
+    is StudyScope.Wordbook -> "WORDBOOK:$id"
+}
+
+internal fun decodeStudyScope(
+    key: String,
+    wordbooks: List<WordbookSummary>
+): StudyScope {
+    val trimmed = key.trim()
+    return when {
+        trimmed.startsWith("JLPT:") -> {
+            val code = trimmed.removePrefix("JLPT:")
+            val level = JlptLevel.fromCode(code)
+            if (level in JlptLevel.graded) StudyScope.Jlpt(level) else StudyScope.AllTargets
+        }
+        trimmed.startsWith("WORDBOOK:") -> {
+            val id = trimmed.removePrefix("WORDBOOK:").toLongOrNull() ?: return StudyScope.AllTargets
+            val matched = wordbooks.firstOrNull { it.id == id } ?: return StudyScope.AllTargets
+            StudyScope.Wordbook(matched.id, matched.name)
+        }
+        else -> StudyScope.AllTargets
+    }
+}
+
 data class StudySnackbar(
     val message: String,
     val canUndo: Boolean = false,
@@ -103,6 +130,7 @@ class StudyViewModel @Inject constructor(
     private val snackbarQueue = MutableStateFlow<List<StudySnackbar>>(emptyList())
     private var lastStudyUndo: StudyUndoEntry? = null
     private var lastOrderApplied: MemorizeOrder? = null
+    private var restoredInitialScope = false
     private var restoredInitialPosition = false
     private var pendingRandomStartScope: StudyScope? = null
     private var isSubmittingCardAction = false
@@ -160,7 +188,14 @@ class StudyViewModel @Inject constructor(
         val snack = (arr[7] as List<StudySnackbar>).firstOrNull()
         val todayCount = arr[8] as Int
 
-        val scope = if (rawScope is StudyScope.Wordbook) {
+        val scope = if (!restoredInitialScope) {
+            restoredInitialScope = true
+            val restored = decodeStudyScope(prefs.lastStudyScopeKey, wordbooks)
+            if (restored != rawScope) {
+                selectedScope.value = restored
+            }
+            restored
+        } else if (rawScope is StudyScope.Wordbook) {
             val matched = wordbooks.firstOrNull { it.id == rawScope.id }
             when {
                 matched == null -> StudyScope.AllTargets
@@ -170,7 +205,7 @@ class StudyViewModel @Inject constructor(
         } else {
             rawScope
         }
-        if (scope != rawScope) {
+        if (restoredInitialScope && scope != rawScope && selectedScope.value != scope) {
             selectedScope.value = scope
             if (scope == StudyScope.AllTargets) {
                 currentIndex.value = 0
@@ -198,9 +233,13 @@ class StudyViewModel @Inject constructor(
 
         // 최초 복원 및 RANDOM 모드 초기 카드 무작위 선택
         var effectiveIndex = rawIndex
-        if (!restoredInitialPosition && sorted.isNotEmpty() && scope == StudyScope.AllTargets) {
+        if (!restoredInitialPosition && sorted.isNotEmpty()) {
             restoredInitialPosition = true
-            if (prefs.memorizeOrder != MemorizeOrder.RANDOM && prefs.lastStudyOrder == prefs.memorizeOrder) {
+            val savedScope = decodeStudyScope(prefs.lastStudyScopeKey, wordbooks)
+            if (prefs.memorizeOrder != MemorizeOrder.RANDOM &&
+                scope == savedScope &&
+                prefs.lastStudyOrder == prefs.memorizeOrder
+            ) {
                 effectiveIndex = prefs.lastStudyPosition.coerceIn(0, sorted.lastIndex)
                 if (effectiveIndex != rawIndex) currentIndex.value = effectiveIndex
             } else if (prefs.memorizeOrder == MemorizeOrder.RANDOM) {
@@ -640,8 +679,9 @@ class StudyViewModel @Inject constructor(
     }
 
     private fun persistSequentialPosition(order: MemorizeOrder, position: Int) {
-        if (order != MemorizeOrder.RANDOM && selectedScope.value == StudyScope.AllTargets) {
-            viewModelScope.launch { prefsRepo.saveLastStudyPosition(order, position) }
+        val scopeKey = selectedScope.value.toPreferenceKey() ?: return
+        if (order != MemorizeOrder.RANDOM) {
+            viewModelScope.launch { prefsRepo.saveLastStudyPosition(scopeKey, order, position) }
         }
     }
 

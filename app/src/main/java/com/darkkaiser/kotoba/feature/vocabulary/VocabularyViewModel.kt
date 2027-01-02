@@ -193,9 +193,9 @@ class VocabularyViewModel @Inject constructor(
         filterState.value = VocabularyFilter(activeWordbookId = wordbookId)
     }
 
-    fun resetFilters() {
-        // 단어장을 조회 중일 때는 현재 단어장을 유지하고 나머지 검색·필터만 초기화
-        val currentWordbookId = filterState.value.activeWordbookId
+    fun resetFilters(clearWordbook: Boolean = false) {
+        // 단어장을 조회 중일 때는 기본적으로 현재 단어장을 유지하고 나머지 검색·필터만 초기화
+        val currentWordbookId = if (clearWordbook) null else filterState.value.activeWordbookId
         filterState.value = VocabularyFilter(activeWordbookId = currentWordbookId)
     }
 
