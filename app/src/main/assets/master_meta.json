@@ -1,7 +1,7 @@
 {
   "version": 1,
   "schemaVersion": 1,
-  "builtAt": "2027-01-02T15:22:04.658Z",
+  "builtAt": "2027-01-02T15:22:58.867Z",
   "wordCount": 6000,
   "exampleCount": 6000,
   "hanjaCount": 2453,
@@ -13,5 +13,5 @@
     "N1": 1558
   },
   "sizeBytes": 2383872,
-  "sha256": "d88f95c1640e04e5f5cfe51e4309d1b6b68a67d5196e179bc5dee5153465a387"
+  "sha256": "91e5ab36f013cb0d1f1aafca109289e984f562ac61f76fa5d4938936b74cf3c9"
 }
