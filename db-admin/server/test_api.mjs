@@ -1179,7 +1179,50 @@ try {
   const encodedSlashGet = await req('/api/hanja/%2F');
   assert.equal(encodedSlashGet.status, 404);
 
-  console.log('ALL 57 db-admin API tests passed!');
+  // 58. skipDuplicatePairs skips duplicate word before example validation / example_id claiming
+  const skipDupExOrder = await req('/api/import/json', {
+    method: 'POST',
+    body: JSON.stringify({
+      dryRun: true,
+      skipDuplicatePairs: true,
+      items: [
+        {
+          expression: '会う',
+          reading: 'あう',
+          meaning: '중복 기존 단어',
+          jlpt_level: 'N5',
+          pos_codes: 'VERB',
+          examples: [
+            { example_id: 'EX_SKIP_DUP_CLAIM_1', sentence_ruby: '{会|あ}う。', translation: '만나다.' },
+            { sentence_ruby: '{壊れた', translation: '스킵될 단어의 잘못된 예문' },
+          ],
+        },
+        {
+          expression: '新規正常語',
+          reading: 'しんきせいじょうご',
+          meaning: '정상 신규 단어',
+          jlpt_level: 'N2',
+          pos_codes: 'NOUN',
+          examples: [
+            { example_id: 'EX_SKIP_DUP_CLAIM_1', sentence_ruby: '{新規|しんき}。', translation: '신규.' },
+          ],
+        },
+      ],
+    }),
+  });
+  assert.equal(skipDupExOrder.status, 200);
+  assert.equal(skipDupExOrder.json.inserted, 1);
+  assert.equal(skipDupExOrder.json.skippedWords.length, 1);
+  assert.equal(skipDupExOrder.json.skippedExamples.length, 0);
+
+  // 59. GET /api/hanja guards against non-numeric pagination parameters
+  const hanjaBadPage = await req('/api/hanja?page=abc&pageSize=xyz');
+  assert.equal(hanjaBadPage.status, 200);
+  assert.equal(hanjaBadPage.json.page, 1);
+  assert.equal(hanjaBadPage.json.pageSize, 60);
+  assert.ok(hanjaBadPage.json.items.length > 0);
+
+  console.log('ALL 59 db-admin API tests passed!');
 } finally {
   await close();
   fs.rmSync(tmpDir, { recursive: true, force: true });

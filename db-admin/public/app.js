@@ -43,6 +43,8 @@ const state = {
   showAllAuditErrors: false,
   showAllAuditWarnings: false,
   isBuilding: false,
+  isImporting: false,
+  isRestoringBackup: false,
   isSubmittingBulk: false,
   isSavingWord: false,
   isSavingHanja: false,
@@ -1153,6 +1155,38 @@ async function loadMeta() {
   }
 }
 
+function isDeployBusy() {
+  return state.isBuilding || state.isImporting || state.isRestoringBackup;
+}
+
+function syncDeployBusyState() {
+  const busy = isDeployBusy();
+  const controlIds = [
+    'importTargetSelect',
+    'importSkipDuplicatePairs',
+    'importJsonFile',
+    'importJsonText',
+    'btnPreviewImportJson',
+    'btnPreviewPasteJson',
+    'btnCreateManualBackup',
+    'btnRefreshBackups',
+  ];
+  for (const id of controlIds) {
+    const el = document.getElementById(id);
+    if (el) el.disabled = busy;
+  }
+  const confirmBtn = document.getElementById('btnConfirmImportJson');
+  if (confirmBtn) {
+    const rep = state.pendingImportReport || {};
+    const validTotal = (rep.inserted || 0) + (rep.updated || 0);
+    confirmBtn.disabled = busy || validTotal === 0;
+  }
+  document.querySelectorAll('#backupListBox [data-restore-backup]').forEach(btn => {
+    btn.disabled = busy;
+  });
+  syncBuildButtonsState();
+}
+
 function syncBuildButtonsState() {
   const keepBtn = document.getElementById('btnBuildKeepVersion');
   const bumpBtn = document.getElementById('btnBuildBumpVersion');
@@ -1171,8 +1205,8 @@ function syncBuildButtonsState() {
   }
   const errCount = state.lastMeta?.auditSummary?.errorCount || 0;
   const blocked = errCount > 0;
-  keepBtn.disabled = state.isBuilding || blocked;
-  bumpBtn.disabled = state.isBuilding || blocked;
+  keepBtn.disabled = isDeployBusy() || blocked;
+  bumpBtn.disabled = isDeployBusy() || blocked;
   if (blocked) {
     hint.innerHTML = `<span>검수 오류 ${errCount}건을 먼저 해결해야 빌드할 수 있습니다.</span><button type="button" class="btn btn-secondary btn-sm" id="btnBlockedGoAudit">품질 검수 탭으로 이동</button>`;
     hint.classList.remove('hidden');
@@ -4158,7 +4192,7 @@ document.getElementById('btnDeleteHanja').addEventListener('click', async e => {
 document.getElementById('btnRefreshAudit').addEventListener('click', loadAudit);
 
 async function triggerBuild(bumpVersion) {
-  if (state.isBuilding) return;
+  if (isDeployBusy()) return;
   const auditSum = state.lastMeta?.auditSummary;
   if (auditSum?.errorCount > 0) {
     showToast(`검수 오류 ${auditSum.errorCount}건을 먼저 해결하세요.`, true);
@@ -4198,8 +4232,7 @@ async function triggerBuild(bumpVersion) {
   const bumpBtn = document.getElementById('btnBuildBumpVersion');
   const logEl = document.getElementById('buildOutputLog');
   state.isBuilding = true;
-  keepBtn.disabled = true;
-  bumpBtn.disabled = true;
+  syncDeployBusyState();
   const activeBtn = bumpVersion ? bumpBtn : keepBtn;
   const prevLabel = activeBtn.textContent;
   activeBtn.textContent = '빌드 중...';
@@ -4237,7 +4270,7 @@ async function triggerBuild(bumpVersion) {
   } finally {
     state.isBuilding = false;
     activeBtn.textContent = prevLabel;
-    syncBuildButtonsState();
+    syncDeployBusyState();
   }
 }
 
@@ -4297,7 +4330,9 @@ async function loadBackups() {
     `;
     }).join('');
     box.querySelectorAll('[data-restore-backup]').forEach(btn => {
+      btn.disabled = isDeployBusy();
       btn.addEventListener('click', async () => {
+        if (isDeployBusy()) return;
         const filename = btn.dataset.restoreBackup;
         const target = items.find(i => i.filename === filename);
         const s = target?.summary;
@@ -4311,9 +4346,10 @@ async function loadBackups() {
           confirmLabel: '이 시점으로 복원',
           danger: true,
         });
-        if (!ok) return;
-        btn.disabled = true;
+        if (!ok || isDeployBusy()) return;
+        state.isRestoringBackup = true;
         btn.textContent = '복원 중...';
+        syncDeployBusyState();
         try {
           const restoreRes = await api('/api/backups/restore', {
             method: 'POST',
@@ -4329,8 +4365,10 @@ async function loadBackups() {
           if (state.activeTab === 'audit') await loadAudit();
         } catch (err) {
           showToast(`복원 실패: ${err.message}`, true);
-          btn.disabled = false;
           btn.textContent = '복원';
+        } finally {
+          state.isRestoringBackup = false;
+          syncDeployBusyState();
         }
       });
     });
@@ -4363,6 +4401,7 @@ function invalidateImportPreview(reason = '') {
 }
 
 async function runImportPreviewFromRawText(text, sourceLabel = '') {
+  if (isDeployBusy()) return;
   const reqSeq = ++state.seq.importPreview;
   const previewBtn = document.getElementById('btnPreviewImportJson');
   const pasteBtn = document.getElementById('btnPreviewPasteJson');
@@ -4386,7 +4425,7 @@ async function runImportPreviewFromRawText(text, sourceLabel = '') {
     const validTotal = (res.inserted || 0) + (res.updated || 0);
     const confirmBtn = document.getElementById('btnConfirmImportJson');
     confirmBtn.classList.toggle('hidden', validTotal === 0);
-    confirmBtn.disabled = validTotal === 0;
+    confirmBtn.disabled = isDeployBusy() || validTotal === 0;
   } catch (err) {
     if (reqSeq !== state.seq.importPreview) return;
     state.pendingImportData = null;
@@ -4401,8 +4440,8 @@ async function runImportPreviewFromRawText(text, sourceLabel = '') {
     showToast(`미리보기 실패: ${err.message}`, true);
   } finally {
     if (reqSeq === state.seq.importPreview) {
-      previewBtn.disabled = false;
-      if (pasteBtn) pasteBtn.disabled = false;
+      previewBtn.disabled = isDeployBusy();
+      if (pasteBtn) pasteBtn.disabled = isDeployBusy();
     }
   }
 }
@@ -4425,6 +4464,7 @@ async function runImportPreview() {
 }
 
 document.getElementById('btnCreateManualBackup')?.addEventListener('click', async e => {
+  if (isDeployBusy()) return;
   const btn = e.currentTarget;
   btn.disabled = true;
   const prev = btn.textContent;
@@ -4436,7 +4476,7 @@ document.getElementById('btnCreateManualBackup')?.addEventListener('click', asyn
   } catch (err) {
     showToast(`백업 생성 실패: ${err.message}`, true);
   } finally {
-    btn.disabled = false;
+    btn.disabled = isDeployBusy();
     btn.textContent = prev;
   }
 });
@@ -4457,6 +4497,7 @@ document.getElementById('importTargetSelect')?.addEventListener('change', e => {
 });
 
 document.getElementById('importSkipDuplicatePairs')?.addEventListener('change', () => {
+  if (isDeployBusy()) return;
   const hasFile = Boolean(document.getElementById('importJsonFile')?.files?.length);
   const hasPaste = Boolean(document.getElementById('importJsonText')?.value?.trim());
   if (hasFile || hasPaste) {
@@ -4490,7 +4531,7 @@ document.getElementById('btnPreviewPasteJson')?.addEventListener('click', () => 
 document.getElementById('btnPreviewImportJson').addEventListener('click', runImportPreview);
 
 document.getElementById('btnConfirmImportJson').addEventListener('click', async () => {
-  if (!state.pendingImportData) return;
+  if (!state.pendingImportData || isDeployBusy()) return;
   const rep = state.pendingImportReport || {};
   const isHanja = state.importTarget === 'hanja' || rep.target === 'hanja';
   const ins = rep.inserted || 0;
@@ -4506,9 +4547,10 @@ document.getElementById('btnConfirmImportJson').addEventListener('click', async 
     warningNote: '적용 직전 자동 백업 스냅샷이 생성됩니다.',
     confirmLabel: '가져오기 실행',
   });
-  if (!ok) return;
+  if (!ok || isDeployBusy()) return;
   const confirmBtn = document.getElementById('btnConfirmImportJson');
-  confirmBtn.disabled = true;
+  state.isImporting = true;
+  syncDeployBusyState();
   try {
     const endpoint = isHanja ? '/api/import/hanja/json' : '/api/import/json';
     const skipDuplicatePairs = !isHanja && Boolean(document.getElementById('importSkipDuplicatePairs')?.checked);
@@ -4537,7 +4579,8 @@ document.getElementById('btnConfirmImportJson').addEventListener('click', async 
   } catch (err) {
     showToast(`가져오기 실패: ${err.message}`, true);
   } finally {
-    confirmBtn.disabled = false;
+    state.isImporting = false;
+    syncDeployBusyState();
   }
 });
 

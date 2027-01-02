@@ -894,8 +894,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           const validPosCodes = new Set(db.prepare('SELECT code FROM pos_codes').all().map(r => r.code));
           const existsStmt = db.prepare('SELECT master_id, jlpt_level, pos_codes, is_active FROM words WHERE master_id = ?');
           const updStmt = db.prepare('UPDATE words SET jlpt_level = ?, pos_codes = ?, is_active = ?, updated_at = ? WHERE master_id = ?');
-          db.exec('BEGIN TRANSACTION');
-          try {
+          withTransaction(db, () => {
             for (const item of previousList) {
               const id = String(item?.masterId || '').trim();
               if (!id) continue;
@@ -931,11 +930,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
               updated++;
             }
             if (updated > 0) touchAndInvalidate(now);
-            db.exec('COMMIT');
-          } catch (err) {
-            db.exec('ROLLBACK');
-            throw err;
-          }
+          });
           return sendJson(res, 200, { ok: true, action, updated, failed });
         }
 
@@ -955,8 +950,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           const updStmt = db.prepare('UPDATE words SET jlpt_level = ?, updated_at = ? WHERE master_id = ?');
           const previous = [];
           let unchanged = 0;
-          db.exec('BEGIN TRANSACTION');
-          try {
+          withTransaction(db, () => {
             for (const id of masterIds) {
               const row = existsStmt.get(id);
               if (!row) {
@@ -972,11 +966,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
               updated++;
             }
             if (updated > 0) touchAndInvalidate(now);
-            db.exec('COMMIT');
-          } catch (err) {
-            db.exec('ROLLBACK');
-            throw err;
-          }
+          });
           return sendJson(res, 200, { ok: true, action, jlptLevel, updated, unchanged, failed, previous });
         }
 
@@ -986,8 +976,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           const updStmt = db.prepare('UPDATE words SET is_active = ?, updated_at = ? WHERE master_id = ?');
           const previous = [];
           let unchanged = 0;
-          db.exec('BEGIN TRANSACTION');
-          try {
+          withTransaction(db, () => {
             for (const id of masterIds) {
               const row = existsStmt.get(id);
               if (!row) {
@@ -1003,11 +992,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
               updated++;
             }
             if (updated > 0) touchAndInvalidate(now);
-            db.exec('COMMIT');
-          } catch (err) {
-            db.exec('ROLLBACK');
-            throw err;
-          }
+          });
           return sendJson(res, 200, { ok: true, action, updated, unchanged, failed, previous });
         }
 
@@ -1026,8 +1011,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           const updStmt = db.prepare('UPDATE words SET pos_codes = ?, updated_at = ? WHERE master_id = ?');
           const previous = [];
           let unchanged = 0;
-          db.exec('BEGIN TRANSACTION');
-          try {
+          withTransaction(db, () => {
             for (const id of masterIds) {
               const row = existsStmt.get(id);
               if (!row) {
@@ -1043,11 +1027,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
               updated++;
             }
             if (updated > 0) touchAndInvalidate(now);
-            db.exec('COMMIT');
-          } catch (err) {
-            db.exec('ROLLBACK');
-            throw err;
-          }
+          });
           return sendJson(res, 200, { ok: true, action, posCodes: normalizedPos, updated, unchanged, failed, previous });
         }
 
@@ -1240,8 +1220,8 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
       if (pathname === '/api/hanja' && method === 'GET') {
         const sort = (url.searchParams.get('sort') || 'jlpt').trim();
         const usage = (url.searchParams.get('usage') || '').trim().toLowerCase();
-        const page = Math.max(1, Number(url.searchParams.get('page') || 1));
-        const pageSize = Math.min(200, Math.max(10, Number(url.searchParams.get('pageSize') || 60)));
+        const page = Math.max(1, Math.floor(Number(url.searchParams.get('page') || 1)) || 1);
+        const pageSize = Math.min(200, Math.max(10, Math.floor(Number(url.searchParams.get('pageSize') || 60)) || 60));
 
         const { whereSql, params } = buildHanjaFilter(url);
         const usageMap = buildHanjaUsageCountMap(db);
@@ -1585,8 +1565,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           backupFile = createDbBackup('import_hanja');
         }
 
-        db.exec('BEGIN TRANSACTION');
-        try {
+        withTransaction(db, () => {
           const insStmt = db.prepare(`
             INSERT INTO hanja (character, on_reading, kun_reading, korean_meaning, stroke_count, jlpt_level)
             VALUES (?, ?, ?, ?, ?, ?)
@@ -1603,11 +1582,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             }
           }
           if (plan.length > 0) touchAndInvalidate();
-          db.exec('COMMIT');
-        } catch (err) {
-          db.exec('ROLLBACK');
-          throw err;
-        }
+        });
 
         return sendJson(res, 200, {
           ok: true,
@@ -1786,6 +1761,21 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           }
           const masterId = rawId || `__AUTO_${jlpt}_${idx}`;
 
+          const pairKey = `${expr}||${read}`;
+          const dupPairs = !exists ? findPairStmt.all(expr, read).filter(d => !rawId || d.master_id !== rawId) : [];
+          const batchDupId = !exists ? simulatedNewPairs.get(pairKey) : null;
+          if (!exists && skipDuplicatePairs && !rawId && (dupPairs.length > 0 || batchDupId)) {
+            const dupLabels = dupPairs.map(d => d.master_id);
+            if (batchDupId) dupLabels.push(batchDupId);
+            skippedWords.push({
+              index: idx,
+              master_id: '(자동 채번)',
+              expression: expr,
+              reason: `중복 자동 스킵: 동일한 표기·읽기 단어(${dupLabels.join(', ')})가 이미 존재합니다.`,
+            });
+            continue;
+          }
+
           let validExamples = null;
           let skippedExCountForWord = 0;
           if (Array.isArray(raw.examples)) {
@@ -1920,20 +1910,6 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             updated++;
             if (validExamples !== null) replacedExampleWordCount++;
           } else {
-            const pairKey = `${expr}||${read}`;
-            const dupPairs = findPairStmt.all(expr, read).filter(d => !rawId || d.master_id !== rawId);
-            const batchDupId = simulatedNewPairs.get(pairKey);
-            if (skipDuplicatePairs && !rawId && (dupPairs.length > 0 || batchDupId)) {
-              const dupLabels = dupPairs.map(d => d.master_id);
-              if (batchDupId) dupLabels.push(batchDupId);
-              skippedWords.push({
-                index: idx,
-                master_id: '(자동 채번)',
-                expression: expr,
-                reason: `중복 자동 스킵: 동일한 표기·읽기 단어(${dupLabels.join(', ')})가 이미 존재합니다.`,
-              });
-              continue;
-            }
             inserted++;
             insertedItemsTotal++;
             if (insertedItems.length < 50) {
@@ -2041,8 +2017,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
           return candidate;
         };
 
-        db.exec('BEGIN TRANSACTION');
-        try {
+        withTransaction(db, () => {
           const insWord = db.prepare(`
             INSERT INTO words (master_id, expression, reading, meaning, jlpt_level, pos_codes, pitch_hint, is_active, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -2085,11 +2060,7 @@ export function createAdminServer({ rootDir, dbPath, publicDir } = {}) {
             }
           }
           if (plan.length > 0) touchAndInvalidate(now);
-          db.exec('COMMIT');
-        } catch (err) {
-          db.exec('ROLLBACK');
-          throw err;
-        }
+        });
         return sendJson(res, 200, {
           ok: true,
           dryRun: false,
