@@ -5,8 +5,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -123,6 +126,7 @@ fun StudyScreen(
     var showLongPressDialog by remember { mutableStateOf(false) }
     var showRememorizeDialog by remember { mutableStateOf(false) }
     var showWordbookDialog by remember { mutableStateOf(false) }
+    val scopeListState = rememberLazyListState()
 
     LaunchedEffect(openSrsDue) {
         if (openSrsDue) {
@@ -136,6 +140,22 @@ fun StudyScreen(
             viewModel.selectScope(StudyScope.Wordbook(openWordbook.first, openWordbook.second))
             onConsumeOpenWordbook()
         }
+    }
+
+    LaunchedEffect(state.scope, state.wordbooks) {
+        val targetIndex = when (val s = state.scope) {
+            StudyScope.AllTargets -> 0
+            StudyScope.SrsDue -> 1
+            is StudyScope.Jlpt -> {
+                val idx = JlptLevel.graded.indexOf(s.level)
+                if (idx >= 0) 2 + idx else 0
+            }
+            is StudyScope.Wordbook -> {
+                val idx = state.wordbooks.indexOfFirst { it.id == s.id }
+                if (idx >= 0) 2 + JlptLevel.graded.size + idx else 0
+            }
+        }
+        scopeListState.animateScrollToItem(targetIndex)
     }
 
     LaunchedEffect(state.snackbarEvent) {
@@ -173,10 +193,17 @@ fun StudyScreen(
                 title = {
                     Column {
                         Text("코토바 암기", fontWeight = FontWeight.Bold)
+                        val subtitleText = if (state.scope is StudyScope.SrsDue) {
+                            "${state.scope.label} · 남은 복습 ${state.totalInScope}개 · ${state.prefs.memorizeOrder.label}"
+                        } else {
+                            "${state.scope.label} · 암기완료 ${state.memorizedInScope} / ${state.totalInScope} · ${state.prefs.memorizeOrder.label}"
+                        }
                         Text(
-                            text = "암기완료 ${state.memorizedInScope} / ${state.totalInScope} · ${state.prefs.memorizeOrder.label}",
+                            text = subtitleText,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 },
@@ -246,6 +273,7 @@ fun StudyScreen(
         ) {
             // 학습 범위 선택 칩 바
             LazyRow(
+                state = scopeListState,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {

@@ -38,9 +38,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -176,6 +179,7 @@ private enum class MainTab(
 @Composable
 fun KotobaApp(
     useDarkTheme: Boolean = false,
+    openSrsDueSignal: Int = 0,
     bootstrapViewModel: AppBootstrapViewModel = hiltViewModel()
 ) {
     val bootState by bootstrapViewModel.state.collectAsStateWithLifecycle()
@@ -194,6 +198,7 @@ fun KotobaApp(
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = MainTab.entries.any { it.route == currentRoute }
     var openSrsDueRequest by remember { mutableStateOf(false) }
+    var lastHandledSrsSignal by rememberSaveable { mutableIntStateOf(0) }
     var openWordbookRequest by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var openSearchQueryRequest by remember { mutableStateOf<String?>(null) }
 
@@ -214,6 +219,14 @@ fun KotobaApp(
             }
             launchSingleTop = true
             restoreState = true
+        }
+    }
+
+    LaunchedEffect(openSrsDueSignal) {
+        if (openSrsDueSignal > lastHandledSrsSignal) {
+            lastHandledSrsSignal = openSrsDueSignal
+            openSrsDueRequest = true
+            navigateToTab(MainTab.STUDY)
         }
     }
 
@@ -286,6 +299,8 @@ fun KotobaApp(
                     onBack = { navController.popBackStack() },
                     onSearchHanja = { hanjaChar ->
                         openSearchQueryRequest = hanjaChar
+                        // detail/{wordId}가 백스택에 남아 저장/복원되지 않도록 먼저 제거
+                        navController.popBackStack()
                         navigateToTab(MainTab.VOCABULARY)
                     }
                 )

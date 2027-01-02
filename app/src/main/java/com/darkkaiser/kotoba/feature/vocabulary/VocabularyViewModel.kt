@@ -297,6 +297,17 @@ class VocabularyViewModel @Inject constructor(
         }
     }
 
+    fun createWordbookAndAddFiltered(name: String) {
+        val trimmed = name.trim()
+        val ids = uiState.value.words.map { it.id }
+        if (trimmed.isEmpty() || ids.isEmpty()) return
+        viewModelScope.launch {
+            val wbId = repository.createWordbook(trimmed)
+            repository.addWordsToWordbook(wbId, ids)
+            snackbarEvent.value = VocabularySnackbar("'$trimmed' 단어장을 만들고 ${ids.size}개 단어를 담았습니다.")
+        }
+    }
+
     fun createWordbook(name: String, description: String) {
         if (name.isBlank()) return
         viewModelScope.launch {

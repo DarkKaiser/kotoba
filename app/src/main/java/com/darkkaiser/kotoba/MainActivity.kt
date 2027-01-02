@@ -1,5 +1,6 @@
 package com.darkkaiser.kotoba
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,8 +11,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.darkkaiser.kotoba.core.model.ThemeMode
+import com.darkkaiser.kotoba.core.notification.ReviewReminderWorker
 import com.darkkaiser.kotoba.data.preferences.UserPreferences
 import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
 import com.darkkaiser.kotoba.ui.KotobaApp
@@ -25,9 +29,12 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var preferencesRepository: UserPreferencesRepository
 
+    private var openSrsDueSignal by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        handleReminderIntent(intent)
         enableEdgeToEdge()
 
         setContent {
@@ -52,8 +59,25 @@ class MainActivity : ComponentActivity() {
                 themeMode = prefs.themeMode,
                 fontStyle = prefs.fontStyle
             ) {
-                KotobaApp(useDarkTheme = useDarkTheme)
+                KotobaApp(
+                    useDarkTheme = useDarkTheme,
+                    openSrsDueSignal = openSrsDueSignal
+                )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleReminderIntent(intent)
+    }
+
+    private fun handleReminderIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(ReviewReminderWorker.EXTRA_OPEN_SRS_DUE, false) == true) {
+            // 구성 변경 시 중복 트리거 방지
+            intent.removeExtra(ReviewReminderWorker.EXTRA_OPEN_SRS_DUE)
+            openSrsDueSignal++
         }
     }
 }

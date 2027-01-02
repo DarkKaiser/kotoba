@@ -62,6 +62,9 @@ class ReviewReminderWorker @AssistedInject constructor(
 
         val intent = Intent(appContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (dueCount > 0) {
+                putExtra(EXTRA_OPEN_SRS_DUE, true)
+            }
         }
         val pendingIntent = PendingIntent.getActivity(
             appContext,
@@ -86,6 +89,7 @@ class ReviewReminderWorker @AssistedInject constructor(
     companion object {
         const val CHANNEL_ID = "kotoba_daily_review"
         const val NOTIFICATION_ID = 2001
+        const val EXTRA_OPEN_SRS_DUE = "com.darkkaiser.kotoba.extra.OPEN_SRS_DUE"
 
         fun ensureChannel(context: Context) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
