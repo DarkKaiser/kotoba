@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,8 @@ import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
@@ -60,6 +63,8 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -103,6 +108,7 @@ fun SettingsScreen(
     val coroutineScope = rememberCoroutineScope()
 
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingOverwriteUri by remember { mutableStateOf<Uri?>(null) }
     var showHiddenDialog by remember { mutableStateOf(false) }
     var showLicenseDialog by remember { mutableStateOf(false) }
     var showTimePickerDialog by remember { mutableStateOf(false) }
@@ -208,11 +214,14 @@ fun SettingsScreen(
                 SwitchSettingRow("전환 시 진동 피드백", "이전/다음 전환 및 암기완료 시 가벼운 진동을 울립니다.", state.prefs.enableVibration, viewModel::setVibration)
 
                 Spacer(Modifier.height(6.dp))
-                Text("일일 학습 목표: ${state.prefs.dailyGoal}단어", style = MaterialTheme.typography.labelMedium)
+                var sliderDailyGoal by remember(state.prefs.dailyGoal) { mutableIntStateOf(state.prefs.dailyGoal) }
+                Text("일일 학습 목표: ${sliderDailyGoal}단어", style = MaterialTheme.typography.labelMedium)
                 Slider(
-                    value = state.prefs.dailyGoal.toFloat(),
-                    onValueChange = { viewModel.setDailyGoal((it.toInt() / 5) * 5) },
-                    valueRange = 10f..100f
+                    value = sliderDailyGoal.toFloat(),
+                    onValueChange = { sliderDailyGoal = ((it.toInt() + 2) / 5) * 5 },
+                    onValueChangeFinished = { viewModel.setDailyGoal(sliderDailyGoal) },
+                    valueRange = 10f..100f,
+                    steps = 17
                 )
             }
 
@@ -220,10 +229,12 @@ fun SettingsScreen(
             SettingsSectionCard(title = "일본어 발음 (TTS)") {
                 SwitchSettingRow("단어 전환 시 자동 발음 재생", "카드가 바뀔 때 일본어 발음을 자동으로 들려줍니다.", state.prefs.autoPlayTts, viewModel::setAutoPlayTts)
                 Spacer(Modifier.height(6.dp))
-                Text(String.format("재생 속도: %.1fx", state.prefs.ttsSpeed), style = MaterialTheme.typography.labelMedium)
+                var sliderTtsSpeed by remember(state.prefs.ttsSpeed) { mutableFloatStateOf(state.prefs.ttsSpeed) }
+                Text(String.format("재생 속도: %.1fx", sliderTtsSpeed), style = MaterialTheme.typography.labelMedium)
                 Slider(
-                    value = state.prefs.ttsSpeed,
-                    onValueChange = viewModel::setTtsSpeed,
+                    value = sliderTtsSpeed,
+                    onValueChange = { sliderTtsSpeed = it },
+                    onValueChangeFinished = { viewModel.setTtsSpeed(sliderTtsSpeed) },
                     valueRange = 0.6f..1.4f
                 )
                 FilledTonalButton(onClick = viewModel::testTts) {
@@ -257,10 +268,12 @@ fun SettingsScreen(
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(String.format("플래시카드 글자 크기: %.0f%%", state.prefs.cardFontScale * 100), style = MaterialTheme.typography.labelMedium)
+                var sliderFontScale by remember(state.prefs.cardFontScale) { mutableFloatStateOf(state.prefs.cardFontScale) }
+                Text(String.format("플래시카드 글자 크기: %.0f%%", sliderFontScale * 100), style = MaterialTheme.typography.labelMedium)
                 Slider(
-                    value = state.prefs.cardFontScale,
-                    onValueChange = viewModel::setCardFontScale,
+                    value = sliderFontScale,
+                    onValueChange = { sliderFontScale = it },
+                    onValueChangeFinished = { viewModel.setCardFontScale(sliderFontScale) },
                     valueRange = 0.8f..1.3f
                 )
                 Spacer(Modifier.height(6.dp))
@@ -283,7 +296,7 @@ fun SettingsScreen(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = "図書館",
-                            fontSize = (32f * state.prefs.cardFontScale).sp,
+                            fontSize = (32f * sliderFontScale).sp,
                             fontFamily = jpFont,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -291,7 +304,7 @@ fun SettingsScreen(
                         )
                         Text(
                             text = "としょかん · 도서관",
-                            fontSize = (15f * state.prefs.cardFontScale).sp,
+                            fontSize = (15f * sliderFontScale).sp,
                             fontFamily = jpFont,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -362,19 +375,29 @@ fun SettingsScreen(
                             val stamp = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
                             exportLauncher.launch("kotoba_backup_$stamp.json")
                         },
+                        enabled = !state.isBackupBusy,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Outlined.CloudUpload, contentDescription = null)
+                        if (state.isBackupBusy) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Outlined.CloudUpload, contentDescription = null)
+                        }
                         Spacer(Modifier.width(6.dp))
-                        Text("JSON 백업")
+                        Text("JSON 백업", maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                        enabled = !state.isBackupBusy,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Outlined.CloudDownload, contentDescription = null)
+                        if (state.isBackupBusy) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Outlined.CloudDownload, contentDescription = null)
+                        }
                         Spacer(Modifier.width(6.dp))
-                        Text("JSON 복원")
+                        Text("JSON 복원", maxLines = 1)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -448,23 +471,57 @@ fun SettingsScreen(
             onDismissRequest = { pendingImportUri = null },
             title = { Text("백업 복원 방식 선택") },
             text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "선택한 JSON 백업을 어떻게 복원할까요?"
+                    )
+                    Button(
+                        onClick = {
+                            pendingImportUri = null
+                            viewModel.importBackupFromUri(uri, overwriteExisting = false)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("병합 복원 (기존 기록 유지)")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            pendingImportUri = null
+                            pendingOverwriteUri = uri
+                        },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("덮어쓰기 (기존 데이터 초기화)")
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { pendingImportUri = null }) { Text("취소") }
+            }
+        )
+    }
+
+    pendingOverwriteUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingOverwriteUri = null },
+            title = { Text("기존 데이터 덮어쓰기 확인") },
+            text = {
                 Text(
-                    "선택한 JSON 백업을 어떻게 복원할까요?\n\n" +
-                        "• [병합 복원]: 현재 기기의 데이터를 유지하면서 백업 데이터를 합칩니다.\n" +
-                        "• [덮어쓰기]: 현재 학습 기록·단어장을 비우고 백업 파일 상태로 되돌립니다."
+                    "현재 기기에 저장된 내 단어, 암기 기록(SRS), 개인 메모, 나만의 단어장이 모두 삭제되고 백업 파일로 교체됩니다.\n계속할까요?"
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
-                    pendingImportUri = null
-                    viewModel.importBackupFromUri(uri, overwriteExisting = false)
-                }) { Text("병합 복원") }
+                    pendingOverwriteUri = null
+                    viewModel.importBackupFromUri(uri, overwriteExisting = true)
+                }) {
+                    Text("덮어쓰기", color = MaterialTheme.colorScheme.error)
+                }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    pendingImportUri = null
-                    viewModel.importBackupFromUri(uri, overwriteExisting = true)
-                }) { Text("덮어쓰기") }
+                TextButton(onClick = { pendingOverwriteUri = null }) { Text("취소") }
             }
         )
     }
@@ -526,14 +583,15 @@ fun SettingsScreen(
                 } else {
                     Column(
                         modifier = Modifier.verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         state.hiddenWords.forEach { w ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
                                     .clickable { viewModel.unhideWord(w.id) }
-                                    .padding(vertical = 4.dp),
+                                    .padding(vertical = 8.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {

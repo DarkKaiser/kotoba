@@ -209,21 +209,31 @@ class VocabularyViewModel @Inject constructor(
     fun speak(word: WordWithState) {
         viewModelScope.launch {
             val speed = prefsRepo.getSnapshot().ttsSpeed
-            when (ttsManager.speak(word.reading.ifBlank { word.expression }, speed)) {
-                TtsSpeakResult.MISSING_JAPANESE_VOICE -> {
-                    snackbarEvent.value = VocabularySnackbar(
-                        message = "기기에 일본어 음성 데이터가 없습니다.",
-                        openTtsSettings = true
-                    )
-                }
-                TtsSpeakResult.ENGINE_UNAVAILABLE -> {
-                    snackbarEvent.value = VocabularySnackbar(
-                        message = "음성 합성(TTS) 엔진을 사용할 수 없습니다.",
-                        openTtsSettings = true
-                    )
-                }
-                else -> Unit
+            handleTtsResult(
+                ttsManager.speak(
+                    word.reading.ifBlank { word.expression },
+                    speed,
+                    onDeferredResult = ::handleTtsResult
+                )
+            )
+        }
+    }
+
+    private fun handleTtsResult(result: TtsSpeakResult) {
+        when (result) {
+            TtsSpeakResult.MISSING_JAPANESE_VOICE -> {
+                snackbarEvent.value = VocabularySnackbar(
+                    message = "기기에 일본어 음성 데이터가 없습니다.",
+                    openTtsSettings = true
+                )
             }
+            TtsSpeakResult.ENGINE_UNAVAILABLE -> {
+                snackbarEvent.value = VocabularySnackbar(
+                    message = "음성 합성(TTS) 엔진을 사용할 수 없습니다.",
+                    openTtsSettings = true
+                )
+            }
+            else -> Unit
         }
     }
 

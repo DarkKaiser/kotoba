@@ -2,6 +2,7 @@ package com.darkkaiser.kotoba.feature.study
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.darkkaiser.kotoba.core.furigana.FuriganaParser
 import com.darkkaiser.kotoba.core.model.JlptLevel
 import com.darkkaiser.kotoba.core.model.MemorizeOrder
 import com.darkkaiser.kotoba.core.model.MemorizeTarget
@@ -11,6 +12,7 @@ import com.darkkaiser.kotoba.core.tts.TtsSpeakResult
 import com.darkkaiser.kotoba.data.local.dao.WordWithState
 import com.darkkaiser.kotoba.data.local.dao.WordbookSummary
 import com.darkkaiser.kotoba.data.local.entity.UserStudyStateEntity
+import com.darkkaiser.kotoba.data.local.entity.WordExampleEntity
 import com.darkkaiser.kotoba.data.preferences.UserPreferences
 import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
 import com.darkkaiser.kotoba.data.repository.KotobaRepository
@@ -66,6 +68,7 @@ data class StudyUiState(
     val dueReviewCount: Int = 0,
     val wordbooks: List<WordbookSummary> = emptyList(),
     val currentWordWordbookIds: Set<Long> = emptySet(),
+    val currentWordExamples: List<WordExampleEntity> = emptyList(),
     val canGoBackHistory: Boolean = false,
     val snackbarEvent: StudySnackbar? = null
 ) {
@@ -182,11 +185,22 @@ class StudyViewModel @Inject constructor(
             else flowOf(emptyList())
         }
 
+    private val currentWordExamples = baseState
+        .flatMapLatest { state ->
+            val wordId = state.currentWord?.id
+            if (wordId != null) repository.observeExamples(wordId)
+            else flowOf(emptyList())
+        }
+
     val uiState: StateFlow<StudyUiState> = combine(
         baseState,
-        currentWordWordbookIds
-    ) { state, wbIds ->
-        state.copy(currentWordWordbookIds = wbIds.toSet())
+        currentWordWordbookIds,
+        currentWordExamples
+    ) { state, wbIds, examples ->
+        state.copy(
+            currentWordWordbookIds = wbIds.toSet(),
+            currentWordExamples = examples
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StudyUiState())
 
     fun selectScope(scope: StudyScope) {
@@ -203,7 +217,22 @@ class StudyViewModel @Inject constructor(
     fun speakCurrent() {
         val state = uiState.value
         val word = state.currentWord ?: return
-        val result = ttsManager.speak(word.reading.ifBlank { word.expression }, state.prefs.ttsSpeed)
+        val result = ttsManager.speak(
+            word.reading.ifBlank { word.expression },
+            state.prefs.ttsSpeed,
+            onDeferredResult = ::handleTtsResult
+        )
+        handleTtsResult(result)
+    }
+
+    fun speakExample(sentenceRuby: String) {
+        val state = uiState.value
+        val plain = FuriganaParser.toPlainJapanese(sentenceRuby)
+        val result = ttsManager.speak(
+            plain,
+            state.prefs.ttsSpeed,
+            onDeferredResult = ::handleTtsResult
+        )
         handleTtsResult(result)
     }
 
@@ -396,7 +425,11 @@ class StudyViewModel @Inject constructor(
 
     private fun autoSpeakIfEnabled(word: WordWithState?, prefs: UserPreferences) {
         if (prefs.autoPlayTts && word != null) {
-            val result = ttsManager.speak(word.reading.ifBlank { word.expression }, prefs.ttsSpeed)
+            val result = ttsManager.speak(
+                word.reading.ifBlank { word.expression },
+                prefs.ttsSpeed,
+                onDeferredResult = ::handleTtsResult
+            )
             handleTtsResult(result)
         }
     }

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import com.darkkaiser.kotoba.core.furigana.FuriganaParser
 import com.darkkaiser.kotoba.core.furigana.FuriganaToken
 import com.darkkaiser.kotoba.core.model.JlptLevel
@@ -269,9 +270,19 @@ fun WordEditorDialog(
     var selectedWordbookId by remember { mutableStateOf<Long?>(null) }
 
     val canSave = expression.isNotBlank() && reading.isNotBlank() && meaning.isNotBlank()
+    val hasChanges = if (!isEditing) {
+        expression.isNotBlank() || reading.isNotBlank() || meaning.isNotBlank() ||
+            memo.isNotBlank() || exJa.isNotBlank() || exKo.isNotBlank()
+    } else {
+        expression != editingWord?.expression.orEmpty() ||
+            reading != editingWord?.reading.orEmpty() ||
+            meaning != editingWord?.meaning.orEmpty() ||
+            memo != editingWord?.personalMemo.orEmpty()
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnClickOutside = !hasChanges),
         title = {
             Text(
                 text = when {
@@ -356,6 +367,11 @@ fun WordEditorDialog(
                     label = { Text("개인 암기 메모 (선택)") },
                     placeholder = { Text("헷갈리는 포인트나 나만의 연상 팁") },
                     maxLines = 3,
+                    keyboardOptions = KeyboardOptions(imeAction = if (!isEditing) ImeAction.Next else ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                        onDone = { focusManager.clearFocus() }
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -365,13 +381,39 @@ fun WordEditorDialog(
                         onValueChange = { exJa = it },
                         label = { Text("예문 일본어 (선택 · {한자|가나} 지원)") },
                         placeholder = { Text("예: {図書館|としょかん}で{勉強|べんきょう}します。") },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (exJa.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Text(
+                                    text = "후리가나 미리보기",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                FuriganaText(
+                                    sentenceRuby = exJa,
+                                    showFurigana = true,
+                                    baseFontSize = 15.sp,
+                                    rubyFontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = exKo,
                         onValueChange = { exKo = it },
                         label = { Text("예문 한국어 뜻 (선택)") },
                         placeholder = { Text("예: 도서관에서 공부합니다.") },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (wordbooks.isNotEmpty()) {

@@ -10,6 +10,8 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -92,13 +94,14 @@ import com.darkkaiser.kotoba.core.srs.Sm2Scheduler
 import com.darkkaiser.kotoba.core.srs.SrsState
 import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
 import com.darkkaiser.kotoba.ui.components.EmptyStateView
+import com.darkkaiser.kotoba.ui.components.FuriganaText
 import com.darkkaiser.kotoba.ui.components.JlptBadge
 import com.darkkaiser.kotoba.ui.components.SourceBadge
 import com.darkkaiser.kotoba.ui.components.WordbookPickerDialog
 import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
 import com.darkkaiser.kotoba.ui.theme.LocalKotobaColors
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun StudyScreen(
     onOpenDetail: (Long) -> Unit,
@@ -381,7 +384,13 @@ fun StudyScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    FlowRow(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
                                         JlptBadge(targetWord.jlptLevel)
                                         SourceBadge(targetWord.source)
                                         Surface(
@@ -505,6 +514,63 @@ fun StudyScreen(
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                                 )
+                                            }
+                                        }
+                                        val firstExample = if (targetWord.id == word.id) {
+                                            state.currentWordExamples.firstOrNull()
+                                        } else null
+                                        if (firstExample != null) {
+                                            Spacer(Modifier.height(12.dp))
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        verticalAlignment = Alignment.Top,
+                                                        horizontalArrangement = Arrangement.SpaceBetween
+                                                    ) {
+                                                        FuriganaText(
+                                                            sentenceRuby = firstExample.sentenceRuby,
+                                                            showFurigana = state.prefs.showFuriganaInExamples,
+                                                            baseFontSize = 14.sp,
+                                                            rubyFontSize = 9.sp,
+                                                            modifier = Modifier.weight(1f)
+                                                        )
+                                                        IconButton(
+                                                            onClick = { viewModel.speakExample(firstExample.sentenceRuby) },
+                                                            modifier = Modifier.size(32.dp)
+                                                        ) {
+                                                            Icon(
+                                                                Icons.AutoMirrored.Outlined.VolumeUp,
+                                                                contentDescription = "예문 듣기",
+                                                                tint = MaterialTheme.colorScheme.primary,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    Spacer(Modifier.height(4.dp))
+                                                    Text(
+                                                        text = firstExample.translation,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                    if (state.currentWordExamples.size > 1) {
+                                                        TextButton(
+                                                            onClick = { viewModel.prepareDetailNavigation()?.let(onOpenDetail) },
+                                                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                                        ) {
+                                                            Text(
+                                                                "예문 ${state.currentWordExamples.size - 1}개 더보기",
+                                                                style = MaterialTheme.typography.labelSmall
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     } else {

@@ -35,6 +35,7 @@ class JapaneseTtsManager @Inject constructor(
     private var isJapaneseAvailable = false
     private var pendingText: String? = null
     private var pendingSpeed: Float = 1.0f
+    private var pendingResultCallback: ((TtsSpeakResult) -> Unit)? = null
 
     private val _availability = MutableStateFlow(TtsAvailability.UNKNOWN)
     val availability: StateFlow<TtsAvailability> = _availability
@@ -53,21 +54,33 @@ class JapaneseTtsManager @Inject constructor(
                 } else {
                     TtsAvailability.MISSING_JAPANESE_VOICE
                 }
-                pendingText?.let { text ->
-                    pendingText = null
+                val text = pendingText
+                val callback = pendingResultCallback
+                pendingText = null
+                pendingResultCallback = null
+                if (text != null) {
                     if (isJapaneseAvailable) {
                         speakInternal(text, pendingSpeed)
+                    } else {
+                        callback?.invoke(TtsSpeakResult.MISSING_JAPANESE_VOICE)
                     }
                 }
             } else {
                 isReady = false
                 _availability.value = TtsAvailability.ENGINE_UNAVAILABLE
+                val callback = pendingResultCallback
                 pendingText = null
+                pendingResultCallback = null
+                callback?.invoke(TtsSpeakResult.ENGINE_UNAVAILABLE)
             }
         }
     }
 
-    fun speak(text: String, speechRate: Float = 1.0f): TtsSpeakResult {
+    fun speak(
+        text: String,
+        speechRate: Float = 1.0f,
+        onDeferredResult: ((TtsSpeakResult) -> Unit)? = null
+    ): TtsSpeakResult {
         val cleaned = text.trim()
         if (cleaned.isEmpty()) return TtsSpeakResult.STARTED
         ensureInitialized()
@@ -77,6 +90,7 @@ class JapaneseTtsManager @Inject constructor(
             }
             pendingText = cleaned
             pendingSpeed = speechRate
+            pendingResultCallback = onDeferredResult
             return TtsSpeakResult.INITIALIZING
         }
         if (!isJapaneseAvailable) {

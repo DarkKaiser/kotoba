@@ -165,7 +165,13 @@ class QuizViewModel @Inject constructor(
         val q = internalState.value.currentQuestion ?: return
         viewModelScope.launch {
             val speed = prefsRepo.getSnapshot().ttsSpeed
-            handleTtsResult(ttsManager.speak(q.word.reading.ifBlank { q.word.expression }, speed))
+            handleTtsResult(
+                ttsManager.speak(
+                    q.word.reading.ifBlank { q.word.expression },
+                    speed,
+                    onDeferredResult = ::handleTtsResult
+                )
+            )
         }
     }
 
@@ -206,7 +212,13 @@ class QuizViewModel @Inject constructor(
             if (state.selectedType != QuizType.LISTENING_TO_MEANING) {
                 val prefs = prefsRepo.getSnapshot()
                 if (prefs.autoPlayTts) {
-                    handleTtsResult(ttsManager.speak(q.word.reading.ifBlank { q.word.expression }, prefs.ttsSpeed))
+                    handleTtsResult(
+                        ttsManager.speak(
+                            q.word.reading.ifBlank { q.word.expression },
+                            prefs.ttsSpeed,
+                            onDeferredResult = ::handleTtsResult
+                        )
+                    )
                 }
             }
         }

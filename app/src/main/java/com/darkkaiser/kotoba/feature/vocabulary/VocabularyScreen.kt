@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -50,6 +52,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -76,6 +79,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -111,6 +115,8 @@ private enum class BulkAction(val title: String, val confirmLabel: String) {
 fun VocabularyScreen(
     onOpenDetail: (Long) -> Unit,
     onStartWordbookStudy: (Long, String) -> Unit = { _, _ -> },
+    openSearchQuery: String? = null,
+    onConsumeOpenSearchQuery: () -> Unit = {},
     viewModel: VocabularyViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -134,6 +140,16 @@ fun VocabularyScreen(
     var deletingWordbook by remember { mutableStateOf<WordbookSummary?>(null) }
     var pendingBulkAction by remember { mutableStateOf<BulkAction?>(null) }
     var showCreateWordbookDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(openSearchQuery) {
+        if (!openSearchQuery.isNullOrBlank()) {
+            selectedTab = 0
+            viewModel.resetFilters()
+            viewModel.updateQuery(openSearchQuery)
+            listState.scrollToItem(0)
+            onConsumeOpenSearchQuery()
+        }
+    }
 
     val hasActiveFilters = state.activeWordbookName != null ||
         state.filter.selectedJlpt.size < JlptLevel.entries.size ||
@@ -288,13 +304,25 @@ fun VocabularyScreen(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
                     shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    label = { Text("전체 단어 (${state.words.size})") }
+                    label = {
+                        Text(
+                            "전체 단어 (${state.words.size})",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 )
                 SegmentedButton(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
                     shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    label = { Text("나만의 단어장 (${state.wordbooks.size})") }
+                    label = {
+                        Text(
+                            "나만의 단어장 (${state.wordbooks.size})",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 )
             }
 
@@ -325,6 +353,39 @@ fun VocabularyScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp)
                 )
+
+                // 원탭 JLPT 급수 퀵 필터 바
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val isAllJlptSelected = state.filter.selectedJlpt.size == JlptLevel.entries.size
+                    item {
+                        FilterChip(
+                            selected = isAllJlptSelected,
+                            onClick = {
+                                viewModel.updateFilter { it.copy(selectedJlpt = JlptLevel.entries.toSet()) }
+                                coroutineScope.launch { listState.scrollToItem(0) }
+                            },
+                            label = { Text("전체") }
+                        )
+                    }
+                    items(JlptLevel.graded) { lv ->
+                        val isOnlyThis = state.filter.selectedJlpt.size == 1 && lv in state.filter.selectedJlpt
+                        FilterChip(
+                            selected = isOnlyThis,
+                            onClick = {
+                                viewModel.updateFilter {
+                                    it.copy(
+                                        selectedJlpt = if (isOnlyThis) JlptLevel.entries.toSet() else setOf(lv)
+                                    )
+                                }
+                                coroutineScope.launch { listState.scrollToItem(0) }
+                            },
+                            label = { Text(lv.label) }
+                        )
+                    }
+                }
 
                 // 활성 필터 요약 칩
                 if (hasActiveFilters) {
@@ -551,23 +612,33 @@ fun VocabularyScreen(
             onDismissRequest = { showTargetChoiceDialog = false },
             title = { Text("검색 결과 암기대상 설정") },
             text = {
-                Text(
-                    "검색 결과에 포함되지 않은 나머지 단어들의 암기대상을 해제할까요?\n\n" +
-                        "• [나머지 해제 후 설정]: 검색된 ${state.words.size}개 단어만 암기대상으로 집중 학습합니다.\n" +
-                        "• [기존 유지하고 추가]: 기존 암기대상을 유지하면서 검색된 단어를 추가합니다."
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "검색 결과에 포함되지 않은 나머지 단어들의 암기대상을 해제할까요?"
+                    )
+                    Button(
+                        onClick = {
+                            showTargetChoiceDialog = false
+                            viewModel.bulkSetTargetFiltered(isTarget = true, clearOthersFirst = true)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("나머지 해제 후 ${state.words.size}개만 설정")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showTargetChoiceDialog = false
+                            viewModel.bulkSetTargetFiltered(isTarget = true, clearOthersFirst = false)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("기존 유지하고 ${state.words.size}개 추가")
+                    }
+                }
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    showTargetChoiceDialog = false
-                    viewModel.bulkSetTargetFiltered(isTarget = true, clearOthersFirst = true)
-                }) { Text("나머지 해제 후 설정") }
-            },
+            confirmButton = {},
             dismissButton = {
-                TextButton(onClick = {
-                    showTargetChoiceDialog = false
-                    viewModel.bulkSetTargetFiltered(isTarget = true, clearOthersFirst = false)
-                }) { Text("기존 유지하고 추가") }
+                TextButton(onClick = { showTargetChoiceDialog = false }) { Text("취소") }
             }
         )
     }
@@ -580,7 +651,13 @@ fun VocabularyScreen(
                 if (state.wordbooks.isEmpty()) {
                     Text("먼저 '나만의 단어장' 탭에서 단어장을 생성해 주세요.")
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 260.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         state.wordbooks.forEach { wb ->
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
@@ -634,12 +711,26 @@ fun VocabularyScreen(
                         onValueChange = { name = it },
                         label = { Text("단어장 이름 *") },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = desc,
                         onValueChange = { desc = it },
                         label = { Text("설명 (선택)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                if (name.isNotBlank()) {
+                                    if (target == null) viewModel.createWordbook(name, desc)
+                                    else viewModel.renameWordbook(target.id, name, desc)
+                                    showCreateWordbookDialog = false
+                                    editingWordbook = null
+                                }
+                            }
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -665,6 +756,7 @@ fun VocabularyScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WordListRow(
     word: WordWithState,
@@ -717,7 +809,10 @@ private fun WordListRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     JlptBadge(word.jlptLevel)
                     SourceBadge(word.source)
                     Surface(
@@ -794,6 +889,12 @@ private fun VocabularyFilterDialog(
             ) {
                 Text("JLPT 급수", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val isAllJlpt = jlptSet.size == JlptLevel.entries.size
+                    FilterChip(
+                        selected = isAllJlpt,
+                        onClick = { jlptSet = JlptLevel.entries.toSet() },
+                        label = { Text("전체") }
+                    )
                     JlptLevel.entries.forEach { lv ->
                         val selected = lv in jlptSet
                         FilterChip(

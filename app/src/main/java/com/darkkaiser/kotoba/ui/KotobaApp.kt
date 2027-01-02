@@ -195,6 +195,7 @@ fun KotobaApp(
     val showBottomBar = MainTab.entries.any { it.route == currentRoute }
     var openSrsDueRequest by remember { mutableStateOf(false) }
     var openWordbookRequest by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var openSearchQueryRequest by remember { mutableStateOf<String?>(null) }
 
     val navigateToDetail: (Long) -> Unit = { wordId ->
         navController.navigate("detail/$wordId") {
@@ -206,8 +207,8 @@ fun KotobaApp(
             launchSingleTop = true
         }
     }
-    val navigateToStudyTab: () -> Unit = {
-        navController.navigate(MainTab.STUDY.route) {
+    val navigateToTab: (MainTab) -> Unit = { tab ->
+        navController.navigate(tab.route) {
             popUpTo(navController.graph.findStartDestination().id) {
                 saveState = true
             }
@@ -225,15 +226,7 @@ fun KotobaApp(
                         val selected = currentRoute == tab.route
                         NavigationBarItem(
                             selected = selected,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { navigateToTab(tab) },
                             icon = { Icon(tab.icon, contentDescription = tab.label) },
                             label = { Text(tab.label) }
                         )
@@ -265,8 +258,10 @@ fun KotobaApp(
                     onOpenDetail = navigateToDetail,
                     onStartWordbookStudy = { id, name ->
                         openWordbookRequest = id to name
-                        navigateToStudyTab()
-                    }
+                        navigateToTab(MainTab.STUDY)
+                    },
+                    openSearchQuery = openSearchQueryRequest,
+                    onConsumeOpenSearchQuery = { openSearchQueryRequest = null }
                 )
             }
             composable(MainTab.QUIZ.route) {
@@ -279,7 +274,7 @@ fun KotobaApp(
                     onOpenSettings = navigateToSettings,
                     onStartSrsReview = {
                         openSrsDueRequest = true
-                        navigateToStudyTab()
+                        navigateToTab(MainTab.STUDY)
                     }
                 )
             }
@@ -287,7 +282,13 @@ fun KotobaApp(
                 route = "detail/{wordId}",
                 arguments = listOf(navArgument("wordId") { type = NavType.LongType })
             ) {
-                WordDetailScreen(onBack = { navController.popBackStack() })
+                WordDetailScreen(
+                    onBack = { navController.popBackStack() },
+                    onSearchHanja = { hanjaChar ->
+                        openSearchQueryRequest = hanjaChar
+                        navigateToTab(MainTab.VOCABULARY)
+                    }
+                )
             }
             composable("settings") {
                 SettingsScreen(onBack = { navController.popBackStack() })

@@ -125,12 +125,24 @@ class WordDetailViewModel @Inject constructor(
 
     fun speakWord() {
         val word = uiState.value.word ?: return
-        handleTtsResult(ttsManager.speak(word.reading.ifBlank { word.expression }, uiState.value.prefs.ttsSpeed))
+        handleTtsResult(
+            ttsManager.speak(
+                word.reading.ifBlank { word.expression },
+                uiState.value.prefs.ttsSpeed,
+                onDeferredResult = ::handleTtsResult
+            )
+        )
     }
 
     fun speakExample(sentenceRuby: String) {
         val plain = FuriganaParser.toPlainJapanese(sentenceRuby)
-        handleTtsResult(ttsManager.speak(plain, uiState.value.prefs.ttsSpeed))
+        handleTtsResult(
+            ttsManager.speak(
+                plain,
+                uiState.value.prefs.ttsSpeed,
+                onDeferredResult = ::handleTtsResult
+            )
+        )
     }
 
     private fun handleTtsResult(result: TtsSpeakResult) {

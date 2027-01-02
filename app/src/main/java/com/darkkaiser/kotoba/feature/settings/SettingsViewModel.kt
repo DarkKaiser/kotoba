@@ -41,6 +41,7 @@ data class SettingsUiState(
     val hiddenWords: List<WordWithState> = emptyList(),
     val masterMeta: MasterMetaInfo = MasterMetaInfo(),
     val isCheckingDbUpdate: Boolean = false,
+    val isBackupBusy: Boolean = false,
     val snackbarEvent: SettingsSnackbar? = null
 )
 
@@ -57,6 +58,7 @@ class SettingsViewModel @Inject constructor(
 
     private val snackbarEvent = MutableStateFlow<SettingsSnackbar?>(null)
     private val isCheckingDbUpdate = MutableStateFlow(false)
+    private val isBackupBusy = MutableStateFlow(false)
     private val masterMetaFlow = MutableStateFlow(
         runCatching { syncManager.readBundledMeta() }.getOrDefault(MasterMetaInfo())
     )
@@ -66,13 +68,22 @@ class SettingsViewModel @Inject constructor(
         repository.observeHiddenWords(),
         masterMetaFlow,
         isCheckingDbUpdate,
+        isBackupBusy,
         snackbarEvent
-    ) { prefs, hidden, meta, checking, snack ->
+    ) { arr ->
+        val prefs = arr[0] as UserPreferences
+        @Suppress("UNCHECKED_CAST")
+        val hidden = arr[1] as List<WordWithState>
+        val meta = arr[2] as MasterMetaInfo
+        val checking = arr[3] as Boolean
+        val backupBusy = arr[4] as Boolean
+        val snack = arr[5] as SettingsSnackbar?
         SettingsUiState(
             prefs = prefs,
             hiddenWords = hidden,
             masterMeta = meta,
             isCheckingDbUpdate = checking,
+            isBackupBusy = backupBusy,
             snackbarEvent = snack
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsUiState(masterMeta = masterMetaFlow.value))
@@ -92,7 +103,17 @@ class SettingsViewModel @Inject constructor(
     fun setDailyGoal(goal: Int) = viewModelScope.launch { prefsRepo.setDailyGoal(goal) }
 
     fun testTts() {
-        when (ttsManager.speak("こんにちは。今日も日本語の単語を勉強しましょう。", uiState.value.prefs.ttsSpeed)) {
+        handleTtsResult(
+            ttsManager.speak(
+                "こんにちは。今日も日本語の単語を勉強しましょう。",
+                uiState.value.prefs.ttsSpeed,
+                onDeferredResult = ::handleTtsResult
+            )
+        )
+    }
+
+    private fun handleTtsResult(result: TtsSpeakResult) {
+        when (result) {
             TtsSpeakResult.MISSING_JAPANESE_VOICE -> {
                 snackbarEvent.value = SettingsSnackbar(
                     message = "기기에 일본어 음성 데이터가 없습니다.",
@@ -123,34 +144,46 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun exportBackupToUri(uri: Uri) {
+        if (isBackupBusy.value) return
         viewModelScope.launch {
-            runCatching {
-                val json = backupManager.exportToJson()
-                withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(json.toByteArray(Charsets.UTF_8))
-                    } ?: error("출력 스트림을 열 수 없습니다.")
+            isBackupBusy.value = true
+            try {
+                runCatching {
+                    val json = backupManager.exportToJson()
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(json.toByteArray(Charsets.UTF_8))
+                        } ?: error("출력 스트림을 열 수 없습니다.")
+                    }
+                }.onSuccess {
+                    snackbarEvent.value = SettingsSnackbar("학습 데이터 백업 파일을 저장했습니다.")
+                }.onFailure { err ->
+                    snackbarEvent.value = SettingsSnackbar("백업 실패: ${err.message}")
                 }
-            }.onSuccess {
-                snackbarEvent.value = SettingsSnackbar("학습 데이터 백업 파일을 저장했습니다.")
-            }.onFailure { err ->
-                snackbarEvent.value = SettingsSnackbar("백업 실패: ${err.message}")
+            } finally {
+                isBackupBusy.value = false
             }
         }
     }
 
     fun importBackupFromUri(uri: Uri, overwriteExisting: Boolean) {
+        if (isBackupBusy.value) return
         viewModelScope.launch {
-            runCatching {
-                val raw = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                        ?: error("파일을 읽을 수 없습니다.")
+            isBackupBusy.value = true
+            try {
+                runCatching {
+                    val raw = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                            ?: error("파일을 읽을 수 없습니다.")
+                    }
+                    backupManager.importFromJson(raw, overwriteExisting)
+                }.onSuccess { summary ->
+                    snackbarEvent.value = SettingsSnackbar("복원 완료: 내 단어 ${summary.customWordsRestored}개, 학습기록 ${summary.studyStatesRestored}건, 단어장 ${summary.wordbooksRestored}개")
+                }.onFailure { err ->
+                    snackbarEvent.value = SettingsSnackbar("복원 실패: 올바른 코토바 백업 JSON 파일인지 확인해 주세요. (${err.message})")
                 }
-                backupManager.importFromJson(raw, overwriteExisting)
-            }.onSuccess { summary ->
-                snackbarEvent.value = SettingsSnackbar("복원 완료: 내 단어 ${summary.customWordsRestored}개, 학습기록 ${summary.studyStatesRestored}건, 단어장 ${summary.wordbooksRestored}개")
-            }.onFailure { err ->
-                snackbarEvent.value = SettingsSnackbar("복원 실패: 올바른 코토바 백업 JSON 파일인지 확인해 주세요. (${err.message})")
+            } finally {
+                isBackupBusy.value = false
             }
         }
     }

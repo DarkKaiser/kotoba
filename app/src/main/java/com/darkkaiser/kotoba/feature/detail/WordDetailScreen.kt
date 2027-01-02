@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
@@ -60,10 +63,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -87,10 +93,12 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun WordDetailScreen(
     onBack: () -> Unit,
+    onSearchHanja: (String) -> Unit = {},
     viewModel: WordDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val jpFont = LocalJapaneseFontFamily.current
     val successColor = LocalKotobaColors.current.success
     @Suppress("DEPRECATION")
@@ -249,7 +257,13 @@ fun WordDetailScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             JlptBadge(word.jlptLevel)
                             SourceBadge(word.source)
                             PartOfSpeech.parseList(word.posCodes).forEach { pos ->
@@ -300,7 +314,10 @@ fun WordDetailScreen(
                     )
 
                     Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         FilterChip(
                             selected = word.isTarget,
                             onClick = viewModel::toggleTarget,
@@ -360,7 +377,7 @@ fun WordDetailScreen(
                 }
             }
 
-            // 3. 한자 글자별 분해 풀이 카드 (기존 앱의 핵심 매력 강화)
+            // 3. 한자 글자별 분해 풀이 카드 (탭 시 해당 한자 포함 단어 검색)
             if (state.hanjaList.isNotEmpty()) {
                 Text("한자 분해 풀이", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 FlowRow(
@@ -370,6 +387,7 @@ fun WordDetailScreen(
                 ) {
                     state.hanjaList.forEach { hanja ->
                         ElevatedCard(
+                            onClick = { onSearchHanja(hanja.character) },
                             shape = RoundedCornerShape(14.dp),
                             colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                             modifier = Modifier.fillMaxWidth()
@@ -414,6 +432,12 @@ fun WordDetailScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                Icon(
+                                    Icons.Outlined.Search,
+                                    contentDescription = "${hanja.character} 포함 단어 검색",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
                         }
                     }
@@ -535,17 +559,53 @@ fun WordDetailScreen(
             onDismissRequest = { showAddExampleDialog = false },
             title = { Text("나만의 예문 추가") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     OutlinedTextField(
                         value = exJa,
                         onValueChange = { exJa = it },
                         label = { Text("일본어 예문 ({한자|가나} 지원)") },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (exJa.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Text(
+                                    text = "후리가나 미리보기",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                FuriganaText(
+                                    sentenceRuby = exJa,
+                                    showFurigana = true,
+                                    baseFontSize = 15.sp,
+                                    rubyFontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = exKo,
                         onValueChange = { exKo = it },
                         label = { Text("한국어 해석") },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                if (exJa.isNotBlank() && exKo.isNotBlank()) {
+                                    viewModel.addUserExample(exJa, exKo)
+                                    showAddExampleDialog = false
+                                }
+                            }
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

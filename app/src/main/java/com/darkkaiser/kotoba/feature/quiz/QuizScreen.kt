@@ -193,7 +193,10 @@ fun QuizScreen(
                     }
 
                     Text("문항 수", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         listOf(10, 20, 30, 50).forEach { cnt ->
                             FilterChip(
                                 selected = state.questionCount == cnt,
@@ -440,7 +443,7 @@ fun QuizScreen(
                                 onClick = viewModel::markWrongWordsForReview,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("오답 일괄 미암기 전환")
+                                Text("오답 미암기 전환", maxLines = 1)
                             }
                             Button(
                                 onClick = viewModel::retryWrongOnly,
@@ -448,7 +451,7 @@ fun QuizScreen(
                             ) {
                                 Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("오답만 다시 풀기")
+                                Text("오답 다시 풀기", maxLines = 1)
                             }
                         }
 
