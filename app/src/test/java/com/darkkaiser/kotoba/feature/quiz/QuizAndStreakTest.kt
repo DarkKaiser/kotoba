@@ -71,4 +71,46 @@ class QuizAndStreakTest {
         assertEquals(0, StreakCalculator.computeStreak(listOf("2026-12-28"), today))
         assertTrue(StreakCalculator.computeStreak(emptyList(), today) == 0)
     }
+
+    @Test
+    fun quizGeneratorFallsBackAcrossLevelsAndHandlesLargePools() {
+        val mixedPool = (1..60).map { i ->
+            val level = when (i % 3) {
+                0 -> "N5"
+                1 -> "N4"
+                else -> "N3"
+            }
+            word(i.toLong(), "単語$i", "たんご$i", "뜻$i", jlpt = level)
+        }
+        val questions = QuizGenerator.generate(
+            targetPool = mixedPool,
+            distractorPool = mixedPool,
+            quizType = QuizType.MEANING_TO_EXPRESSION,
+            count = 50,
+            random = Random(123)
+        )
+        assertEquals(50, questions.size)
+        for (q in questions) {
+            assertEquals(4, q.options.size)
+            assertEquals(1, q.options.count { it.isCorrect })
+            assertEquals(4, q.options.map { it.label }.toSet().size)
+        }
+
+        // 동일 급수 후보가 부족해도 타 급수 단어로 보충해 4지선다를 완성해야 함
+        val sparsePool = listOf(
+            word(1, "一", "いち", "하나", jlpt = "N5"),
+            word(2, "二", "に", "둘", jlpt = "N4"),
+            word(3, "三", "さん", "셋", jlpt = "N3"),
+            word(4, "四", "よん", "넷", jlpt = "N2")
+        )
+        val fallbackQuestions = QuizGenerator.generate(
+            targetPool = listOf(sparsePool.first()),
+            distractorPool = sparsePool,
+            quizType = QuizType.EXPRESSION_TO_MEANING,
+            count = 1,
+            random = Random(7)
+        )
+        assertEquals(1, fallbackQuestions.size)
+        assertEquals(4, fallbackQuestions.first().options.map { it.label }.toSet().size)
+    }
 }

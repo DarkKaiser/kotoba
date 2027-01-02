@@ -106,23 +106,27 @@ class KotobaRepository @Inject constructor(
     }
 
     suspend fun setMemorizeTarget(wordId: Long, isTarget: Boolean) {
-        val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
-        studyStateDao.upsert(current.copy(isTarget = isTarget))
+        database.withTransaction {
+            val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
+            studyStateDao.upsert(current.copy(isTarget = isTarget))
+        }
     }
 
     suspend fun setMemorized(wordId: Long, isMemorized: Boolean, mode: String = "FLASHCARD") {
         val now = System.currentTimeMillis()
-        val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
-        val nextCount = if (isMemorized && !current.isMemorized) current.memorizedCount + 1 else current.memorizedCount
-        studyStateDao.upsert(
-            current.copy(
-                isMemorized = isMemorized,
-                memorizedCount = nextCount,
-                lastStudiedAt = now
+        database.withTransaction {
+            val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
+            val nextCount = if (isMemorized && !current.isMemorized) current.memorizedCount + 1 else current.memorizedCount
+            studyStateDao.upsert(
+                current.copy(
+                    isMemorized = isMemorized,
+                    memorizedCount = nextCount,
+                    lastStudiedAt = now
+                )
             )
-        )
-        if (isMemorized) {
-            recordStudyLog(wordId, mode, isCorrect = true, now = now)
+            if (isMemorized) {
+                recordStudyLog(wordId, mode, isCorrect = true, now = now)
+            }
         }
     }
 
@@ -134,31 +138,33 @@ class KotobaRepository @Inject constructor(
 
     suspend fun applySrsRating(wordId: Long, rating: SrsRating) {
         val now = System.currentTimeMillis()
-        val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
-        val nextSrs = Sm2Scheduler.calculateNext(
-            current = SrsState(
-                repetition = current.srsRepetition,
-                intervalDays = current.srsIntervalDays,
-                easeFactor = current.srsEaseFactor,
-                nextReviewAt = current.nextReviewAt,
-                isMemorized = current.isMemorized
-            ),
-            rating = rating,
-            nowMillis = now
-        )
-        val nextCount = if (nextSrs.isMemorized && !current.isMemorized) current.memorizedCount + 1 else current.memorizedCount
-        studyStateDao.upsert(
-            current.copy(
-                isMemorized = nextSrs.isMemorized,
-                memorizedCount = nextCount,
-                srsRepetition = nextSrs.repetition,
-                srsIntervalDays = nextSrs.intervalDays,
-                srsEaseFactor = nextSrs.easeFactor,
-                nextReviewAt = nextSrs.nextReviewAt,
-                lastStudiedAt = now
+        database.withTransaction {
+            val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
+            val nextSrs = Sm2Scheduler.calculateNext(
+                current = SrsState(
+                    repetition = current.srsRepetition,
+                    intervalDays = current.srsIntervalDays,
+                    easeFactor = current.srsEaseFactor,
+                    nextReviewAt = current.nextReviewAt,
+                    isMemorized = current.isMemorized
+                ),
+                rating = rating,
+                nowMillis = now
             )
-        )
-        recordStudyLog(wordId, "SRS", isCorrect = rating != SrsRating.AGAIN, now = now)
+            val nextCount = if (nextSrs.isMemorized && !current.isMemorized) current.memorizedCount + 1 else current.memorizedCount
+            studyStateDao.upsert(
+                current.copy(
+                    isMemorized = nextSrs.isMemorized,
+                    memorizedCount = nextCount,
+                    srsRepetition = nextSrs.repetition,
+                    srsIntervalDays = nextSrs.intervalDays,
+                    srsEaseFactor = nextSrs.easeFactor,
+                    nextReviewAt = nextSrs.nextReviewAt,
+                    lastStudiedAt = now
+                )
+            )
+            recordStudyLog(wordId, "SRS", isCorrect = rating != SrsRating.AGAIN, now = now)
+        }
     }
 
     suspend fun recordQuizAnswer(wordId: Long, isCorrect: Boolean) {
@@ -205,13 +211,17 @@ class KotobaRepository @Inject constructor(
     }
 
     suspend fun updatePersonalMemo(wordId: Long, memo: String) {
-        val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
-        studyStateDao.upsert(current.copy(personalMemo = memo.trim()))
+        database.withTransaction {
+            val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
+            studyStateDao.upsert(current.copy(personalMemo = memo.trim()))
+        }
     }
 
     suspend fun hideWord(wordId: Long) {
-        val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
-        studyStateDao.upsert(current.copy(isHidden = true))
+        database.withTransaction {
+            val current = studyStateDao.getByWordId(wordId) ?: UserStudyStateEntity(wordId = wordId)
+            studyStateDao.upsert(current.copy(isHidden = true))
+        }
     }
 
     suspend fun unhideWord(wordId: Long) = studyStateDao.unhideWord(wordId)

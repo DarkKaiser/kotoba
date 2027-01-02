@@ -152,9 +152,12 @@ class SettingsViewModel @Inject constructor(
             try {
                 val json = backupManager.exportToJson()
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                    val stream = runCatching { context.contentResolver.openOutputStream(uri, "wt") }.getOrNull()
+                        ?: context.contentResolver.openOutputStream(uri)
+                        ?: error("출력 스트림을 열 수 없습니다.")
+                    stream.use { out ->
                         out.write(json.toByteArray(Charsets.UTF_8))
-                    } ?: error("출력 스트림을 열 수 없습니다.")
+                    }
                 }
                 snackbarEvent.value = SettingsSnackbar("학습 데이터 백업 파일을 저장했습니다.")
             } catch (e: CancellationException) {

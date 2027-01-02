@@ -31,25 +31,38 @@ object QuizGenerator {
         if (targetPool.isEmpty()) return emptyList()
         val chosenWords = targetPool.shuffled(random).take(count.coerceAtMost(targetPool.size))
         val allPool = if (distractorPool.size >= 4) distractorPool else targetPool
+        val byLevel = allPool.groupBy { it.jlptLevel }
 
         return chosenWords.mapNotNull { answer ->
             val correctLabel = optionLabel(answer, quizType)
-            val sameLevelCandidates = allPool.filter {
-                it.id != answer.id && it.jlptLevel == answer.jlptLevel && optionLabel(it, quizType) != correctLabel
-            }.shuffled(random)
-            val otherCandidates = allPool.filter {
-                it.id != answer.id && it.jlptLevel != answer.jlptLevel && optionLabel(it, quizType) != correctLabel
-            }.shuffled(random)
-
-            val distractors = mutableListOf<WordWithState>()
+            val distractors = ArrayList<WordWithState>(3)
             val usedLabels = hashSetOf(correctLabel)
-            for (cand in sameLevelCandidates + otherCandidates) {
-                val lbl = optionLabel(cand, quizType)
-                if (lbl !in usedLabels) {
-                    usedLabels += lbl
-                    distractors += cand
-                    if (distractors.size == 3) break
+
+            fun collectDistractors(candidates: List<WordWithState>) {
+                if (candidates.isEmpty() || distractors.size >= 3) return
+                val size = candidates.size
+                val startIdx = random.nextInt(size)
+                // 최대 3개 고유 라벨을 찾을 때까지만 랜덤 시작점부터 순회해 불필요한 전체 셔플을 방지
+                val step = if (size <= 4) 1 else generateSequence(1 + random.nextInt(size - 1)) {
+                    1 + random.nextInt(size - 1)
+                }.first { gcd(it, size) == 1 }
+                var idx = startIdx
+                for (i in 0 until size) {
+                    val cand = candidates[idx]
+                    if (cand.id != answer.id) {
+                        val lbl = optionLabel(cand, quizType)
+                        if (usedLabels.add(lbl)) {
+                            distractors += cand
+                            if (distractors.size == 3) return
+                        }
+                    }
+                    idx = (idx + step) % size
                 }
+            }
+
+            collectDistractors(byLevel[answer.jlptLevel].orEmpty())
+            if (distractors.size < 3) {
+                collectDistractors(allPool)
             }
             if (distractors.size < 3) return@mapNotNull null
 
@@ -90,5 +103,16 @@ object QuizGenerator {
         QuizType.READING_TO_MEANING,
         QuizType.LISTENING_TO_MEANING -> word.meaning
         QuizType.MEANING_TO_EXPRESSION -> word.expression
+    }
+
+    private fun gcd(a: Int, b: Int): Int {
+        var x = a
+        var y = b
+        while (y != 0) {
+            val t = x % y
+            x = y
+            y = t
+        }
+        return x
     }
 }

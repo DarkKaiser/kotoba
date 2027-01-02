@@ -96,6 +96,7 @@ private data class StudyUndoEntry(
 )
 
 private data class DeckSnapshot(
+    val isLoaded: Boolean = false,
     val requestedScope: StudyScope = StudyScope.AllTargets,
     val scope: StudyScope = StudyScope.AllTargets,
     val order: MemorizeOrder = MemorizeOrder.RANDOM,
@@ -148,7 +149,7 @@ class StudyViewModel @Inject constructor(
     private val snackbarQueue = MutableStateFlow<List<StudySnackbar>>(emptyList())
     private var lastStudyUndo: StudyUndoEntry? = null
     private var lastOrderApplied: MemorizeOrder? = null
-    private var restoredInitialScope = false
+    private val restoredInitialScope = MutableStateFlow(false)
     private var restoredInitialPosition = false
     private var pendingRandomStartScope: StudyScope? = null
     private var isSubmittingCardAction = false
@@ -214,6 +215,7 @@ class StudyViewModel @Inject constructor(
         }
 
         DeckSnapshot(
+            isLoaded = true,
             requestedScope = rawScope,
             scope = scope,
             order = memorizeOrder,
@@ -292,23 +294,24 @@ class StudyViewModel @Inject constructor(
             val prefs = prefsRepo.getSnapshot()
             initialPrefsSnapshot = prefs
             val wordbooks = repository.observeWordbookSummaries().first()
-            if (!restoredInitialScope) {
-                restoredInitialScope = true
+            if (!restoredInitialScope.value) {
                 val restored = decodeStudyScope(prefs.lastStudyScopeKey, wordbooks)
                 if (restored != selectedScope.value) {
                     selectedScope.value = restored
                 }
+                restoredInitialScope.value = true
             }
         }
 
         viewModelScope.launch {
-            deckSnapshot.collect { snap ->
+            combine(deckSnapshot, restoredInitialScope) { snap, scopeReady ->
+                snap to scopeReady
+            }.collect { (snap, scopeReady) ->
+                if (!snap.isLoaded || !scopeReady) return@collect
+
                 val rawScope = selectedScope.value
                 // 현재 선택된 범위로 계산된 스냅샷에서 보정(단어장 삭제·이름 변경)이 일어난 경우에만 반영
-                if (restoredInitialScope &&
-                    snap.requestedScope == rawScope &&
-                    snap.scope != snap.requestedScope
-                ) {
+                if (snap.requestedScope == rawScope && snap.scope != snap.requestedScope) {
                     selectedScope.value = snap.scope
                     if (snap.scope == StudyScope.AllTargets) {
                         currentIndex.value = 0
@@ -317,8 +320,7 @@ class StudyViewModel @Inject constructor(
                     }
                 }
 
-                if (restoredInitialScope &&
-                    !restoredInitialPosition &&
+                if (!restoredInitialPosition &&
                     snap.requestedScope == selectedScope.value &&
                     snap.deck.isNotEmpty()
                 ) {
@@ -400,7 +402,7 @@ class StudyViewModel @Inject constructor(
 
     fun selectScope(scope: StudyScope) {
         // 알림·다른 탭에서 명시적으로 범위를 지정한 경우 이후 초기 복원 로직이 덮어쓰지 않도록 표시
-        restoredInitialScope = true
+        restoredInitialScope.value = true
         restoredInitialPosition = true
         selectedScope.value = scope
         pendingRandomStartScope = scope

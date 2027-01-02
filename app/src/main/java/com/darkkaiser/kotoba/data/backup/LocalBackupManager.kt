@@ -108,6 +108,63 @@ object BackupCodec {
         }
 }
 
+/**
+ * 백업 "병합 복원" 시 기존 학습 기록·SRS·개인 메모가 과거/기본값으로 덮어써지지 않도록 병합합니다.
+ */
+object BackupStudyStateMerger {
+    fun toEntity(wordId: Long, incoming: BackupStudyState): UserStudyStateEntity =
+        UserStudyStateEntity(
+            wordId = wordId,
+            isTarget = incoming.isTarget,
+            isMemorized = incoming.isMemorized,
+            memorizedCount = incoming.memorizedCount,
+            isHidden = incoming.isHidden,
+            personalMemo = incoming.personalMemo,
+            srsRepetition = incoming.srsRepetition,
+            srsIntervalDays = incoming.srsIntervalDays,
+            srsEaseFactor = incoming.srsEaseFactor,
+            nextReviewAt = incoming.nextReviewAt,
+            lastStudiedAt = incoming.lastStudiedAt
+        )
+
+    fun merge(existing: UserStudyStateEntity, incoming: BackupStudyState): UserStudyStateEntity {
+        if (isUntouched(incoming)) return existing
+        if (isUntouched(existing)) return toEntity(existing.wordId, incoming)
+
+        val useIncoming = incoming.lastStudiedAt > existing.lastStudiedAt
+        val primary = if (useIncoming) toEntity(existing.wordId, incoming) else existing
+        val mergedMemo = existing.personalMemo.ifBlank { incoming.personalMemo }
+        val mergedCount = maxOf(existing.memorizedCount, incoming.memorizedCount)
+
+        return primary.copy(
+            memorizedCount = mergedCount,
+            personalMemo = mergedMemo
+        )
+    }
+
+    private fun isUntouched(state: UserStudyStateEntity): Boolean =
+        state.isTarget &&
+            !state.isMemorized &&
+            state.memorizedCount == 0 &&
+            !state.isHidden &&
+            state.personalMemo.isBlank() &&
+            state.srsRepetition == 0 &&
+            state.srsIntervalDays == 0 &&
+            state.nextReviewAt == 0L &&
+            state.lastStudiedAt == 0L
+
+    private fun isUntouched(state: BackupStudyState): Boolean =
+        state.isTarget &&
+            !state.isMemorized &&
+            state.memorizedCount == 0 &&
+            !state.isHidden &&
+            state.personalMemo.isBlank() &&
+            state.srsRepetition == 0 &&
+            state.srsIntervalDays == 0 &&
+            state.nextReviewAt == 0L &&
+            state.lastStudiedAt == 0L
+}
+
 @Singleton
 class LocalBackupManager @Inject constructor(
     private val database: KotobaDatabase
@@ -256,25 +313,24 @@ class LocalBackupManager @Inject constructor(
                     }
                 }
 
-                // 2. 학습 상태 복원
+                // 2. 학습 상태 복원 (병합 시 기존 최신 기록·메모 보존)
+                val existingStates = if (overwriteExisting) {
+                    emptyMap()
+                } else {
+                    stateDao.getAll().associateBy { it.wordId }
+                }
                 for (st in payload.studyStates) {
                     val wordId = keyToId[st.wordKey] ?: continue
-                    stateDao.upsert(
-                        UserStudyStateEntity(
-                            wordId = wordId,
-                            isTarget = st.isTarget,
-                            isMemorized = st.isMemorized,
-                            memorizedCount = st.memorizedCount,
-                            isHidden = st.isHidden,
-                            personalMemo = st.personalMemo,
-                            srsRepetition = st.srsRepetition,
-                            srsIntervalDays = st.srsIntervalDays,
-                            srsEaseFactor = st.srsEaseFactor,
-                            nextReviewAt = st.nextReviewAt,
-                            lastStudiedAt = st.lastStudiedAt
-                        )
-                    )
-                    statesRestored++
+                    val existing = existingStates[wordId]
+                    val merged = if (existing == null || overwriteExisting) {
+                        BackupStudyStateMerger.toEntity(wordId, st)
+                    } else {
+                        BackupStudyStateMerger.merge(existing, st)
+                    }
+                    if (merged != existing) {
+                        stateDao.upsert(merged)
+                        statesRestored++
+                    }
                 }
 
                 // 누락된 마스터/사용자 단어의 기본 학습상태 보장

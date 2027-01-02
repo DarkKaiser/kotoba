@@ -9,7 +9,6 @@ import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
 import com.darkkaiser.kotoba.core.tts.TtsSpeakResult
 import com.darkkaiser.kotoba.data.local.dao.WordWithState
 import com.darkkaiser.kotoba.data.local.dao.WordbookSummary
-import com.darkkaiser.kotoba.data.preferences.UserPreferences
 import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
 import com.darkkaiser.kotoba.data.repository.KotobaRepository
 import com.darkkaiser.kotoba.feature.detail.DetailNavigationHolder
@@ -149,25 +148,27 @@ class VocabularyViewModel @Inject constructor(
         }
         .flowOn(Dispatchers.Default)
 
+    private val recentSearchesFlow = prefsRepo.preferencesFlow
+        .map { it.recentSearches }
+        .distinctUntilChanged()
+
     private val computedState: StateFlow<VocabularyUiState> = combine(
         indexedWordsFlow,
         repository.observeWordbookSummaries(),
         repository.observeAllWordIdsInAnyWordbook(),
         effectiveFilterFlow,
-        activeWordbookIds,
-        prefsRepo.preferencesFlow
-    ) { arr ->
-        @Suppress("UNCHECKED_CAST")
-        val indexedWords = arr[0] as List<IndexedWord>
-        @Suppress("UNCHECKED_CAST")
-        val wordbooks = arr[1] as List<WordbookSummary>
-        @Suppress("UNCHECKED_CAST")
-        val allWbWordIds = (arr[2] as List<Long>).toSet()
-        val filter = arr[3] as VocabularyFilter
-        @Suppress("UNCHECKED_CAST")
-        val wbIds = arr[4] as List<Long>?
-        val prefs = arr[5] as UserPreferences
-        val wbSet = wbIds?.toSet()
+        activeWordbookIds
+    ) { indexedWords, wordbooks, allWbWordIdsList, filter, wbIds ->
+        val allWbWordIds = allWbWordIdsList.toSet()
+        val activeWbName = filter.activeWordbookId?.let { id ->
+            wordbooks.firstOrNull { it.id == id }?.name
+        }
+        // 단어장 삭제·덮어쓰기 복원으로 사라진 ID가 남아 있을 때 전체 목록이 0개로 고정되는 것을 방지
+        val wbSet = if (filter.activeWordbookId != null && activeWbName != null) {
+            wbIds?.toSet()
+        } else {
+            null
+        }
         latestIndexedWords = indexedWords
         latestWordbookSet = wbSet
 
@@ -180,10 +181,6 @@ class VocabularyViewModel @Inject constructor(
             WordSort.RECENT -> filtered.sortedByDescending { it.updatedAt }
         }
 
-        val activeWbName = filter.activeWordbookId?.let { id ->
-            wordbooks.firstOrNull { it.id == id }?.name
-        }
-
         VocabularyUiState(
             filter = filter,
             words = sorted,
@@ -192,8 +189,7 @@ class VocabularyViewModel @Inject constructor(
             totalMemorized = indexedWords.count { it.word.isMemorized },
             wordbooks = wordbooks,
             wordbookWordIds = allWbWordIds,
-            activeWordbookName = activeWbName,
-            recentSearches = prefs.recentSearches
+            activeWordbookName = activeWbName
         )
     }
         .flowOn(Dispatchers.Default)
@@ -202,10 +198,12 @@ class VocabularyViewModel @Inject constructor(
     val uiState: StateFlow<VocabularyUiState> = combine(
         computedState,
         filterState,
+        recentSearchesFlow,
         snackbarEvent
-    ) { computed, liveFilter, snack ->
+    ) { computed, liveFilter, recentSearches, snack ->
         computed.copy(
             filter = liveFilter,
+            recentSearches = recentSearches,
             snackbarEvent = snack
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), VocabularyUiState())
@@ -246,9 +244,14 @@ class VocabularyViewModel @Inject constructor(
     }
 
     fun resetFilters(clearWordbook: Boolean = false) {
-        // 단어장을 조회 중일 때는 기본적으로 현재 단어장을 유지하고 나머지 검색·필터만 초기화
-        val currentWordbookId = if (clearWordbook) null else filterState.value.activeWordbookId
-        filterState.value = VocabularyFilter(activeWordbookId = currentWordbookId)
+        // 단어장을 조회 중일 때는 기본적으로 현재 존재하는 단어장을 유지하고 나머지 검색·필터만 초기화
+        val currentId = filterState.value.activeWordbookId
+        val validWordbookId = if (clearWordbook || currentId == null) {
+            null
+        } else {
+            currentId.takeIf { id -> uiState.value.wordbooks.any { it.id == id } }
+        }
+        filterState.value = VocabularyFilter(activeWordbookId = validWordbookId)
     }
 
     fun toggleTarget(word: WordWithState) {

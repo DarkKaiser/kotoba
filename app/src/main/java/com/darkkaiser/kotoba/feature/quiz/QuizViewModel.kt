@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 sealed interface QuizScope {
@@ -88,6 +89,7 @@ class QuizViewModel @Inject constructor(
 
     private val internalState = MutableStateFlow(QuizUiState())
     private var autoAdvanceJob: Job? = null
+    private var startQuizJob: Job? = null
 
     private val selectedWordbookIds = internalState
         .map { it.selectedScope }
@@ -199,19 +201,37 @@ class QuizViewModel @Inject constructor(
 
     fun startQuiz(overrideWords: List<WordWithState>? = null) {
         cancelAutoAdvance()
-        viewModelScope.launch {
+        startQuizJob?.cancel()
+        val effectiveScope = uiState.value.selectedScope
+        startQuizJob = viewModelScope.launch {
             val allWords = repository.getAllVisibleWordsOnce()
             val prefs = prefsRepo.getSnapshot()
-            val s = internalState.value
+            val wordbookIds = if (overrideWords == null && effectiveScope is QuizScope.Wordbook) {
+                repository.observeWordIdsInWordbook(effectiveScope.id).first().toSet()
+            } else {
+                emptySet()
+            }
             val now = System.currentTimeMillis()
-            val targetPool = overrideWords ?: when (val scope = s.selectedScope) {
-                QuizScope.AllTargets -> allWords.filter { it.isTarget }
-                QuizScope.SrsDue -> allWords.filter { it.isTarget && it.nextReviewAt in 1L..now }
-                QuizScope.Unmemorized -> allWords.filter { it.isTarget && !it.isMemorized }
-                is QuizScope.Jlpt -> allWords.filter { it.jlptLevel == scope.level.code }
-                is QuizScope.Wordbook -> {
-                    val ids = repository.observeWordIdsInWordbook(scope.id).first().toSet()
-                    allWords.filter { it.id in ids }
+            val quizType = prefs.quizType
+
+            val (targetPool, questions) = withContext(Dispatchers.Default) {
+                val pool = overrideWords ?: when (effectiveScope) {
+                    QuizScope.AllTargets -> allWords.filter { it.isTarget }
+                    QuizScope.SrsDue -> allWords.filter { it.isTarget && it.nextReviewAt in 1L..now }
+                    QuizScope.Unmemorized -> allWords.filter { it.isTarget && !it.isMemorized }
+                    is QuizScope.Jlpt -> allWords.filter { it.jlptLevel == effectiveScope.level.code }
+                    is QuizScope.Wordbook -> allWords.filter { it.id in wordbookIds }
+                }
+                if (pool.isEmpty() || (pool.size < 4 && allWords.size < 4)) {
+                    pool to emptyList()
+                } else {
+                    val generated = QuizGenerator.generate(
+                        targetPool = pool,
+                        distractorPool = allWords,
+                        quizType = quizType,
+                        count = overrideWords?.size ?: prefs.quizQuestionCount
+                    )
+                    pool to generated
                 }
             }
 
@@ -223,14 +243,6 @@ class QuizViewModel @Inject constructor(
                 internalState.update { it.copy(snackbarEvent = QuizSnackbar("선택한 범위에 출제할 단어가 없습니다.")) }
                 return@launch
             }
-
-            val quizType = prefs.quizType
-            val questions = QuizGenerator.generate(
-                targetPool = targetPool,
-                distractorPool = allWords,
-                quizType = quizType,
-                count = if (overrideWords != null) overrideWords.size else prefs.quizQuestionCount
-            )
             if (questions.isEmpty()) {
                 internalState.update { it.copy(snackbarEvent = QuizSnackbar("퀴즈 보기를 구성할 수 없습니다.")) }
                 return@launch
@@ -239,6 +251,7 @@ class QuizViewModel @Inject constructor(
             internalState.update {
                 it.copy(
                     phase = QuizPhase.PLAYING,
+                    selectedScope = effectiveScope,
                     selectedType = quizType,
                     questionCount = prefs.quizQuestionCount,
                     autoAdvanceOnCorrect = prefs.quizAutoAdvanceOnCorrect,
