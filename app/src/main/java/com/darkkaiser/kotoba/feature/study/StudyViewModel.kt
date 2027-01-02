@@ -18,6 +18,7 @@ import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
 import com.darkkaiser.kotoba.data.repository.KotobaRepository
 import com.darkkaiser.kotoba.feature.detail.DetailNavigationHolder
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +28,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -93,8 +96,9 @@ private data class StudyUndoEntry(
 )
 
 private data class DeckSnapshot(
+    val requestedScope: StudyScope = StudyScope.AllTargets,
     val scope: StudyScope = StudyScope.AllTargets,
-    val prefs: UserPreferences = UserPreferences(),
+    val order: MemorizeOrder = MemorizeOrder.RANDOM,
     val deck: List<WordWithState> = emptyList(),
     val totalInScope: Int = 0,
     val memorizedInScope: Int = 0,
@@ -151,6 +155,12 @@ class StudyViewModel @Inject constructor(
     private var lastObservedTodayCount: Int? = null
     private var notifiedDailyGoalForSession = false
 
+    private var initialPrefsSnapshot: UserPreferences = UserPreferences()
+
+    private val memorizeOrderFlow = prefsRepo.preferencesFlow
+        .map { it.memorizeOrder }
+        .distinctUntilChanged()
+
     private val wordbookFilterIds = selectedScope.flatMapLatest { scope ->
         if (scope is StudyScope.Wordbook) {
             repository.observeWordIdsInWordbook(scope.id)
@@ -159,14 +169,14 @@ class StudyViewModel @Inject constructor(
         }
     }
 
-    // 덱 필터·정렬은 순수 함수로 1회만 계산하고 StateFlow로 공유해 중복 연산 및 상태 경합을 방지
+    // 덱 필터·정렬은 순수 함수로 1회만 계산하고 Dispatchers.Default에서 처리해 메인 스레드 블로킹 및 상태 경합을 방지
     private val deckSnapshot: StateFlow<DeckSnapshot> = combine(
         repository.observeAllVisibleWords(),
-        prefsRepo.preferencesFlow,
+        memorizeOrderFlow,
         selectedScope,
         wordbookFilterIds,
         repository.observeWordbookSummaries()
-    ) { allWords, prefs, rawScope, wbWordIds, wordbooks ->
+    ) { allWords, memorizeOrder, rawScope, wbWordIds, wordbooks ->
         val wbSet = wbWordIds.toSet()
         val scope = if (rawScope is StudyScope.Wordbook) {
             val matched = wordbooks.firstOrNull { it.id == rawScope.id }
@@ -189,7 +199,7 @@ class StudyViewModel @Inject constructor(
             is StudyScope.Wordbook -> allWords.filter { it.id in wbSet }
         }
 
-        val sorted = when (prefs.memorizeOrder) {
+        val sorted = when (memorizeOrder) {
             MemorizeOrder.RANDOM -> scopedAll
             MemorizeOrder.EXPRESSION -> scopedAll.sortedBy { it.expression }
             MemorizeOrder.READING -> scopedAll.sortedBy { it.reading }
@@ -204,8 +214,9 @@ class StudyViewModel @Inject constructor(
         }
 
         DeckSnapshot(
+            requestedScope = rawScope,
             scope = scope,
-            prefs = prefs,
+            order = memorizeOrder,
             deck = sorted,
             totalInScope = scopedAll.size,
             memorizedInScope = memorizedCount,
@@ -213,7 +224,9 @@ class StudyViewModel @Inject constructor(
             dueReviewCount = dueCount,
             wordbooks = wordbooks
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DeckSnapshot())
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DeckSnapshot())
 
     private val currentWordIdFlow = combine(deckSnapshot, currentIndex) { snap, idx ->
         if (snap.deck.isEmpty()) null else snap.deck[idx.coerceIn(0, snap.deck.lastIndex)].id
@@ -237,7 +250,8 @@ class StudyViewModel @Inject constructor(
         repository.observeTodayStudyCount(),
         currentWordWordbookIds,
         currentWordExamples,
-        canGoBackHistoryFlow
+        canGoBackHistoryFlow,
+        prefsRepo.preferencesFlow
     ) { arr ->
         val snap = arr[0] as DeckSnapshot
         val rawIndex = arr[1] as Int
@@ -250,15 +264,16 @@ class StudyViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val examples = arr[6] as List<WordExampleEntity>
         val canGoBack = arr[7] as Boolean
+        val prefs = arr[8] as UserPreferences
 
         val clampedIndex = if (snap.deck.isEmpty()) 0 else rawIndex.coerceIn(0, snap.deck.lastIndex)
 
         StudyUiState(
             scope = snap.scope,
-            prefs = snap.prefs,
+            prefs = prefs,
             deck = snap.deck,
             currentIndex = clampedIndex,
-            isAnswerRevealed = revealed || snap.prefs.showMeaningByDefault,
+            isAnswerRevealed = revealed || prefs.showMeaningByDefault,
             totalInScope = snap.totalInScope,
             memorizedInScope = snap.memorizedInScope,
             nonTargetCountInScope = snap.nonTargetCountInScope,
@@ -275,6 +290,7 @@ class StudyViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val prefs = prefsRepo.getSnapshot()
+            initialPrefsSnapshot = prefs
             val wordbooks = repository.observeWordbookSummaries().first()
             if (!restoredInitialScope) {
                 restoredInitialScope = true
@@ -288,7 +304,11 @@ class StudyViewModel @Inject constructor(
         viewModelScope.launch {
             deckSnapshot.collect { snap ->
                 val rawScope = selectedScope.value
-                if (restoredInitialScope && snap.scope != rawScope) {
+                // 현재 선택된 범위로 계산된 스냅샷에서 보정(단어장 삭제·이름 변경)이 일어난 경우에만 반영
+                if (restoredInitialScope &&
+                    snap.requestedScope == rawScope &&
+                    snap.scope != snap.requestedScope
+                ) {
                     selectedScope.value = snap.scope
                     if (snap.scope == StudyScope.AllTargets) {
                         currentIndex.value = 0
@@ -297,15 +317,19 @@ class StudyViewModel @Inject constructor(
                     }
                 }
 
-                if (restoredInitialScope && !restoredInitialPosition && snap.deck.isNotEmpty()) {
+                if (restoredInitialScope &&
+                    !restoredInitialPosition &&
+                    snap.requestedScope == selectedScope.value &&
+                    snap.deck.isNotEmpty()
+                ) {
                     restoredInitialPosition = true
-                    val savedScope = decodeStudyScope(snap.prefs.lastStudyScopeKey, snap.wordbooks)
-                    val targetIdx = if (snap.prefs.memorizeOrder != MemorizeOrder.RANDOM &&
+                    val savedScope = decodeStudyScope(initialPrefsSnapshot.lastStudyScopeKey, snap.wordbooks)
+                    val targetIdx = if (snap.order != MemorizeOrder.RANDOM &&
                         snap.scope == savedScope &&
-                        snap.prefs.lastStudyOrder == snap.prefs.memorizeOrder
+                        initialPrefsSnapshot.lastStudyOrder == snap.order
                     ) {
-                        snap.prefs.lastStudyPosition.coerceIn(0, snap.deck.lastIndex)
-                    } else if (snap.prefs.memorizeOrder == MemorizeOrder.RANDOM) {
+                        initialPrefsSnapshot.lastStudyPosition.coerceIn(0, snap.deck.lastIndex)
+                    } else if (snap.order == MemorizeOrder.RANDOM) {
                         pickRandomStartIndex(snap.deck, snap.scope)
                     } else {
                         currentIndex.value.coerceIn(0, snap.deck.lastIndex)
@@ -317,7 +341,7 @@ class StudyViewModel @Inject constructor(
 
                 if (pendingRandomStartScope == snap.scope && snap.deck.isNotEmpty()) {
                     pendingRandomStartScope = null
-                    if (snap.prefs.memorizeOrder == MemorizeOrder.RANDOM) {
+                    if (snap.order == MemorizeOrder.RANDOM) {
                         val targetIdx = pickRandomStartIndex(snap.deck, snap.scope)
                         if (targetIdx != currentIndex.value) {
                             currentIndex.value = targetIdx
@@ -325,15 +349,15 @@ class StudyViewModel @Inject constructor(
                     }
                 }
 
-                if (lastOrderApplied != null && lastOrderApplied != snap.prefs.memorizeOrder) {
-                    currentIndex.value = if (snap.prefs.memorizeOrder == MemorizeOrder.RANDOM && snap.deck.isNotEmpty()) {
+                if (lastOrderApplied != null && lastOrderApplied != snap.order) {
+                    currentIndex.value = if (snap.order == MemorizeOrder.RANDOM && snap.deck.isNotEmpty()) {
                         pickRandomStartIndex(snap.deck, snap.scope)
                     } else {
                         0
                     }
                     clearHistory()
                 }
-                lastOrderApplied = snap.prefs.memorizeOrder
+                lastOrderApplied = snap.order
             }
         }
 

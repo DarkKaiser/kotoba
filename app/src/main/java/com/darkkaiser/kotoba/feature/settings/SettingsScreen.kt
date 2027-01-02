@@ -424,7 +424,7 @@ fun SettingsScreen(
             SettingsSectionCard(title = "앱 · 데이터 정보") {
                 Text("앱 버전: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "마스터 단어 DB: v${state.prefs.appliedMasterVersion} (${state.masterMeta.wordCount}단어 · 한자 ${state.masterMeta.hanjaCount}자)",
+                    "마스터 단어 DB: v${state.prefs.appliedMasterVersion} (${state.activeMasterWordCount}단어 · 한자 ${state.hanjaCount}자)",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

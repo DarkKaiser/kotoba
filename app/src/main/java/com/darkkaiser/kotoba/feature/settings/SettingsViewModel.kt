@@ -14,7 +14,6 @@ import com.darkkaiser.kotoba.core.tts.TtsSpeakResult
 import com.darkkaiser.kotoba.data.backup.LocalBackupManager
 import com.darkkaiser.kotoba.data.local.dao.WordWithState
 import com.darkkaiser.kotoba.data.local.sync.MasterDbSyncManager
-import com.darkkaiser.kotoba.data.local.sync.MasterMetaInfo
 import com.darkkaiser.kotoba.data.local.sync.RemoteSyncResult
 import com.darkkaiser.kotoba.data.preferences.UserPreferences
 import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
@@ -41,7 +40,8 @@ data class SettingsSnackbar(
 data class SettingsUiState(
     val prefs: UserPreferences = UserPreferences(),
     val hiddenWords: List<WordWithState> = emptyList(),
-    val masterMeta: MasterMetaInfo = MasterMetaInfo(),
+    val activeMasterWordCount: Int = 0,
+    val hanjaCount: Int = 0,
     val isCheckingDbUpdate: Boolean = false,
     val isBackupBusy: Boolean = false,
     val snackbarEvent: SettingsSnackbar? = null
@@ -61,14 +61,12 @@ class SettingsViewModel @Inject constructor(
     private val snackbarEvent = MutableStateFlow<SettingsSnackbar?>(null)
     private val isCheckingDbUpdate = MutableStateFlow(false)
     private val isBackupBusy = MutableStateFlow(false)
-    private val masterMetaFlow = MutableStateFlow(
-        runCatching { syncManager.readBundledMeta() }.getOrDefault(MasterMetaInfo())
-    )
 
     val uiState: StateFlow<SettingsUiState> = combine(
         prefsRepo.preferencesFlow,
         repository.observeHiddenWords(),
-        masterMetaFlow,
+        repository.observeActiveMasterWordCount(),
+        repository.observeHanjaCount(),
         isCheckingDbUpdate,
         isBackupBusy,
         snackbarEvent
@@ -76,19 +74,21 @@ class SettingsViewModel @Inject constructor(
         val prefs = arr[0] as UserPreferences
         @Suppress("UNCHECKED_CAST")
         val hidden = arr[1] as List<WordWithState>
-        val meta = arr[2] as MasterMetaInfo
-        val checking = arr[3] as Boolean
-        val backupBusy = arr[4] as Boolean
-        val snack = arr[5] as SettingsSnackbar?
+        val masterWordCount = arr[2] as Int
+        val hanjaCount = arr[3] as Int
+        val checking = arr[4] as Boolean
+        val backupBusy = arr[5] as Boolean
+        val snack = arr[6] as SettingsSnackbar?
         SettingsUiState(
             prefs = prefs,
             hiddenWords = hidden,
-            masterMeta = meta,
+            activeMasterWordCount = masterWordCount,
+            hanjaCount = hanjaCount,
             isCheckingDbUpdate = checking,
             isBackupBusy = backupBusy,
             snackbarEvent = snack
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsUiState(masterMeta = masterMetaFlow.value))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsUiState())
 
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { prefsRepo.setThemeMode(mode) }
     fun setFontStyle(style: FontStyle) = viewModelScope.launch { prefsRepo.setFontStyle(style) }
@@ -219,7 +219,6 @@ class SettingsViewModel @Inject constructor(
             try {
                 when (val result = syncManager.syncFromRemoteIfNeeded()) {
                     is RemoteSyncResult.Updated -> {
-                        masterMetaFlow.value = result.meta
                         val r = result.syncResult
                         snackbarEvent.value = SettingsSnackbar("단어 DB v${r.version} 업데이트 완료 (추가 ${r.addedWords}, 수정 ${r.updatedWords})")
                     }

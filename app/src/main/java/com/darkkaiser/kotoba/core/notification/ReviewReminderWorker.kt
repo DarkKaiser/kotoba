@@ -61,7 +61,9 @@ class ReviewReminderWorker @AssistedInject constructor(
         }
 
         val intent = Intent(appContext, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
             if (dueCount > 0) {
                 putExtra(EXTRA_OPEN_SRS_DUE, true)
             }
@@ -74,7 +76,7 @@ class ReviewReminderWorker @AssistedInject constructor(
         )
 
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification_review)
             .setContentTitle("코토바 일본어 단어 복습 시간")
             .setContentText(message)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

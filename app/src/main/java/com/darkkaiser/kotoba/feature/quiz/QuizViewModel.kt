@@ -12,6 +12,7 @@ import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
 import com.darkkaiser.kotoba.data.repository.KotobaRepository
 import com.darkkaiser.kotoba.feature.detail.DetailNavigationHolder
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -19,9 +20,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -41,6 +45,13 @@ enum class QuizPhase { SETUP, PLAYING, RESULT }
 data class QuizSnackbar(
     val message: String,
     val openTtsSettings: Boolean = false
+)
+
+private data class QuizPrefsSlice(
+    val quizType: QuizType,
+    val quizQuestionCount: Int,
+    val quizAutoAdvanceOnCorrect: Boolean,
+    val enableVibration: Boolean
 )
 
 data class QuizUiState(
@@ -78,17 +89,32 @@ class QuizViewModel @Inject constructor(
     private val internalState = MutableStateFlow(QuizUiState())
     private var autoAdvanceJob: Job? = null
 
-    private val selectedWordbookIds = internalState.flatMapLatest { state ->
-        val scope = state.selectedScope
-        if (scope is QuizScope.Wordbook) repository.observeWordIdsInWordbook(scope.id)
-        else flowOf(emptyList())
-    }
+    private val selectedWordbookIds = internalState
+        .map { it.selectedScope }
+        .distinctUntilChanged()
+        .flatMapLatest { scope ->
+            if (scope is QuizScope.Wordbook) repository.observeWordIdsInWordbook(scope.id)
+            else flowOf(emptyList())
+        }
 
-    private val currentWordWordbookIds = internalState.flatMapLatest { state ->
-        val wordId = state.currentQuestion?.word?.id
-        if (wordId != null) repository.observeWordbookIdsForWord(wordId)
-        else flowOf(emptyList())
-    }
+    private val currentWordWordbookIds = internalState
+        .map { it.currentQuestion?.word?.id }
+        .distinctUntilChanged()
+        .flatMapLatest { wordId ->
+            if (wordId != null) repository.observeWordbookIdsForWord(wordId)
+            else flowOf(emptyList())
+        }
+
+    private val quizPrefsFlow = prefsRepo.preferencesFlow
+        .map { prefs ->
+            QuizPrefsSlice(
+                quizType = prefs.quizType,
+                quizQuestionCount = prefs.quizQuestionCount,
+                quizAutoAdvanceOnCorrect = prefs.quizAutoAdvanceOnCorrect,
+                enableVibration = prefs.enableVibration
+            )
+        }
+        .distinctUntilChanged()
 
     val uiState: StateFlow<QuizUiState> = combine(
         internalState,
@@ -96,7 +122,7 @@ class QuizViewModel @Inject constructor(
         repository.observeAllVisibleWords(),
         selectedWordbookIds,
         currentWordWordbookIds,
-        prefsRepo.preferencesFlow
+        quizPrefsFlow
     ) { arr ->
         val state = arr[0] as QuizUiState
         @Suppress("UNCHECKED_CAST")
@@ -107,7 +133,7 @@ class QuizViewModel @Inject constructor(
         val wbIds = arr[3] as List<Long>
         @Suppress("UNCHECKED_CAST")
         val currentWbIds = (arr[4] as List<Long>).toSet()
-        val prefs = arr[5] as com.darkkaiser.kotoba.data.preferences.UserPreferences
+        val prefs = arr[5] as QuizPrefsSlice
 
         val wbSet = wbIds.toSet()
         val rawScope = state.selectedScope
@@ -120,9 +146,6 @@ class QuizViewModel @Inject constructor(
             }
         } else {
             rawScope
-        }
-        if (effectiveScope != rawScope) {
-            internalState.update { it.copy(selectedScope = effectiveScope) }
         }
 
         val now = System.currentTimeMillis()
@@ -146,7 +169,9 @@ class QuizViewModel @Inject constructor(
             enableVibration = prefs.enableVibration,
             currentWordWordbookIds = currentWbIds
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), QuizUiState())
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), QuizUiState())
 
     fun selectScope(scope: QuizScope) {
         internalState.update { it.copy(selectedScope = scope) }

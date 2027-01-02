@@ -40,10 +40,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -193,7 +191,8 @@ private enum class MainTab(
 @Composable
 fun KotobaApp(
     useDarkTheme: Boolean = false,
-    openSrsDueSignal: Int = 0,
+    pendingOpenSrsDue: Boolean = false,
+    onConsumeOpenSrsDue: () -> Unit = {},
     bootstrapViewModel: AppBootstrapViewModel = hiltViewModel()
 ) {
     val bootState by bootstrapViewModel.state.collectAsStateWithLifecycle()
@@ -214,7 +213,6 @@ fun KotobaApp(
     val showBottomBar = MainTab.entries.any { it.route == currentRoute } &&
         !(currentRoute == MainTab.QUIZ.route && isQuizPlaying)
     var openSrsDueRequest by remember { mutableStateOf(false) }
-    var lastHandledSrsSignal by rememberSaveable { mutableIntStateOf(0) }
     var openWordbookRequest by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var openQuizWordbookRequest by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var openJlptLevelRequest by remember { mutableStateOf<JlptLevel?>(null) }
@@ -240,9 +238,9 @@ fun KotobaApp(
         }
     }
 
-    LaunchedEffect(openSrsDueSignal) {
-        if (openSrsDueSignal > lastHandledSrsSignal) {
-            lastHandledSrsSignal = openSrsDueSignal
+    LaunchedEffect(pendingOpenSrsDue) {
+        if (pendingOpenSrsDue) {
+            onConsumeOpenSrsDue()
             openSrsDueRequest = true
             navigateToTab(MainTab.STUDY)
         }

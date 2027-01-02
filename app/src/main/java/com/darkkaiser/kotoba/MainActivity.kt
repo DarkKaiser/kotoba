@@ -11,7 +11,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.darkkaiser.kotoba.core.model.ThemeMode
@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var kotobaRepository: KotobaRepository
 
-    private var openSrsDueSignal by mutableIntStateOf(0)
+    private var pendingOpenSrsDue by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -65,7 +65,8 @@ class MainActivity : ComponentActivity() {
             ) {
                 KotobaApp(
                     useDarkTheme = useDarkTheme,
-                    openSrsDueSignal = openSrsDueSignal
+                    pendingOpenSrsDue = pendingOpenSrsDue,
+                    onConsumeOpenSrsDue = { pendingOpenSrsDue = false }
                 )
             }
         }
@@ -86,7 +87,7 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(ReviewReminderWorker.EXTRA_OPEN_SRS_DUE, false) == true) {
             // 구성 변경 시 중복 트리거 방지
             intent.removeExtra(ReviewReminderWorker.EXTRA_OPEN_SRS_DUE)
-            openSrsDueSignal++
+            pendingOpenSrsDue = true
         }
     }
 }

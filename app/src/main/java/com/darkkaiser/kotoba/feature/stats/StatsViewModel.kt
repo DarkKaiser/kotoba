@@ -6,13 +6,16 @@ import com.darkkaiser.kotoba.core.model.JlptLevel
 import com.darkkaiser.kotoba.data.local.dao.DailyStudyCount
 import com.darkkaiser.kotoba.data.local.dao.JlptProgressRow
 import com.darkkaiser.kotoba.data.local.dao.WordWithState
-import com.darkkaiser.kotoba.data.preferences.UserPreferences
 import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
 import com.darkkaiser.kotoba.data.repository.KotobaRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -63,6 +66,9 @@ class StatsViewModel @Inject constructor(
 
     private val isoFmt = DateTimeFormatter.ISO_LOCAL_DATE
     private val shortFmt = DateTimeFormatter.ofPattern("M/d")
+    private val dailyGoalFlow = prefsRepo.preferencesFlow
+        .map { it.dailyGoal }
+        .distinctUntilChanged()
 
     val uiState: StateFlow<StatsUiState> = combine(
         repository.observeAllVisibleWords(),
@@ -70,7 +76,7 @@ class StatsViewModel @Inject constructor(
         repository.observeTodayStudyCount(),
         repository.observeDistinctStudyDates(),
         repository.observeLast7DaysCounts(),
-        prefsRepo.preferencesFlow
+        dailyGoalFlow
     ) { arr ->
         @Suppress("UNCHECKED_CAST")
         val words = arr[0] as List<WordWithState>
@@ -81,7 +87,7 @@ class StatsViewModel @Inject constructor(
         val studyDates = arr[3] as List<String>
         @Suppress("UNCHECKED_CAST")
         val dailyCounts = arr[4] as List<DailyStudyCount>
-        val prefs = arr[5] as UserPreferences
+        val dailyGoal = arr[5] as Int
 
         val now = System.currentTimeMillis()
         val dayMs = 24L * 60L * 60L * 1000L
@@ -104,7 +110,7 @@ class StatsViewModel @Inject constructor(
         StatsUiState(
             streakDays = StreakCalculator.computeStreak(studyDates, today),
             todayCount = todayCount,
-            dailyGoal = prefs.dailyGoal,
+            dailyGoal = dailyGoal,
             totalWords = words.size,
             totalMemorized = words.count { it.isMemorized },
             userCustomWords = words.count { it.source == "USER" },
@@ -114,5 +120,7 @@ class StatsViewModel @Inject constructor(
             jlptProgress = orderedJlpt,
             last7Days = last7
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StatsUiState())
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StatsUiState())
 }

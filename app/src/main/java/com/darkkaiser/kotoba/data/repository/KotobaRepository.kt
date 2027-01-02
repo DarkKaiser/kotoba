@@ -75,6 +75,10 @@ class KotobaRepository @Inject constructor(
 
     fun observeHiddenWords(): Flow<List<WordWithState>> = wordDao.observeHiddenWords()
 
+    fun observeActiveMasterWordCount(): Flow<Int> = wordDao.observeActiveMasterWordCount()
+
+    fun observeHanjaCount(): Flow<Int> = hanjaDao.observeCount()
+
     fun observeTodayStudyCount(): Flow<Int> = activeDateFlow.flatMapLatest { today ->
         studyLogDao.observeCountForDate(today.format(dateFmt))
     }
@@ -179,12 +183,16 @@ class KotobaRepository @Inject constructor(
     }
 
     suspend fun bulkRememorize(wordIds: List<Long>) {
-        wordIds.chunked(500).forEach { studyStateDao.bulkRememorize(it) }
+        database.withTransaction {
+            wordIds.chunked(500).forEach { studyStateDao.bulkRememorize(it) }
+        }
     }
 
     suspend fun bulkMarkMemorized(wordIds: List<Long>) {
         val now = System.currentTimeMillis()
-        wordIds.chunked(500).forEach { studyStateDao.bulkMarkMemorized(it, now) }
+        database.withTransaction {
+            wordIds.chunked(500).forEach { studyStateDao.bulkMarkMemorized(it, now) }
+        }
     }
 
     suspend fun bulkSetTarget(wordIds: List<Long>, isTarget: Boolean, clearOthersFirst: Boolean = false) {
@@ -340,6 +348,8 @@ class KotobaRepository @Inject constructor(
     suspend fun addWordsToWordbook(wordbookId: Long, wordIds: List<Long>) {
         val now = System.currentTimeMillis()
         val items = wordIds.map { WordbookItemEntity(wordbookId, it, now) }
-        items.chunked(500).forEach { wordbookDao.addWordsToWordbook(it) }
+        database.withTransaction {
+            items.chunked(500).forEach { wordbookDao.addWordsToWordbook(it) }
+        }
     }
 }

@@ -48,6 +48,7 @@ class JapaneseTtsManager @Inject constructor(
             _availability.value = TtsAvailability.UNKNOWN
         }
         if (tts != null) return
+        var syncInitStatus: Int? = null
         var createdEngine: TextToSpeech? = null
         createdEngine = TextToSpeech(context) { status ->
             var deferredText: String? = null
@@ -57,6 +58,11 @@ class JapaneseTtsManager @Inject constructor(
             var engineToSpeak: TextToSpeech? = null
 
             synchronized(lock) {
+                if (tts == null) {
+                    // 생성자 반환 전 동기 콜백이 실행된 경우: 반환 직후 반영
+                    syncInitStatus = status
+                    return@TextToSpeech
+                }
                 // 이미 새 엔진으로 교체된 오래된 콜백이면 무시
                 if (tts !== createdEngine) return@TextToSpeech
                 if (status == TextToSpeech.SUCCESS) {
@@ -103,6 +109,26 @@ class JapaneseTtsManager @Inject constructor(
             }
         }
         tts = createdEngine
+        // 생성자 내부에서 동기 실행된 초기화 결과가 있으면 즉시 반영
+        when (syncInitStatus) {
+            TextToSpeech.SUCCESS -> {
+                val langResult = createdEngine.setLanguage(Locale.JAPANESE)
+                isJapaneseAvailable = langResult != TextToSpeech.LANG_MISSING_DATA &&
+                    langResult != TextToSpeech.LANG_NOT_SUPPORTED
+                isReady = true
+                _availability.value = if (isJapaneseAvailable) {
+                    TtsAvailability.READY
+                } else {
+                    TtsAvailability.MISSING_JAPANESE_VOICE
+                }
+            }
+            null -> Unit
+            else -> {
+                isReady = false
+                isJapaneseAvailable = false
+                _availability.value = TtsAvailability.ENGINE_UNAVAILABLE
+            }
+        }
     }
 
     fun speak(
@@ -114,6 +140,9 @@ class JapaneseTtsManager @Inject constructor(
         if (cleaned.isEmpty()) return TtsSpeakResult.STARTED
         val engineToSpeak: TextToSpeech? = synchronized(lock) {
             ensureInitializedLocked()
+            if (_availability.value == TtsAvailability.ENGINE_UNAVAILABLE) {
+                return TtsSpeakResult.ENGINE_UNAVAILABLE
+            }
             if (!isReady) {
                 pendingText = cleaned
                 pendingSpeed = speechRate

@@ -144,6 +144,9 @@ interface WordDao {
     @Query("SELECT COUNT(*) FROM words WHERE source = 'MASTER' AND is_active = 1")
     suspend fun countActiveMasterWords(): Int
 
+    @Query("SELECT COUNT(*) FROM words WHERE source = 'MASTER' AND is_active = 1")
+    fun observeActiveMasterWordCount(): Flow<Int>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertWord(word: WordEntity): Long
 
@@ -233,6 +236,9 @@ interface HanjaDao {
 
     @Query("SELECT COUNT(*) FROM hanja")
     suspend fun count(): Int
+
+    @Query("SELECT COUNT(*) FROM hanja")
+    fun observeCount(): Flow<Int>
 }
 
 @Dao
@@ -270,7 +276,15 @@ interface StudyStateDao {
     @Query("UPDATE user_study_state SET is_memorized = 0, is_target = 1 WHERE word_id IN (:wordIds)")
     suspend fun bulkRememorize(wordIds: List<Long>)
 
-    @Query("UPDATE user_study_state SET is_memorized = 1, memorized_count = memorized_count + 1, last_studied_at = :now WHERE word_id IN (:wordIds)")
+    @Query(
+        """
+        UPDATE user_study_state
+        SET memorized_count = CASE WHEN is_memorized = 0 THEN memorized_count + 1 ELSE memorized_count END,
+            is_memorized = 1,
+            last_studied_at = :now
+        WHERE word_id IN (:wordIds)
+        """
+    )
     suspend fun bulkMarkMemorized(wordIds: List<Long>, now: Long)
 
     @Query(
