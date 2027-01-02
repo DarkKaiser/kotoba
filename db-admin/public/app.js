@@ -2278,6 +2278,8 @@ function renderExamples(examples) {
     el.querySelector('.btn-move-ex-down')?.addEventListener('click', e => moveExampleOrder(examples, idx, 1, e.currentTarget));
 
     el.querySelector('.btn-del-ex').addEventListener('click', async e => {
+      const delBtn = e.currentTarget;
+      if (state.isSavingExample) return;
       if (!(await confirmDiscardExampleEdit())) return;
       const confirmed = await openConfirmModal({
         title: '예문 삭제',
@@ -2285,17 +2287,17 @@ function renderExamples(examples) {
         confirmLabel: '삭제',
         danger: true,
       });
-      if (!confirmed) return;
+      if (!confirmed || state.isSavingExample) return;
       const undoSnapshot = {
         master_id: ex.master_id || state.editingWordId,
         sentence_ruby: ex.sentence_ruby,
         translation: ex.translation,
         sort_order: Number(ex.sort_order ?? idx),
       };
-      const delBtn = e.currentTarget;
-      delBtn.disabled = true;
-      delBtn.textContent = '삭제 중...';
+      state.isSavingExample = true;
       try {
+        delBtn.disabled = true;
+        delBtn.textContent = '삭제 중...';
         await api(`/api/examples/${encodeURIComponent(ex.example_id)}`, { method: 'DELETE' });
         showToast('예문을 삭제했습니다.', false, {
           actionLabel: '되돌리기',
@@ -2329,6 +2331,8 @@ function renderExamples(examples) {
         showToast(`예문 삭제 실패: ${err.message}`, true);
         delBtn.disabled = false;
         delBtn.textContent = '삭제';
+      } finally {
+        state.isSavingExample = false;
       }
     });
 
@@ -3873,7 +3877,8 @@ document.getElementById('wordForm').addEventListener('submit', async e => {
 });
 
 document.getElementById('btnDeleteWord').addEventListener('click', async e => {
-  if (!state.editingWordId) return;
+  const delBtn = e.currentTarget;
+  if (!state.editingWordId || state.isSavingWord) return;
   const targetId = state.editingWordId;
   const isOriginallyActive = state.editingWordActive === 1;
   const dirtyNote = isWordDrawerDirty()
@@ -3899,17 +3904,16 @@ document.getElementById('btnDeleteWord').addEventListener('click', async e => {
     });
     if (!ok) return;
   }
-  const delBtn = e.currentTarget;
+  if (state.isSavingWord) return;
   const saveBtn = document.getElementById('btnSaveWord');
   const saveNextBtn = document.getElementById('btnSaveAndNextWord');
-  if (state.isSavingWord) return;
-  state.isSavingWord = true;
-  delBtn.disabled = true;
-  if (saveBtn) saveBtn.disabled = true;
-  if (saveNextBtn) saveNextBtn.disabled = true;
   const prevText = delBtn.textContent;
-  delBtn.textContent = '처리 중...';
+  state.isSavingWord = true;
   try {
+    delBtn.disabled = true;
+    if (saveBtn) saveBtn.disabled = true;
+    if (saveNextBtn) saveNextBtn.disabled = true;
+    delBtn.textContent = '처리 중...';
     await api(`/api/words/${encodeURIComponent(targetId)}${isOriginallyActive ? '' : '?hard=1'}`, { method: 'DELETE' });
     state.selectedWordIds.delete(targetId);
     closeWordDrawer({ force: true });
@@ -4130,6 +4134,7 @@ document.getElementById('hanjaForm').addEventListener('submit', async e => {
 });
 
 document.getElementById('btnDeleteHanja').addEventListener('click', async e => {
+  const delBtn = e.currentTarget;
   if (!state.editingHanjaChar || state.isSavingHanja) return;
   const ok = await openConfirmModal({
     title: '한자 삭제',
@@ -4150,15 +4155,14 @@ document.getElementById('btnDeleteHanja').addEventListener('click', async e => {
     kun_reading: document.getElementById('hKun').value.trim(),
     stroke_count: Number(document.getElementById('hStroke').value || 0),
   };
-  const delBtn = e.currentTarget;
   const saveBtn = document.getElementById('btnSaveHanja');
   const saveNextBtn = document.getElementById('btnSaveAndNextHanja');
   state.isSavingHanja = true;
-  delBtn.disabled = true;
-  if (saveBtn) saveBtn.disabled = true;
-  if (saveNextBtn) saveNextBtn.disabled = true;
-  delBtn.textContent = '삭제 중...';
   try {
+    delBtn.disabled = true;
+    if (saveBtn) saveBtn.disabled = true;
+    if (saveNextBtn) saveNextBtn.disabled = true;
+    delBtn.textContent = '삭제 중...';
     await api(`/api/hanja/${encodeURIComponent(delChar)}`, { method: 'DELETE' });
     showToast(`한자 '${delChar}'를 삭제했습니다.`, false, {
       actionLabel: '되돌리기',
