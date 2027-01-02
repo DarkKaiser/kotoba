@@ -1,11 +1,28 @@
 package com.darkkaiser.kotoba.core.tts
 
 import android.content.Context
+import android.content.Intent
 import android.speech.tts.TextToSpeech
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
+
+enum class TtsAvailability {
+    UNKNOWN,
+    READY,
+    MISSING_JAPANESE_VOICE,
+    ENGINE_UNAVAILABLE
+}
+
+enum class TtsSpeakResult {
+    STARTED,
+    INITIALIZING,
+    MISSING_JAPANESE_VOICE,
+    ENGINE_UNAVAILABLE
+}
 
 @Singleton
 class JapaneseTtsManager @Inject constructor(
@@ -19,6 +36,9 @@ class JapaneseTtsManager @Inject constructor(
     private var pendingText: String? = null
     private var pendingSpeed: Float = 1.0f
 
+    private val _availability = MutableStateFlow(TtsAvailability.UNKNOWN)
+    val availability: StateFlow<TtsAvailability> = _availability
+
     private fun ensureInitialized() {
         if (tts != null) return
         tts = TextToSpeech(context) { status ->
@@ -28,26 +48,42 @@ class JapaneseTtsManager @Inject constructor(
                 isJapaneseAvailable = langResult != TextToSpeech.LANG_MISSING_DATA &&
                     langResult != TextToSpeech.LANG_NOT_SUPPORTED
                 isReady = true
+                _availability.value = if (isJapaneseAvailable) {
+                    TtsAvailability.READY
+                } else {
+                    TtsAvailability.MISSING_JAPANESE_VOICE
+                }
                 pendingText?.let { text ->
                     pendingText = null
-                    speakInternal(text, pendingSpeed)
+                    if (isJapaneseAvailable) {
+                        speakInternal(text, pendingSpeed)
+                    }
                 }
             } else {
                 isReady = false
+                _availability.value = TtsAvailability.ENGINE_UNAVAILABLE
+                pendingText = null
             }
         }
     }
 
-    fun speak(text: String, speechRate: Float = 1.0f) {
+    fun speak(text: String, speechRate: Float = 1.0f): TtsSpeakResult {
         val cleaned = text.trim()
-        if (cleaned.isEmpty()) return
+        if (cleaned.isEmpty()) return TtsSpeakResult.STARTED
         ensureInitialized()
         if (!isReady) {
+            if (_availability.value == TtsAvailability.ENGINE_UNAVAILABLE) {
+                return TtsSpeakResult.ENGINE_UNAVAILABLE
+            }
             pendingText = cleaned
             pendingSpeed = speechRate
-            return
+            return TtsSpeakResult.INITIALIZING
+        }
+        if (!isJapaneseAvailable) {
+            return TtsSpeakResult.MISSING_JAPANESE_VOICE
         }
         speakInternal(cleaned, speechRate)
+        return TtsSpeakResult.STARTED
     }
 
     private fun speakInternal(text: String, speechRate: Float) {
@@ -61,4 +97,19 @@ class JapaneseTtsManager @Inject constructor(
     }
 
     fun isJapaneseVoiceReady(): Boolean = isReady && isJapaneseAvailable
+
+    companion object {
+        fun openTtsInstallOrSettings(context: Context) {
+            val installIntent = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val startedInstall = runCatching { context.startActivity(installIntent) }.isSuccess
+            if (!startedInstall) {
+                val settingsIntent = Intent("com.android.settings.TTS_SETTINGS").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { context.startActivity(settingsIntent) }
+            }
+        }
+    }
 }

@@ -8,8 +8,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -192,8 +194,30 @@ fun KotobaApp(
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = MainTab.entries.any { it.route == currentRoute }
     var openSrsDueRequest by remember { mutableStateOf(false) }
+    var openWordbookRequest by remember { mutableStateOf<Pair<Long, String>?>(null) }
+
+    val navigateToDetail: (Long) -> Unit = { wordId ->
+        navController.navigate("detail/$wordId") {
+            launchSingleTop = true
+        }
+    }
+    val navigateToSettings: () -> Unit = {
+        navController.navigate("settings") {
+            launchSingleTop = true
+        }
+    }
+    val navigateToStudyTab: () -> Unit = {
+        navController.navigate(MainTab.STUDY.route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBottomBar) {
                 NavigationBar {
@@ -218,43 +242,44 @@ fun KotobaApp(
             }
         }
     ) { innerPadding ->
+        val bottomPadding = innerPadding.calculateBottomPadding()
         NavHost(
             navController = navController,
             startDestination = MainTab.STUDY.route,
             modifier = Modifier
-                .padding(bottom = innerPadding.calculateBottomPadding())
-                .consumeWindowInsets(innerPadding)
+                .padding(bottom = bottomPadding)
+                .consumeWindowInsets(PaddingValues(bottom = bottomPadding))
         ) {
             composable(MainTab.STUDY.route) {
                 StudyScreen(
-                    onOpenDetail = { wordId -> navController.navigate("detail/$wordId") },
-                    onOpenSettings = { navController.navigate("settings") },
+                    onOpenDetail = navigateToDetail,
+                    onOpenSettings = navigateToSettings,
                     openSrsDue = openSrsDueRequest,
-                    onConsumeOpenSrsDue = { openSrsDueRequest = false }
+                    onConsumeOpenSrsDue = { openSrsDueRequest = false },
+                    openWordbook = openWordbookRequest,
+                    onConsumeOpenWordbook = { openWordbookRequest = null }
                 )
             }
             composable(MainTab.VOCABULARY.route) {
                 VocabularyScreen(
-                    onOpenDetail = { wordId -> navController.navigate("detail/$wordId") }
+                    onOpenDetail = navigateToDetail,
+                    onStartWordbookStudy = { id, name ->
+                        openWordbookRequest = id to name
+                        navigateToStudyTab()
+                    }
                 )
             }
             composable(MainTab.QUIZ.route) {
                 QuizScreen(
-                    onOpenDetail = { wordId -> navController.navigate("detail/$wordId") }
+                    onOpenDetail = navigateToDetail
                 )
             }
             composable(MainTab.STATS.route) {
                 StatsScreen(
-                    onOpenSettings = { navController.navigate("settings") },
+                    onOpenSettings = navigateToSettings,
                     onStartSrsReview = {
                         openSrsDueRequest = true
-                        navController.navigate(MainTab.STUDY.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
+                        navigateToStudyTab()
                     }
                 )
             }

@@ -7,6 +7,7 @@ import com.darkkaiser.kotoba.core.model.MemorizeOrder
 import com.darkkaiser.kotoba.core.model.MemorizeTarget
 import com.darkkaiser.kotoba.core.model.SrsRating
 import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
+import com.darkkaiser.kotoba.core.tts.TtsSpeakResult
 import com.darkkaiser.kotoba.data.local.dao.WordWithState
 import com.darkkaiser.kotoba.data.local.dao.WordbookSummary
 import com.darkkaiser.kotoba.data.local.entity.UserStudyStateEntity
@@ -50,7 +51,8 @@ sealed interface StudyScope {
 
 data class StudySnackbar(
     val message: String,
-    val canUndoSrs: Boolean = false
+    val canUndoSrs: Boolean = false,
+    val openTtsSettings: Boolean = false
 )
 
 data class StudyUiState(
@@ -63,6 +65,7 @@ data class StudyUiState(
     val memorizedInScope: Int = 0,
     val dueReviewCount: Int = 0,
     val wordbooks: List<WordbookSummary> = emptyList(),
+    val currentWordWordbookIds: Set<Long> = emptySet(),
     val canGoBackHistory: Boolean = false,
     val snackbarEvent: StudySnackbar? = null
 ) {
@@ -99,7 +102,7 @@ class StudyViewModel @Inject constructor(
         }
     }
 
-    val uiState: StateFlow<StudyUiState> = combine(
+    private val baseState = combine(
         repository.observeAllVisibleWords(),
         prefsRepo.preferencesFlow,
         selectedScope,
@@ -170,6 +173,20 @@ class StudyViewModel @Inject constructor(
             canGoBackHistory = historyStack.isNotEmpty(),
             snackbarEvent = snack
         )
+    }
+
+    private val currentWordWordbookIds = baseState
+        .flatMapLatest { state ->
+            val wordId = state.currentWord?.id
+            if (wordId != null) repository.observeWordbookIdsForWord(wordId)
+            else flowOf(emptyList())
+        }
+
+    val uiState: StateFlow<StudyUiState> = combine(
+        baseState,
+        currentWordWordbookIds
+    ) { state, wbIds ->
+        state.copy(currentWordWordbookIds = wbIds.toSet())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StudyUiState())
 
     fun selectScope(scope: StudyScope) {
@@ -186,7 +203,26 @@ class StudyViewModel @Inject constructor(
     fun speakCurrent() {
         val state = uiState.value
         val word = state.currentWord ?: return
-        ttsManager.speak(word.reading.ifBlank { word.expression }, state.prefs.ttsSpeed)
+        val result = ttsManager.speak(word.reading.ifBlank { word.expression }, state.prefs.ttsSpeed)
+        handleTtsResult(result)
+    }
+
+    private fun handleTtsResult(result: TtsSpeakResult) {
+        when (result) {
+            TtsSpeakResult.MISSING_JAPANESE_VOICE -> {
+                snackbarEvent.value = StudySnackbar(
+                    message = "기기에 일본어 음성 데이터가 없습니다.",
+                    openTtsSettings = true
+                )
+            }
+            TtsSpeakResult.ENGINE_UNAVAILABLE -> {
+                snackbarEvent.value = StudySnackbar(
+                    message = "음성 합성(TTS) 엔진을 사용할 수 없습니다.",
+                    openTtsSettings = true
+                )
+            }
+            else -> Unit
+        }
     }
 
     fun nextWord() {
@@ -253,15 +289,47 @@ class StudyViewModel @Inject constructor(
         val state = uiState.value
         val word = state.currentWord ?: return
         val prevIndex = state.currentIndex
+        val isSrsDueScope = state.scope is StudyScope.SrsDue
         viewModelScope.launch {
             val prevState = repository.getStudyState(word.id) ?: UserStudyStateEntity(wordId = word.id)
             lastSrsUndo = prevIndex to prevState
             repository.applySrsRating(word.id, rating)
-            nextWord()
+            if (isSrsDueScope) {
+                // 오늘 복습 덱에서는 평가 즉시 해당 단어가 제거되어 뒤 단어가 현재 인덱스로 당겨짐
+                val remainingDeck = state.deck.filter { it.id != word.id }
+                if (remainingDeck.isEmpty()) {
+                    currentIndex.value = 0
+                } else if (state.prefs.memorizeOrder == MemorizeOrder.RANDOM) {
+                    currentIndex.value = Random.nextInt(remainingDeck.size)
+                } else {
+                    currentIndex.value = prevIndex.coerceIn(0, remainingDeck.lastIndex)
+                }
+                isRevealed.value = false
+                autoSpeakIfEnabled(remainingDeck.getOrNull(currentIndex.value), state.prefs)
+            } else {
+                nextWord()
+            }
             snackbarEvent.value = StudySnackbar(
                 message = "'${word.expression}' · ${rating.label} 처리됨",
                 canUndoSrs = true
             )
+        }
+    }
+
+    fun toggleWordbook(wordbookId: Long, add: Boolean) {
+        val word = uiState.value.currentWord ?: return
+        viewModelScope.launch {
+            repository.toggleWordInWordbook(wordbookId, word.id, add)
+        }
+    }
+
+    fun createWordbookAndAdd(name: String) {
+        val word = uiState.value.currentWord ?: return
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            val wbId = repository.createWordbook(name)
+            repository.toggleWordInWordbook(wbId, word.id, true)
+            snackbarEvent.value = StudySnackbar("'${name.trim()}' 단어장에 담았습니다.")
         }
     }
 
@@ -328,7 +396,8 @@ class StudyViewModel @Inject constructor(
 
     private fun autoSpeakIfEnabled(word: WordWithState?, prefs: UserPreferences) {
         if (prefs.autoPlayTts && word != null) {
-            ttsManager.speak(word.reading.ifBlank { word.expression }, prefs.ttsSpeed)
+            val result = ttsManager.speak(word.reading.ifBlank { word.expression }, prefs.ttsSpeed)
+            handleTtsResult(result)
         }
     }
 }

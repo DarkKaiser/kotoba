@@ -6,6 +6,7 @@ import com.darkkaiser.kotoba.core.model.JlptLevel
 import com.darkkaiser.kotoba.core.model.PartOfSpeech
 import com.darkkaiser.kotoba.core.model.WordSort
 import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
+import com.darkkaiser.kotoba.core.tts.TtsSpeakResult
 import com.darkkaiser.kotoba.data.local.dao.WordWithState
 import com.darkkaiser.kotoba.data.local.dao.WordbookSummary
 import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
@@ -40,6 +41,12 @@ data class VocabularyFilter(
     val activeWordbookId: Long? = null
 )
 
+data class VocabularySnackbar(
+    val message: String,
+    val openTtsSettings: Boolean = false,
+    val undoAction: (() -> Unit)? = null
+)
+
 data class VocabularyUiState(
     val filter: VocabularyFilter = VocabularyFilter(),
     val words: List<WordWithState> = emptyList(),
@@ -48,7 +55,7 @@ data class VocabularyUiState(
     val totalMemorized: Int = 0,
     val wordbooks: List<WordbookSummary> = emptyList(),
     val activeWordbookName: String? = null,
-    val snackbarMessage: String? = null
+    val snackbarEvent: VocabularySnackbar? = null
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -61,7 +68,7 @@ class VocabularyViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val filterState = MutableStateFlow(VocabularyFilter())
-    private val snackbarMessage = MutableStateFlow<String?>(null)
+    private val snackbarEvent = MutableStateFlow<VocabularySnackbar?>(null)
 
     private val activeWordbookIds = filterState.flatMapLatest { f ->
         if (f.activeWordbookId != null) repository.observeWordIdsInWordbook(f.activeWordbookId)
@@ -73,7 +80,7 @@ class VocabularyViewModel @Inject constructor(
         repository.observeWordbookSummaries(),
         filterState,
         activeWordbookIds,
-        snackbarMessage
+        snackbarEvent
     ) { allWords, wordbooks, filter, wbIds, snack ->
         val wbSet = wbIds?.toSet()
         val q = filter.query.trim().lowercase()
@@ -135,7 +142,7 @@ class VocabularyViewModel @Inject constructor(
             totalMemorized = allWords.count { it.isMemorized },
             wordbooks = wordbooks,
             activeWordbookName = activeWbName,
-            snackbarMessage = snack
+            snackbarEvent = snack
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), VocabularyUiState())
 
@@ -156,17 +163,67 @@ class VocabularyViewModel @Inject constructor(
     }
 
     fun toggleTarget(word: WordWithState) {
-        viewModelScope.launch { repository.setMemorizeTarget(word.id, !word.isTarget) }
+        val nextTarget = !word.isTarget
+        val willDisappear = when (filterState.value.targetFilter) {
+            TargetFilter.TARGET_ONLY -> !nextTarget
+            TargetFilter.NON_TARGET_ONLY -> nextTarget
+            TargetFilter.ALL -> false
+        }
+        viewModelScope.launch {
+            repository.setMemorizeTarget(word.id, nextTarget)
+            if (willDisappear) {
+                snackbarEvent.value = VocabularySnackbar(
+                    message = "'${word.expression}' 암기대상 " + if (nextTarget) "설정됨" else "해제됨",
+                    undoAction = {
+                        viewModelScope.launch { repository.setMemorizeTarget(word.id, word.isTarget) }
+                    }
+                )
+            }
+        }
     }
 
     fun toggleMemorized(word: WordWithState) {
-        viewModelScope.launch { repository.setMemorized(word.id, !word.isMemorized) }
+        val nextMemorized = !word.isMemorized
+        val willDisappear = when (filterState.value.memorizedFilter) {
+            MemorizedFilter.MEMORIZED_ONLY -> !nextMemorized
+            MemorizedFilter.UNMEMORIZED_ONLY -> nextMemorized
+            MemorizedFilter.ALL -> false
+        }
+        viewModelScope.launch {
+            val prevState = repository.getStudyState(word.id)
+            repository.setMemorized(word.id, nextMemorized)
+            if (willDisappear) {
+                snackbarEvent.value = VocabularySnackbar(
+                    message = "'${word.expression}' " + if (nextMemorized) "암기완료 처리됨" else "미암기 처리됨",
+                    undoAction = {
+                        viewModelScope.launch {
+                            if (prevState != null) repository.restoreStudyState(prevState)
+                            else repository.setMemorized(word.id, word.isMemorized)
+                        }
+                    }
+                )
+            }
+        }
     }
 
     fun speak(word: WordWithState) {
         viewModelScope.launch {
             val speed = prefsRepo.getSnapshot().ttsSpeed
-            ttsManager.speak(word.reading.ifBlank { word.expression }, speed)
+            when (ttsManager.speak(word.reading.ifBlank { word.expression }, speed)) {
+                TtsSpeakResult.MISSING_JAPANESE_VOICE -> {
+                    snackbarEvent.value = VocabularySnackbar(
+                        message = "기기에 일본어 음성 데이터가 없습니다.",
+                        openTtsSettings = true
+                    )
+                }
+                TtsSpeakResult.ENGINE_UNAVAILABLE -> {
+                    snackbarEvent.value = VocabularySnackbar(
+                        message = "음성 합성(TTS) 엔진을 사용할 수 없습니다.",
+                        openTtsSettings = true
+                    )
+                }
+                else -> Unit
+            }
         }
     }
 
@@ -183,7 +240,7 @@ class VocabularyViewModel @Inject constructor(
                 exampleTranslation = payload.exampleTranslation,
                 wordbookId = payload.wordbookId
             )
-            snackbarMessage.value = "'${payload.expression}' 단어를 등록했습니다."
+            snackbarEvent.value = VocabularySnackbar("'${payload.expression}' 단어를 등록했습니다.")
         }
     }
 
@@ -192,7 +249,7 @@ class VocabularyViewModel @Inject constructor(
         if (ids.isEmpty()) return
         viewModelScope.launch {
             repository.bulkRememorize(ids)
-            snackbarMessage.value = "${ids.size}개 단어를 재암기(미암기) 상태로 변경했습니다."
+            snackbarEvent.value = VocabularySnackbar("${ids.size}개 단어를 재암기(미암기) 상태로 변경했습니다.")
         }
     }
 
@@ -201,7 +258,7 @@ class VocabularyViewModel @Inject constructor(
         if (ids.isEmpty()) return
         viewModelScope.launch {
             repository.bulkMarkMemorized(ids)
-            snackbarMessage.value = "${ids.size}개 단어를 암기완료 처리했습니다."
+            snackbarEvent.value = VocabularySnackbar("${ids.size}개 단어를 암기완료 처리했습니다.")
         }
     }
 
@@ -210,12 +267,14 @@ class VocabularyViewModel @Inject constructor(
         if (ids.isEmpty()) return
         viewModelScope.launch {
             repository.bulkSetTarget(ids, isTarget, clearOthersFirst)
-            snackbarMessage.value = if (isTarget) {
-                if (clearOthersFirst) "검색된 ${ids.size}개 단어만 암기대상으로 설정했습니다."
-                else "${ids.size}개 단어를 암기대상에 추가했습니다."
-            } else {
-                "${ids.size}개 단어를 암기대상에서 해제했습니다."
-            }
+            snackbarEvent.value = VocabularySnackbar(
+                if (isTarget) {
+                    if (clearOthersFirst) "검색된 ${ids.size}개 단어만 암기대상으로 설정했습니다."
+                    else "${ids.size}개 단어를 암기대상에 추가했습니다."
+                } else {
+                    "${ids.size}개 단어를 암기대상에서 해제했습니다."
+                }
+            )
         }
     }
 
@@ -224,7 +283,7 @@ class VocabularyViewModel @Inject constructor(
         if (ids.isEmpty()) return
         viewModelScope.launch {
             repository.addWordsToWordbook(wordbookId, ids)
-            snackbarMessage.value = "'$wordbookName' 단어장에 ${ids.size}개 단어를 담았습니다."
+            snackbarEvent.value = VocabularySnackbar("'$wordbookName' 단어장에 ${ids.size}개 단어를 담았습니다.")
         }
     }
 
@@ -232,7 +291,7 @@ class VocabularyViewModel @Inject constructor(
         if (name.isBlank()) return
         viewModelScope.launch {
             repository.createWordbook(name, description)
-            snackbarMessage.value = "'${name.trim()}' 단어장을 만들었습니다."
+            snackbarEvent.value = VocabularySnackbar("'${name.trim()}' 단어장을 만들었습니다.")
         }
     }
 
@@ -240,7 +299,7 @@ class VocabularyViewModel @Inject constructor(
         if (name.isBlank()) return
         viewModelScope.launch {
             repository.renameWordbook(wordbookId, name, description)
-            snackbarMessage.value = "단어장 정보를 수정했습니다."
+            snackbarEvent.value = VocabularySnackbar("단어장 정보를 수정했습니다.")
         }
     }
 
@@ -250,7 +309,7 @@ class VocabularyViewModel @Inject constructor(
                 filterState.update { it.copy(activeWordbookId = null) }
             }
             repository.deleteWordbook(wordbookId)
-            snackbarMessage.value = "단어장을 삭제했습니다."
+            snackbarEvent.value = VocabularySnackbar("단어장을 삭제했습니다.")
         }
     }
 
@@ -260,6 +319,6 @@ class VocabularyViewModel @Inject constructor(
     }
 
     fun clearSnackbar() {
-        snackbarMessage.value = null
+        snackbarEvent.value = null
     }
 }

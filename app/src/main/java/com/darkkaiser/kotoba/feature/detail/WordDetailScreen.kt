@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -40,8 +43,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -64,6 +70,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.darkkaiser.kotoba.core.furigana.FuriganaParser
 import com.darkkaiser.kotoba.core.model.PartOfSpeech
+import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
 import com.darkkaiser.kotoba.ui.components.FuriganaText
 import com.darkkaiser.kotoba.ui.components.JlptBadge
 import com.darkkaiser.kotoba.ui.components.SourceBadge
@@ -83,17 +90,20 @@ fun WordDetailScreen(
     viewModel: WordDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val jpFont = LocalJapaneseFontFamily.current
     val successColor = LocalKotobaColors.current.success
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    val bodyScrollState = rememberScrollState()
 
     var showEditDialog by remember { mutableStateOf(false) }
     var showWordbookDialog by remember { mutableStateOf(false) }
     var showAddExampleDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var pendingDeleteExampleId by remember { mutableStateOf<Long?>(null) }
 
     fun copyToClipboard(text: String, label: String) {
         clipboardManager.setText(AnnotatedString(text))
@@ -104,6 +114,24 @@ fun WordDetailScreen(
 
     LaunchedEffect(state.deletedOrHidden) {
         if (state.deletedOrHidden) onBack()
+    }
+
+    LaunchedEffect(state.word?.id) {
+        bodyScrollState.scrollTo(0)
+    }
+
+    LaunchedEffect(state.snackbarEvent) {
+        state.snackbarEvent?.let { event ->
+            val result = snackbarHostState.showSnackbar(
+                message = event.message,
+                actionLabel = if (event.openTtsSettings) "설정 열기" else null,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed && event.openTtsSettings) {
+                JapaneseTtsManager.openTtsInstallOrSettings(context)
+            }
+            viewModel.clearSnackbar()
+        }
     }
 
     val word = state.word
@@ -131,8 +159,13 @@ fun WordDetailScreen(
                 },
                 actions = {
                     if (word != null) {
+                        val isInWordbook = state.belongingWordbookIds.isNotEmpty()
                         IconButton(onClick = { showWordbookDialog = true }) {
-                            Icon(Icons.Outlined.BookmarkAdd, contentDescription = "단어장")
+                            Icon(
+                                imageVector = if (isInWordbook) Icons.Filled.Bookmark else Icons.Outlined.BookmarkAdd,
+                                contentDescription = "단어장",
+                                tint = if (isInWordbook) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
                         }
                         IconButton(onClick = { showEditDialog = true }) {
                             Icon(Icons.Outlined.Edit, contentDescription = "편집")
@@ -153,6 +186,7 @@ fun WordDetailScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .navigationBarsPadding()
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -188,7 +222,9 @@ fun WordDetailScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("단어 정보를 불러오는 중입니다...")
+                CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
+                Spacer(Modifier.height(12.dp))
+                Text("단어 정보를 불러오는 중입니다...", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             return@Scaffold
         }
@@ -197,7 +233,7 @@ fun WordDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(bodyScrollState)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -448,7 +484,7 @@ fun WordDetailScreen(
                                     }
                                     if (ex.source == "USER") {
                                         IconButton(
-                                            onClick = { viewModel.deleteUserExample(ex.id) }
+                                            onClick = { pendingDeleteExampleId = ex.id }
                                         ) {
                                             Icon(Icons.Outlined.DeleteOutline, contentDescription = "예문 삭제", modifier = Modifier.size(18.dp))
                                         }
@@ -525,6 +561,23 @@ fun WordDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAddExampleDialog = false }) { Text("취소") }
+            }
+        )
+    }
+
+    pendingDeleteExampleId?.let { exId ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteExampleId = null },
+            title = { Text("예문 삭제") },
+            text = { Text("추가한 나만의 예문을 삭제할까요?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDeleteExampleId = null
+                    viewModel.deleteUserExample(exId)
+                }) { Text("삭제", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteExampleId = null }) { Text("취소") }
             }
         )
     }

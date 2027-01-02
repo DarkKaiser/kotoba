@@ -10,6 +10,7 @@ import com.darkkaiser.kotoba.core.model.MemorizeTarget
 import com.darkkaiser.kotoba.core.model.ThemeMode
 import com.darkkaiser.kotoba.core.notification.ReviewReminderScheduler
 import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
+import com.darkkaiser.kotoba.core.tts.TtsSpeakResult
 import com.darkkaiser.kotoba.data.backup.LocalBackupManager
 import com.darkkaiser.kotoba.data.local.dao.WordWithState
 import com.darkkaiser.kotoba.data.local.sync.MasterDbSyncManager
@@ -30,12 +31,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+data class SettingsSnackbar(
+    val message: String,
+    val openTtsSettings: Boolean = false
+)
+
 data class SettingsUiState(
     val prefs: UserPreferences = UserPreferences(),
     val hiddenWords: List<WordWithState> = emptyList(),
     val masterMeta: MasterMetaInfo = MasterMetaInfo(),
     val isCheckingDbUpdate: Boolean = false,
-    val snackbarMessage: String? = null
+    val snackbarEvent: SettingsSnackbar? = null
 )
 
 @HiltViewModel
@@ -49,7 +55,7 @@ class SettingsViewModel @Inject constructor(
     private val syncManager: MasterDbSyncManager
 ) : ViewModel() {
 
-    private val snackbarMessage = MutableStateFlow<String?>(null)
+    private val snackbarEvent = MutableStateFlow<SettingsSnackbar?>(null)
     private val isCheckingDbUpdate = MutableStateFlow(false)
     private val masterMetaFlow = MutableStateFlow(
         runCatching { syncManager.readBundledMeta() }.getOrDefault(MasterMetaInfo())
@@ -60,14 +66,14 @@ class SettingsViewModel @Inject constructor(
         repository.observeHiddenWords(),
         masterMetaFlow,
         isCheckingDbUpdate,
-        snackbarMessage
+        snackbarEvent
     ) { prefs, hidden, meta, checking, snack ->
         SettingsUiState(
             prefs = prefs,
             hiddenWords = hidden,
             masterMeta = meta,
             isCheckingDbUpdate = checking,
-            snackbarMessage = snack
+            snackbarEvent = snack
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsUiState(masterMeta = masterMetaFlow.value))
 
@@ -86,7 +92,21 @@ class SettingsViewModel @Inject constructor(
     fun setDailyGoal(goal: Int) = viewModelScope.launch { prefsRepo.setDailyGoal(goal) }
 
     fun testTts() {
-        ttsManager.speak("こんにちは。今日も日本語の単語を勉強しましょう。", uiState.value.prefs.ttsSpeed)
+        when (ttsManager.speak("こんにちは。今日も日本語の単語を勉強しましょう。", uiState.value.prefs.ttsSpeed)) {
+            TtsSpeakResult.MISSING_JAPANESE_VOICE -> {
+                snackbarEvent.value = SettingsSnackbar(
+                    message = "기기에 일본어 음성 데이터가 없습니다.",
+                    openTtsSettings = true
+                )
+            }
+            TtsSpeakResult.ENGINE_UNAVAILABLE -> {
+                snackbarEvent.value = SettingsSnackbar(
+                    message = "음성 합성(TTS) 엔진을 사용할 수 없습니다.",
+                    openTtsSettings = true
+                )
+            }
+            else -> Unit
+        }
     }
 
     fun updateReminder(enabled: Boolean, hour: Int, minute: Int) {
@@ -94,10 +114,10 @@ class SettingsViewModel @Inject constructor(
             prefsRepo.setReminder(enabled, hour, minute)
             if (enabled) {
                 reminderScheduler.scheduleDaily(hour, minute)
-                snackbarMessage.value = String.format("매일 %02d:%02d 복습 알림을 설정했습니다.", hour, minute)
+                snackbarEvent.value = SettingsSnackbar(String.format("매일 %02d:%02d 복습 알림을 설정했습니다.", hour, minute))
             } else {
                 reminderScheduler.cancel()
-                snackbarMessage.value = "일일 복습 알림을 해제했습니다."
+                snackbarEvent.value = SettingsSnackbar("일일 복습 알림을 해제했습니다.")
             }
         }
     }
@@ -112,9 +132,9 @@ class SettingsViewModel @Inject constructor(
                     } ?: error("출력 스트림을 열 수 없습니다.")
                 }
             }.onSuccess {
-                snackbarMessage.value = "학습 데이터 백업 파일을 저장했습니다."
+                snackbarEvent.value = SettingsSnackbar("학습 데이터 백업 파일을 저장했습니다.")
             }.onFailure { err ->
-                snackbarMessage.value = "백업 실패: ${err.message}"
+                snackbarEvent.value = SettingsSnackbar("백업 실패: ${err.message}")
             }
         }
     }
@@ -128,9 +148,9 @@ class SettingsViewModel @Inject constructor(
                 }
                 backupManager.importFromJson(raw, overwriteExisting)
             }.onSuccess { summary ->
-                snackbarMessage.value = "복원 완료: 내 단어 ${summary.customWordsRestored}개, 학습기록 ${summary.studyStatesRestored}건, 단어장 ${summary.wordbooksRestored}개"
+                snackbarEvent.value = SettingsSnackbar("복원 완료: 내 단어 ${summary.customWordsRestored}개, 학습기록 ${summary.studyStatesRestored}건, 단어장 ${summary.wordbooksRestored}개")
             }.onFailure { err ->
-                snackbarMessage.value = "복원 실패: 올바른 코토바 백업 JSON 파일인지 확인해 주세요. (${err.message})"
+                snackbarEvent.value = SettingsSnackbar("복원 실패: 올바른 코토바 백업 JSON 파일인지 확인해 주세요. (${err.message})")
             }
         }
     }
@@ -142,7 +162,7 @@ class SettingsViewModel @Inject constructor(
     fun unhideAllWords() {
         viewModelScope.launch {
             repository.unhideAllWords()
-            snackbarMessage.value = "숨긴 기본 단어를 모두 복원했습니다."
+            snackbarEvent.value = SettingsSnackbar("숨긴 기본 단어를 모두 복원했습니다.")
         }
     }
 
@@ -155,19 +175,19 @@ class SettingsViewModel @Inject constructor(
                     is RemoteSyncResult.Updated -> {
                         masterMetaFlow.value = result.meta
                         val r = result.syncResult
-                        snackbarMessage.value = "단어 DB v${r.version} 업데이트 완료 (추가 ${r.addedWords}, 수정 ${r.updatedWords})"
+                        snackbarEvent.value = SettingsSnackbar("단어 DB v${r.version} 업데이트 완료 (추가 ${r.addedWords}, 수정 ${r.updatedWords})")
                     }
                     is RemoteSyncResult.AlreadyUpToDate -> {
-                        snackbarMessage.value = "이미 최신 단어 DB입니다. (v${result.currentVersion})"
+                        snackbarEvent.value = SettingsSnackbar("이미 최신 단어 DB입니다. (v${result.currentVersion})")
                     }
                     is RemoteSyncResult.IncompatibleSchema -> {
-                        snackbarMessage.value = "새 단어 DB는 앱을 최신 버전으로 업데이트한 뒤 적용할 수 있습니다."
+                        snackbarEvent.value = SettingsSnackbar("새 단어 DB는 앱을 최신 버전으로 업데이트한 뒤 적용할 수 있습니다.")
                     }
                     is RemoteSyncResult.IntegrityMismatch -> {
-                        snackbarMessage.value = "다운로드한 DB 파일 검증에 실패했습니다. 잠시 후 다시 시도해 주세요."
+                        snackbarEvent.value = SettingsSnackbar("다운로드한 DB 파일 검증에 실패했습니다. 잠시 후 다시 시도해 주세요.")
                     }
                     is RemoteSyncResult.NetworkError -> {
-                        snackbarMessage.value = "업데이트 서버에 연결할 수 없습니다. 네트워크 상태를 확인해 주세요."
+                        snackbarEvent.value = SettingsSnackbar("업데이트 서버에 연결할 수 없습니다. 네트워크 상태를 확인해 주세요.")
                     }
                 }
             } finally {
@@ -177,6 +197,6 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun clearSnackbar() {
-        snackbarMessage.value = null
+        snackbarEvent.value = null
     }
 }

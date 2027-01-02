@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -54,8 +56,10 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,6 +76,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
@@ -84,6 +89,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.darkkaiser.kotoba.core.model.JlptLevel
 import com.darkkaiser.kotoba.core.model.PartOfSpeech
 import com.darkkaiser.kotoba.core.model.WordSort
+import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
 import com.darkkaiser.kotoba.data.local.dao.WordWithState
 import com.darkkaiser.kotoba.data.local.dao.WordbookSummary
 import com.darkkaiser.kotoba.ui.components.EmptyStateView
@@ -104,9 +110,11 @@ private enum class BulkAction(val title: String, val confirmLabel: String) {
 @Composable
 fun VocabularyScreen(
     onOpenDetail: (Long) -> Unit,
+    onStartWordbookStudy: (Long, String) -> Unit = { _, _ -> },
     viewModel: VocabularyViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -134,9 +142,24 @@ fun VocabularyScreen(
         state.filter.memorizedFilter != MemorizedFilter.ALL ||
         state.filter.sourceFilter != SourceFilter.ALL
 
-    LaunchedEffect(state.snackbarMessage) {
-        state.snackbarMessage?.let {
-            snackbarHostState.showSnackbar(it)
+    LaunchedEffect(state.snackbarEvent) {
+        state.snackbarEvent?.let { event ->
+            val actionLabel = when {
+                event.undoAction != null -> "실행 취소"
+                event.openTtsSettings -> "설정 열기"
+                else -> null
+            }
+            val result = snackbarHostState.showSnackbar(
+                message = event.message,
+                actionLabel = actionLabel,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                when {
+                    event.undoAction != null -> event.undoAction.invoke()
+                    event.openTtsSettings -> JapaneseTtsManager.openTtsInstallOrSettings(context)
+                }
+            }
             viewModel.clearSnackbar()
         }
     }
@@ -173,26 +196,26 @@ fun VocabularyScreen(
                                 Icon(Icons.Outlined.MoreVert, contentDescription = "일괄 작업")
                             }
                             DropdownMenu(expanded = showBulkMenu, onDismissRequest = { showBulkMenu = false }) {
+                                val hasResults = state.words.isNotEmpty()
                                 DropdownMenuItem(
                                     text = { Text("검색 결과 모두 재암기") },
+                                    enabled = hasResults,
                                     onClick = {
                                         showBulkMenu = false
-                                        if (state.words.isNotEmpty()) {
-                                            pendingBulkAction = BulkAction.REMEMORIZE
-                                        }
+                                        pendingBulkAction = BulkAction.REMEMORIZE
                                     }
                                 )
                                 DropdownMenuItem(
                                     text = { Text("검색 결과 모두 암기완료") },
+                                    enabled = hasResults,
                                     onClick = {
                                         showBulkMenu = false
-                                        if (state.words.isNotEmpty()) {
-                                            pendingBulkAction = BulkAction.MARK_MEMORIZED
-                                        }
+                                        pendingBulkAction = BulkAction.MARK_MEMORIZED
                                     }
                                 )
                                 DropdownMenuItem(
                                     text = { Text("검색 결과 암기대상 설정") },
+                                    enabled = hasResults,
                                     onClick = {
                                         showBulkMenu = false
                                         showTargetChoiceDialog = true
@@ -200,15 +223,15 @@ fun VocabularyScreen(
                                 )
                                 DropdownMenuItem(
                                     text = { Text("검색 결과 암기대상 해제") },
+                                    enabled = hasResults,
                                     onClick = {
                                         showBulkMenu = false
-                                        if (state.words.isNotEmpty()) {
-                                            pendingBulkAction = BulkAction.UNSET_TARGET
-                                        }
+                                        pendingBulkAction = BulkAction.UNSET_TARGET
                                     }
                                 )
                                 DropdownMenuItem(
                                     text = { Text("검색 결과 단어장에 담기") },
+                                    enabled = hasResults,
                                     onClick = {
                                         showBulkMenu = false
                                         showBulkWordbookDialog = true
@@ -440,6 +463,17 @@ fun VocabularyScreen(
                                             Text(wb.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                         Text("${wb.wordCount}단어", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                    IconButton(
+                                        onClick = { onStartWordbookStudy(wb.id, wb.name) },
+                                        enabled = wb.wordCount > 0
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.PlayArrow,
+                                            contentDescription = "바로 암기 시작",
+                                            tint = if (wb.wordCount > 0) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                        )
                                     }
                                     IconButton(onClick = { editingWordbook = wb }) {
                                         Icon(Icons.Outlined.Edit, contentDescription = "수정")
@@ -683,29 +717,38 @@ private fun WordListRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     JlptBadge(word.jlptLevel)
                     SourceBadge(word.source)
                     Surface(
                         shape = RoundedCornerShape(999.dp),
                         color = if (word.isTarget) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.clickable(onClick = onToggleTarget)
+                        modifier = Modifier
+                            .heightIn(min = 36.dp)
+                            .clickable(onClick = onToggleTarget)
                     ) {
-                        Text(
-                            text = if (word.isTarget) "대상" else "비대상",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (word.isTarget) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = if (word.isTarget) "대상" else "비대상",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (word.isTarget) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     Surface(
                         shape = RoundedCornerShape(999.dp),
                         color = if (word.isMemorized) successColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.clickable(onClick = onToggleMemorized)
+                        modifier = Modifier
+                            .heightIn(min = 36.dp)
+                            .clickable(onClick = onToggleMemorized)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
                             if (word.isMemorized) {
                                 Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = successColor, modifier = Modifier.size(12.dp))

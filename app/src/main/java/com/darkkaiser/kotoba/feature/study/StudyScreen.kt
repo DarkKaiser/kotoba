@@ -28,6 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MoreVert
@@ -72,6 +74,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -87,9 +90,11 @@ import com.darkkaiser.kotoba.core.model.PartOfSpeech
 import com.darkkaiser.kotoba.core.model.SrsRating
 import com.darkkaiser.kotoba.core.srs.Sm2Scheduler
 import com.darkkaiser.kotoba.core.srs.SrsState
+import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
 import com.darkkaiser.kotoba.ui.components.EmptyStateView
 import com.darkkaiser.kotoba.ui.components.JlptBadge
 import com.darkkaiser.kotoba.ui.components.SourceBadge
+import com.darkkaiser.kotoba.ui.components.WordbookPickerDialog
 import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
 import com.darkkaiser.kotoba.ui.theme.LocalKotobaColors
 
@@ -100,9 +105,12 @@ fun StudyScreen(
     onOpenSettings: () -> Unit,
     openSrsDue: Boolean = false,
     onConsumeOpenSrsDue: () -> Unit = {},
+    openWordbook: Pair<Long, String>? = null,
+    onConsumeOpenWordbook: () -> Unit = {},
     viewModel: StudyViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
     val jpFont = LocalJapaneseFontFamily.current
@@ -111,6 +119,7 @@ fun StudyScreen(
     var menuExpanded by remember { mutableStateOf(false) }
     var showLongPressDialog by remember { mutableStateOf(false) }
     var showRememorizeDialog by remember { mutableStateOf(false) }
+    var showWordbookDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(openSrsDue) {
         if (openSrsDue) {
@@ -119,15 +128,30 @@ fun StudyScreen(
         }
     }
 
+    LaunchedEffect(openWordbook) {
+        if (openWordbook != null) {
+            viewModel.selectScope(StudyScope.Wordbook(openWordbook.first, openWordbook.second))
+            onConsumeOpenWordbook()
+        }
+    }
+
     LaunchedEffect(state.snackbarEvent) {
         state.snackbarEvent?.let { event ->
+            val actionLabel = when {
+                event.canUndoSrs -> "실행 취소"
+                event.openTtsSettings -> "설정 열기"
+                else -> null
+            }
             val result = snackbarHostState.showSnackbar(
                 message = event.message,
-                actionLabel = if (event.canUndoSrs) "실행 취소" else null,
+                actionLabel = actionLabel,
                 duration = SnackbarDuration.Short
             )
-            if (result == SnackbarResult.ActionPerformed && event.canUndoSrs) {
-                viewModel.undoLastSrs()
+            if (result == SnackbarResult.ActionPerformed) {
+                when {
+                    event.canUndoSrs -> viewModel.undoLastSrs()
+                    event.openTtsSettings -> JapaneseTtsManager.openTtsInstallOrSettings(context)
+                }
             }
             viewModel.clearSnackbar()
         }
@@ -376,6 +400,17 @@ fun StudyScreen(
                                         }
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        val isInWordbook = state.currentWordWordbookIds.isNotEmpty()
+                                        FilledTonalIconButton(
+                                            onClick = { showWordbookDialog = true }
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isInWordbook) Icons.Filled.Bookmark else Icons.Outlined.BookmarkAdd,
+                                                contentDescription = "단어장에 담기",
+                                                tint = if (isInWordbook) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
                                         FilledTonalIconButton(
                                             onClick = { viewModel.speakCurrent() }
                                         ) {
@@ -489,7 +524,8 @@ fun StudyScreen(
 
                                 // 카드 하단 안내
                                 Text(
-                                    text = "길게 누르면 암기완료 · 좌우 스와이프로 이동",
+                                    text = if (targetWord.isMemorized) "길게 누르면 암기 해제 · 좌우 스와이프로 이동"
+                                    else "길게 누르면 암기완료 · 좌우 스와이프로 이동",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                                     textAlign = TextAlign.Center,
@@ -619,20 +655,36 @@ fun StudyScreen(
 
     if (showLongPressDialog) {
         val current = state.currentWord
+        val markCompleted = current?.isMemorized != true
         AlertDialog(
             onDismissRequest = { showLongPressDialog = false },
-            title = { Text("암기완료") },
-            text = { Text("'${current?.expression.orEmpty()}' 단어를 암기완료 처리하시겠습니까?") },
+            title = { Text(if (markCompleted) "암기완료" else "암기 해제") },
+            text = {
+                Text(
+                    if (markCompleted) "'${current?.expression.orEmpty()}' 단어를 암기완료 처리하시겠습니까?"
+                    else "'${current?.expression.orEmpty()}' 단어를 미암기 상태로 되돌리시겠습니까?"
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     showLongPressDialog = false
                     vibrateIfEnabled()
-                    viewModel.toggleMemorizedCurrent(true)
+                    viewModel.toggleMemorizedCurrent(markCompleted)
                 }) { Text("예") }
             },
             dismissButton = {
                 TextButton(onClick = { showLongPressDialog = false }) { Text("아니오") }
             }
+        )
+    }
+
+    if (showWordbookDialog) {
+        WordbookPickerDialog(
+            wordbooks = state.wordbooks,
+            selectedIds = state.currentWordWordbookIds,
+            onToggle = viewModel::toggleWordbook,
+            onCreateWordbook = viewModel::createWordbookAndAdd,
+            onDismiss = { showWordbookDialog = false }
         )
     }
 

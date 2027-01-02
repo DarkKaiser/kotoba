@@ -5,17 +5,21 @@ import androidx.lifecycle.viewModelScope
 import com.darkkaiser.kotoba.core.model.JlptLevel
 import com.darkkaiser.kotoba.core.model.QuizType
 import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
+import com.darkkaiser.kotoba.core.tts.TtsSpeakResult
 import com.darkkaiser.kotoba.data.local.dao.WordWithState
 import com.darkkaiser.kotoba.data.local.dao.WordbookSummary
 import com.darkkaiser.kotoba.data.preferences.UserPreferencesRepository
 import com.darkkaiser.kotoba.data.repository.KotobaRepository
 import com.darkkaiser.kotoba.feature.detail.DetailNavigationHolder
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -31,22 +35,32 @@ sealed interface QuizScope {
 
 enum class QuizPhase { SETUP, PLAYING, RESULT }
 
+data class QuizSnackbar(
+    val message: String,
+    val openTtsSettings: Boolean = false
+)
+
 data class QuizUiState(
     val phase: QuizPhase = QuizPhase.SETUP,
     val selectedScope: QuizScope = QuizScope.AllTargets,
     val selectedType: QuizType = QuizType.EXPRESSION_TO_MEANING,
     val questionCount: Int = 10,
     val wordbooks: List<WordbookSummary> = emptyList(),
+    val availableWordCount: Int = 0,
+    val totalVisibleWordCount: Int = 0,
+    val enableVibration: Boolean = true,
     val questions: List<QuizQuestion> = emptyList(),
     val currentIndex: Int = 0,
     val selectedOptionIndex: Int? = null,
     val correctCount: Int = 0,
     val wrongWords: List<WordWithState> = emptyList(),
-    val snackbarMessage: String? = null
+    val snackbarEvent: QuizSnackbar? = null
 ) {
     val currentQuestion: QuizQuestion? get() = questions.getOrNull(currentIndex)
+    val canStartQuiz: Boolean get() = availableWordCount > 0 && (availableWordCount >= 4 || totalVisibleWordCount >= 4)
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class QuizViewModel @Inject constructor(
     private val repository: KotobaRepository,
@@ -57,11 +71,32 @@ class QuizViewModel @Inject constructor(
 
     private val internalState = MutableStateFlow(QuizUiState())
 
+    private val selectedWordbookIds = internalState.flatMapLatest { state ->
+        val scope = state.selectedScope
+        if (scope is QuizScope.Wordbook) repository.observeWordIdsInWordbook(scope.id)
+        else flowOf(emptyList())
+    }
+
     val uiState: StateFlow<QuizUiState> = combine(
         internalState,
-        repository.observeWordbookSummaries()
-    ) { state, wordbooks ->
-        state.copy(wordbooks = wordbooks)
+        repository.observeWordbookSummaries(),
+        repository.observeAllVisibleWords(),
+        selectedWordbookIds,
+        prefsRepo.preferencesFlow
+    ) { state, wordbooks, allWords, wbIds, prefs ->
+        val wbSet = wbIds.toSet()
+        val available = when (val scope = state.selectedScope) {
+            QuizScope.AllTargets -> allWords.count { it.isTarget }
+            QuizScope.Unmemorized -> allWords.count { it.isTarget && !it.isMemorized }
+            is QuizScope.Jlpt -> allWords.count { it.jlptLevel == scope.level.code }
+            is QuizScope.Wordbook -> allWords.count { it.id in wbSet }
+        }
+        state.copy(
+            wordbooks = wordbooks,
+            availableWordCount = available,
+            totalVisibleWordCount = allWords.size,
+            enableVibration = prefs.enableVibration
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), QuizUiState())
 
     fun selectScope(scope: QuizScope) {
@@ -91,11 +126,11 @@ class QuizViewModel @Inject constructor(
             }
 
             if (targetPool.size < 4 && allWords.size < 4) {
-                internalState.update { it.copy(snackbarMessage = "퀴즈를 시작하려면 최소 4개 이상의 단어가 필요합니다.") }
+                internalState.update { it.copy(snackbarEvent = QuizSnackbar("퀴즈를 시작하려면 최소 4개 이상의 단어가 필요합니다.")) }
                 return@launch
             }
             if (targetPool.isEmpty()) {
-                internalState.update { it.copy(snackbarMessage = "선택한 범위에 출제할 단어가 없습니다.") }
+                internalState.update { it.copy(snackbarEvent = QuizSnackbar("선택한 범위에 출제할 단어가 없습니다.")) }
                 return@launch
             }
 
@@ -106,7 +141,7 @@ class QuizViewModel @Inject constructor(
                 count = if (overrideWords != null) overrideWords.size else s.questionCount
             )
             if (questions.isEmpty()) {
-                internalState.update { it.copy(snackbarMessage = "퀴즈 보기를 구성할 수 없습니다.") }
+                internalState.update { it.copy(snackbarEvent = QuizSnackbar("퀴즈 보기를 구성할 수 없습니다.")) }
                 return@launch
             }
 
@@ -130,7 +165,33 @@ class QuizViewModel @Inject constructor(
         val q = internalState.value.currentQuestion ?: return
         viewModelScope.launch {
             val speed = prefsRepo.getSnapshot().ttsSpeed
-            ttsManager.speak(q.word.reading.ifBlank { q.word.expression }, speed)
+            handleTtsResult(ttsManager.speak(q.word.reading.ifBlank { q.word.expression }, speed))
+        }
+    }
+
+    private fun handleTtsResult(result: TtsSpeakResult) {
+        when (result) {
+            TtsSpeakResult.MISSING_JAPANESE_VOICE -> {
+                internalState.update {
+                    it.copy(
+                        snackbarEvent = QuizSnackbar(
+                            message = "기기에 일본어 음성 데이터가 없습니다.",
+                            openTtsSettings = true
+                        )
+                    )
+                }
+            }
+            TtsSpeakResult.ENGINE_UNAVAILABLE -> {
+                internalState.update {
+                    it.copy(
+                        snackbarEvent = QuizSnackbar(
+                            message = "음성 합성(TTS) 엔진을 사용할 수 없습니다.",
+                            openTtsSettings = true
+                        )
+                    )
+                }
+            }
+            else -> Unit
         }
     }
 
@@ -145,7 +206,7 @@ class QuizViewModel @Inject constructor(
             if (state.selectedType != QuizType.LISTENING_TO_MEANING) {
                 val prefs = prefsRepo.getSnapshot()
                 if (prefs.autoPlayTts) {
-                    ttsManager.speak(q.word.reading.ifBlank { q.word.expression }, prefs.ttsSpeed)
+                    handleTtsResult(ttsManager.speak(q.word.reading.ifBlank { q.word.expression }, prefs.ttsSpeed))
                 }
             }
         }
@@ -181,7 +242,7 @@ class QuizViewModel @Inject constructor(
         if (wrongIds.isEmpty()) return
         viewModelScope.launch {
             repository.bulkRememorize(wrongIds)
-            internalState.update { it.copy(snackbarMessage = "틀린 ${wrongIds.size}개 단어를 미암기·암기대상으로 전환했습니다.") }
+            internalState.update { it.copy(snackbarEvent = QuizSnackbar("틀린 ${wrongIds.size}개 단어를 미암기·암기대상으로 전환했습니다.")) }
         }
     }
 
@@ -203,6 +264,6 @@ class QuizViewModel @Inject constructor(
     }
 
     fun clearSnackbar() {
-        internalState.update { it.copy(snackbarMessage = null) }
+        internalState.update { it.copy(snackbarEvent = null) }
     }
 }

@@ -489,18 +489,23 @@ fun WordbookPickerDialog(
                         }),
                         modifier = Modifier.weight(1f)
                     )
+                    val canCreate = newName.isNotBlank()
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primary,
+                        color = if (canCreate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .size(48.dp)
-                            .clickable(enabled = newName.isNotBlank()) {
+                            .clickable(enabled = canCreate) {
                                 onCreateWordbook(newName.trim())
                                 newName = ""
                             }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Add, contentDescription = "생성", tint = MaterialTheme.colorScheme.onPrimary)
+                            Icon(
+                                Icons.Outlined.Add,
+                                contentDescription = "생성",
+                                tint = if (canCreate) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }

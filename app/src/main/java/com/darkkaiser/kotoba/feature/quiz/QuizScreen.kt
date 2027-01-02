@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -38,8 +39,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,6 +55,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -60,6 +66,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.darkkaiser.kotoba.core.model.JlptLevel
 import com.darkkaiser.kotoba.core.model.QuizType
+import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
 import com.darkkaiser.kotoba.ui.components.JlptBadge
 import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
 import com.darkkaiser.kotoba.ui.theme.LocalKotobaColors
@@ -71,6 +78,8 @@ fun QuizScreen(
     viewModel: QuizViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
     val jpFont = LocalJapaneseFontFamily.current
     val extendedColors = LocalKotobaColors.current
@@ -82,9 +91,16 @@ fun QuizScreen(
         showExitConfirmDialog = true
     }
 
-    LaunchedEffect(state.snackbarMessage) {
-        state.snackbarMessage?.let {
-            snackbarHostState.showSnackbar(it)
+    LaunchedEffect(state.snackbarEvent) {
+        state.snackbarEvent?.let { event ->
+            val result = snackbarHostState.showSnackbar(
+                message = event.message,
+                actionLabel = if (event.openTtsSettings) "설정 열기" else null,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed && event.openTtsSettings) {
+                JapaneseTtsManager.openTtsInstallOrSettings(context)
+            }
             viewModel.clearSnackbar()
         }
     }
@@ -187,9 +203,23 @@ fun QuizScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(2.dp))
+                    val effectiveCount = state.availableWordCount.coerceAtMost(state.questionCount)
+                    val infoText = when {
+                        state.totalVisibleWordCount < 4 -> "퀴즈를 시작하려면 최소 4개 이상의 단어가 필요합니다."
+                        state.availableWordCount == 0 -> "선택한 범위에 출제할 단어가 없습니다."
+                        else -> "선택 범위 단어: ${state.availableWordCount}개 (실제 출제: ${effectiveCount}문제)"
+                    }
+                    Text(
+                        text = infoText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (state.canStartQuiz) MaterialTheme.colorScheme.onSurfaceVariant else errorColor,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Button(
                         onClick = { viewModel.startQuiz() },
+                        enabled = state.canStartQuiz,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -302,7 +332,12 @@ fun QuizScreen(
                                     else -> MaterialTheme.colorScheme.surfaceContainerHigh
                                 }
                                 OutlinedCard(
-                                    onClick = { viewModel.submitOption(idx) },
+                                    onClick = {
+                                        if (state.enableVibration && !answered) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        viewModel.submitOption(idx)
+                                    },
                                     shape = RoundedCornerShape(14.dp),
                                     border = BorderStroke(if (answered && (opt.isCorrect || isSelected)) 2.dp else 1.dp, borderColor),
                                     colors = CardDefaults.outlinedCardColors(containerColor = bgColor),
@@ -327,6 +362,8 @@ fun QuizScreen(
                                         }
                                         if (answered && opt.isCorrect) {
                                             Icon(Icons.Outlined.CheckCircle, contentDescription = "정답", tint = successColor, modifier = Modifier.size(20.dp))
+                                        } else if (answered && isSelected && !opt.isCorrect) {
+                                            Icon(Icons.Outlined.Cancel, contentDescription = "오답", tint = errorColor, modifier = Modifier.size(20.dp))
                                         }
                                     }
                                 }

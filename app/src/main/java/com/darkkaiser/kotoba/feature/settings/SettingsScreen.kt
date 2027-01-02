@@ -45,12 +45,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberTimePickerState
@@ -63,9 +66,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,6 +82,8 @@ import com.darkkaiser.kotoba.core.model.FontStyle
 import com.darkkaiser.kotoba.core.model.MemorizeOrder
 import com.darkkaiser.kotoba.core.model.MemorizeTarget
 import com.darkkaiser.kotoba.core.model.ThemeMode
+import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
+import com.darkkaiser.kotoba.ui.theme.LocalJapaneseFontFamily
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -87,6 +96,9 @@ fun SettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    @Suppress("DEPRECATION")
+    val clipboardManager = LocalClipboardManager.current
+    val jpFont = LocalJapaneseFontFamily.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
@@ -128,9 +140,16 @@ fun SettingsScreen(
         }
     }
 
-    LaunchedEffect(state.snackbarMessage) {
-        state.snackbarMessage?.let {
-            snackbarHostState.showSnackbar(it)
+    LaunchedEffect(state.snackbarEvent) {
+        state.snackbarEvent?.let { event ->
+            val result = snackbarHostState.showSnackbar(
+                message = event.message,
+                actionLabel = if (event.openTtsSettings) "설정 열기" else null,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed && event.openTtsSettings) {
+                JapaneseTtsManager.openTtsInstallOrSettings(context)
+            }
             viewModel.clearSnackbar()
         }
     }
@@ -244,6 +263,41 @@ fun SettingsScreen(
                     onValueChange = viewModel::setCardFontScale,
                     valueRange = 0.8f..1.3f
                 )
+                Spacer(Modifier.height(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 14.dp, horizontal = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "미리보기",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "図書館",
+                            fontSize = (32f * state.prefs.cardFontScale).sp,
+                            fontFamily = jpFont,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "としょかん · 도서관",
+                            fontSize = (15f * state.prefs.cardFontScale).sp,
+                            fontFamily = jpFont,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
             }
 
             // 4. SRS 일일 복습 알림
@@ -370,7 +424,13 @@ fun SettingsScreen(
                             val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email")).apply {
                                 putExtra(Intent.EXTRA_SUBJECT, "[코토바] 문의 및 의견")
                             }
-                            runCatching { context.startActivity(intent) }
+                            val launched = runCatching { context.startActivity(intent) }.isSuccess
+                            if (!launched) {
+                                clipboardManager.setText(AnnotatedString(email))
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("메일 앱을 열 수 없어 이메일($email)을 복사했습니다.")
+                                }
+                            }
                         },
                         modifier = Modifier.weight(1f)
                     ) {
@@ -415,11 +475,34 @@ fun SettingsScreen(
             initialMinute = state.prefs.reminderMinute,
             is24Hour = true
         )
+        var useKeyboardInput by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { showTimePickerDialog = false },
-            title = { Text("알림 시각 직접 선택") },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("알림 시각 직접 선택")
+                    TextButton(onClick = { useKeyboardInput = !useKeyboardInput }) {
+                        Text(if (useKeyboardInput) "시계로 입력" else "직접 입력")
+                    }
+                }
+            },
             text = {
-                TimePicker(state = timePickerState)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (useKeyboardInput) {
+                        TimeInput(state = timePickerState)
+                    } else {
+                        TimePicker(state = timePickerState)
+                    }
+                }
             },
             confirmButton = {
                 TextButton(onClick = {

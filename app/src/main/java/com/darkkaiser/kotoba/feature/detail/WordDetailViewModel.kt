@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.darkkaiser.kotoba.core.furigana.FuriganaParser
 import com.darkkaiser.kotoba.core.tts.JapaneseTtsManager
+import com.darkkaiser.kotoba.core.tts.TtsSpeakResult
 import com.darkkaiser.kotoba.data.local.dao.WordWithState
 import com.darkkaiser.kotoba.data.local.dao.WordbookSummary
 import com.darkkaiser.kotoba.data.local.entity.HanjaEntity
@@ -25,6 +26,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+data class DetailSnackbar(
+    val message: String,
+    val openTtsSettings: Boolean = false
+)
+
 data class WordDetailUiState(
     val word: WordWithState? = null,
     val examples: List<WordExampleEntity> = emptyList(),
@@ -34,7 +40,8 @@ data class WordDetailUiState(
     val prefs: UserPreferences = UserPreferences(),
     val sequencePosition: Int = -1,
     val sequenceTotal: Int = 0,
-    val deletedOrHidden: Boolean = false
+    val deletedOrHidden: Boolean = false,
+    val snackbarEvent: DetailSnackbar? = null
 ) {
     val canMovePrev: Boolean get() = sequencePosition > 0
     val canMoveNext: Boolean get() = sequencePosition >= 0 && sequencePosition < sequenceTotal - 1
@@ -53,6 +60,7 @@ class WordDetailViewModel @Inject constructor(
     private val initialWordId: Long = savedStateHandle.get<Long>("wordId") ?: -1L
     private val currentWordId = MutableStateFlow(initialWordId)
     private val deletedOrHidden = MutableStateFlow(false)
+    private val snackbarEvent = MutableStateFlow<DetailSnackbar?>(null)
 
     private val wordFlow = currentWordId.flatMapLatest { repository.observeWord(it) }
     private val examplesFlow = currentWordId.flatMapLatest { repository.observeExamples(it) }
@@ -70,7 +78,8 @@ class WordDetailViewModel @Inject constructor(
         repository.observeWordbookSummaries(),
         belongingWbFlow,
         prefsRepo.preferencesFlow,
-        deletedOrHidden
+        deletedOrHidden,
+        snackbarEvent
     ) { arr ->
         val word = arr[0] as WordWithState?
         @Suppress("UNCHECKED_CAST")
@@ -83,6 +92,7 @@ class WordDetailViewModel @Inject constructor(
         val wbIds = (arr[4] as List<Long>).toSet()
         val prefs = arr[5] as UserPreferences
         val closed = arr[6] as Boolean
+        val snack = arr[7] as DetailSnackbar?
 
         val seq = detailNavHolder.getSequence()
         val pos = if (word != null) seq.indexOf(word.id) else -1
@@ -96,7 +106,8 @@ class WordDetailViewModel @Inject constructor(
             prefs = prefs,
             sequencePosition = pos,
             sequenceTotal = seq.size,
-            deletedOrHidden = closed
+            deletedOrHidden = closed,
+            snackbarEvent = snack
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), WordDetailUiState())
 
@@ -114,12 +125,34 @@ class WordDetailViewModel @Inject constructor(
 
     fun speakWord() {
         val word = uiState.value.word ?: return
-        ttsManager.speak(word.reading.ifBlank { word.expression }, uiState.value.prefs.ttsSpeed)
+        handleTtsResult(ttsManager.speak(word.reading.ifBlank { word.expression }, uiState.value.prefs.ttsSpeed))
     }
 
     fun speakExample(sentenceRuby: String) {
         val plain = FuriganaParser.toPlainJapanese(sentenceRuby)
-        ttsManager.speak(plain, uiState.value.prefs.ttsSpeed)
+        handleTtsResult(ttsManager.speak(plain, uiState.value.prefs.ttsSpeed))
+    }
+
+    private fun handleTtsResult(result: TtsSpeakResult) {
+        when (result) {
+            TtsSpeakResult.MISSING_JAPANESE_VOICE -> {
+                snackbarEvent.value = DetailSnackbar(
+                    message = "기기에 일본어 음성 데이터가 없습니다.",
+                    openTtsSettings = true
+                )
+            }
+            TtsSpeakResult.ENGINE_UNAVAILABLE -> {
+                snackbarEvent.value = DetailSnackbar(
+                    message = "음성 합성(TTS) 엔진을 사용할 수 없습니다.",
+                    openTtsSettings = true
+                )
+            }
+            else -> Unit
+        }
+    }
+
+    fun clearSnackbar() {
+        snackbarEvent.value = null
     }
 
     fun toggleFurigana() {
