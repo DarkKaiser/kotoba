@@ -291,6 +291,7 @@ fun StudyScreen(
                 .padding(innerPadding)
         ) {
             val isCompactHeight = maxHeight < 480.dp
+            val useSrsGrid2x2 = isCompactHeight || LocalDensity.current.fontScale >= 1.2f || maxWidth < 340.dp
             Column(modifier = Modifier.fillMaxSize()) {
             // 학습 범위 선택 칩 바
             LazyRow(
@@ -321,7 +322,7 @@ fun StudyScreen(
                 }
                 items(state.wordbooks) { wb ->
                     FilterChip(
-                        selected = state.scope == StudyScope.Wordbook(wb.id, wb.name),
+                        selected = (state.scope as? StudyScope.Wordbook)?.id == wb.id,
                         onClick = { viewModel.selectScope(StudyScope.Wordbook(wb.id, wb.name)) },
                         label = { Text("${wb.name} (${wb.wordCount})") }
                     )
@@ -728,7 +729,7 @@ fun StudyScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = if (useGrid2x2) 0.dp else 16.dp, vertical = 4.dp)
+                                    .padding(horizontal = if (isCompactHeight) 0.dp else 16.dp, vertical = 4.dp)
                             ) {
                                 FilledTonalButton(
                                     onClick = {
@@ -806,7 +807,12 @@ fun StudyScreen(
                             }
                             if (useGrid2x2) {
                                 Column(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            horizontal = if (isCompactHeight) 0.dp else 16.dp,
+                                            vertical = if (isCompactHeight) 0.dp else 4.dp
+                                        ),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     SrsRating.entries.chunked(2).forEach { pair ->
@@ -933,7 +939,7 @@ fun StudyScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 18.dp, vertical = 10.dp)
                     )
-                    srsSection(false)
+                    srsSection(useSrsGrid2x2)
                     navigationControls(
                         Modifier
                             .fillMaxWidth()

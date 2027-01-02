@@ -388,10 +388,21 @@ fun VocabularyScreen(
 
             if (selectedTab == 0) {
                 // 검색 입력창
+                val searchPlaceholder = when {
+                    state.activeWordbookName != null -> "'${state.activeWordbookName}' 안에서 검색..."
+                    hasActiveFilters -> "필터 적용 중 · 단어 검색..."
+                    else -> "한자, 히라가나, 한국어 뜻, 메모 검색..."
+                }
                 OutlinedTextField(
                     value = state.filter.query,
                     onValueChange = viewModel::updateQuery,
-                    placeholder = { Text("한자, 히라가나, 한국어 뜻, 메모 검색...") },
+                    placeholder = {
+                        Text(
+                            text = searchPlaceholder,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = {
                         if (state.filter.query.isNotEmpty()) {
@@ -458,8 +469,44 @@ fun VocabularyScreen(
                     }
                 }
 
-                // 원탭 JLPT 급수 퀵 필터 바 (키보드 열림 시 결과 가시 영역 확보를 위해 접음)
-                if (!isImeVisible) {
+                // 원탭 JLPT 급수 퀵 필터 바 (키보드 열림 시 접되, 활성 필터가 있으면 1줄 요약 유지)
+                if (isImeVisible) {
+                    if (hasActiveFilters) {
+                        val activeSummary = buildList {
+                            state.activeWordbookName?.let { add("단어장: $it") }
+                            if (state.filter.selectedJlpt.size < JlptLevel.entries.size) {
+                                add(state.filter.selectedJlpt.sortedBy { it.ordinal }.joinToString("·") { it.label })
+                            }
+                            state.filter.selectedPos?.let { add(it.labelKo) }
+                            if (state.filter.targetFilter != TargetFilter.ALL) add(state.filter.targetFilter.label)
+                            if (state.filter.memorizedFilter != MemorizedFilter.ALL) add(state.filter.memorizedFilter.label)
+                            if (state.filter.sourceFilter != SourceFilter.ALL) add(state.filter.sourceFilter.label)
+                            if (state.filter.sort != WordSort.EXPRESSION) add("정렬: ${state.filter.sort.label}")
+                        }.joinToString(" · ")
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "적용 필터: $activeSummary",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = viewModel::resetFilters,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) {
+                                Text("초기화", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                } else {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)

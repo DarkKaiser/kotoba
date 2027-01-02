@@ -12,6 +12,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.darkkaiser.kotoba.core.model.FontStyle
 import com.darkkaiser.kotoba.core.model.MemorizeOrder
 import com.darkkaiser.kotoba.core.model.MemorizeTarget
+import com.darkkaiser.kotoba.core.model.QuizType
 import com.darkkaiser.kotoba.core.model.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -42,7 +43,10 @@ data class UserPreferences(
     val lastStudyPosition: Int = 0,
     val lastStudyOrder: MemorizeOrder = MemorizeOrder.RANDOM,
     val appliedMasterVersion: Int = 0,
-    val recentSearches: List<String> = emptyList()
+    val recentSearches: List<String> = emptyList(),
+    val quizType: QuizType = QuizType.EXPRESSION_TO_MEANING,
+    val quizQuestionCount: Int = 10,
+    val quizAutoAdvanceOnCorrect: Boolean = false
 )
 
 @Singleton
@@ -70,6 +74,9 @@ class UserPreferencesRepository @Inject constructor(
         val LAST_STUDY_ORDER = stringPreferencesKey("last_study_order")
         val APPLIED_MASTER_VERSION = intPreferencesKey("applied_master_version")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
+        val QUIZ_TYPE = stringPreferencesKey("quiz_type")
+        val QUIZ_QUESTION_COUNT = intPreferencesKey("quiz_question_count")
+        val QUIZ_AUTO_ADVANCE = booleanPreferencesKey("quiz_auto_advance")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { p ->
@@ -93,7 +100,10 @@ class UserPreferencesRepository @Inject constructor(
             lastStudyPosition = p[Keys.LAST_STUDY_POS] ?: 0,
             lastStudyOrder = p[Keys.LAST_STUDY_ORDER]?.let { runCatching { MemorizeOrder.valueOf(it) }.getOrNull() } ?: MemorizeOrder.RANDOM,
             appliedMasterVersion = p[Keys.APPLIED_MASTER_VERSION] ?: 0,
-            recentSearches = decodeRecentSearches(p[Keys.RECENT_SEARCHES])
+            recentSearches = decodeRecentSearches(p[Keys.RECENT_SEARCHES]),
+            quizType = p[Keys.QUIZ_TYPE]?.let { runCatching { QuizType.valueOf(it) }.getOrNull() } ?: QuizType.EXPRESSION_TO_MEANING,
+            quizQuestionCount = (p[Keys.QUIZ_QUESTION_COUNT] ?: 10).takeIf { it in setOf(10, 20, 30, 50) } ?: 10,
+            quizAutoAdvanceOnCorrect = p[Keys.QUIZ_AUTO_ADVANCE] ?: false
         )
     }
 
@@ -191,6 +201,18 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun clearRecentSearches() {
         context.dataStore.edit { it.remove(Keys.RECENT_SEARCHES) }
+    }
+
+    suspend fun setQuizType(type: QuizType) {
+        context.dataStore.edit { it[Keys.QUIZ_TYPE] = type.name }
+    }
+
+    suspend fun setQuizQuestionCount(count: Int) {
+        context.dataStore.edit { it[Keys.QUIZ_QUESTION_COUNT] = count }
+    }
+
+    suspend fun setQuizAutoAdvanceOnCorrect(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.QUIZ_AUTO_ADVANCE] = enabled }
     }
 
     private fun decodeRecentSearches(raw: String?): List<String> =

@@ -30,6 +30,7 @@ import javax.inject.Inject
 sealed interface QuizScope {
     val label: String
     data object AllTargets : QuizScope { override val label = "전체 암기대상" }
+    data object SrsDue : QuizScope { override val label = "오늘 복습 (SRS)" }
     data object Unmemorized : QuizScope { override val label = "미암기 단어" }
     data class Jlpt(val level: JlptLevel) : QuizScope { override val label = "JLPT ${level.label}" }
     data class Wordbook(val id: Long, val name: String) : QuizScope { override val label = name }
@@ -50,6 +51,7 @@ data class QuizUiState(
     val autoAdvanceOnCorrect: Boolean = false,
     val wordbooks: List<WordbookSummary> = emptyList(),
     val availableWordCount: Int = 0,
+    val dueReviewCount: Int = 0,
     val totalVisibleWordCount: Int = 0,
     val enableVibration: Boolean = true,
     val questions: List<QuizQuestion> = emptyList(),
@@ -108,15 +110,38 @@ class QuizViewModel @Inject constructor(
         val prefs = arr[5] as com.darkkaiser.kotoba.data.preferences.UserPreferences
 
         val wbSet = wbIds.toSet()
-        val available = when (val scope = state.selectedScope) {
+        val rawScope = state.selectedScope
+        val effectiveScope = if (rawScope is QuizScope.Wordbook) {
+            val matched = wordbooks.firstOrNull { it.id == rawScope.id }
+            when {
+                matched == null -> QuizScope.AllTargets
+                matched.name != rawScope.name -> QuizScope.Wordbook(matched.id, matched.name)
+                else -> rawScope
+            }
+        } else {
+            rawScope
+        }
+        if (effectiveScope != rawScope) {
+            internalState.update { it.copy(selectedScope = effectiveScope) }
+        }
+
+        val now = System.currentTimeMillis()
+        val dueCount = allWords.count { it.isTarget && it.nextReviewAt in 1L..now }
+        val available = when (effectiveScope) {
             QuizScope.AllTargets -> allWords.count { it.isTarget }
+            QuizScope.SrsDue -> dueCount
             QuizScope.Unmemorized -> allWords.count { it.isTarget && !it.isMemorized }
-            is QuizScope.Jlpt -> allWords.count { it.jlptLevel == scope.level.code }
+            is QuizScope.Jlpt -> allWords.count { it.jlptLevel == effectiveScope.level.code }
             is QuizScope.Wordbook -> allWords.count { it.id in wbSet }
         }
         state.copy(
+            selectedScope = effectiveScope,
+            selectedType = prefs.quizType,
+            questionCount = prefs.quizQuestionCount,
+            autoAdvanceOnCorrect = prefs.quizAutoAdvanceOnCorrect,
             wordbooks = wordbooks,
             availableWordCount = available,
+            dueReviewCount = dueCount,
             totalVisibleWordCount = allWords.size,
             enableVibration = prefs.enableVibration,
             currentWordWordbookIds = currentWbIds
@@ -129,14 +154,17 @@ class QuizViewModel @Inject constructor(
 
     fun selectType(type: QuizType) {
         internalState.update { it.copy(selectedType = type) }
+        viewModelScope.launch { prefsRepo.setQuizType(type) }
     }
 
     fun selectCount(count: Int) {
         internalState.update { it.copy(questionCount = count) }
+        viewModelScope.launch { prefsRepo.setQuizQuestionCount(count) }
     }
 
     fun setAutoAdvanceOnCorrect(enabled: Boolean) {
         internalState.update { it.copy(autoAdvanceOnCorrect = enabled) }
+        viewModelScope.launch { prefsRepo.setQuizAutoAdvanceOnCorrect(enabled) }
     }
 
     fun cancelAutoAdvance() {
@@ -148,9 +176,12 @@ class QuizViewModel @Inject constructor(
         cancelAutoAdvance()
         viewModelScope.launch {
             val allWords = repository.getAllVisibleWordsOnce()
+            val prefs = prefsRepo.getSnapshot()
             val s = internalState.value
+            val now = System.currentTimeMillis()
             val targetPool = overrideWords ?: when (val scope = s.selectedScope) {
                 QuizScope.AllTargets -> allWords.filter { it.isTarget }
+                QuizScope.SrsDue -> allWords.filter { it.isTarget && it.nextReviewAt in 1L..now }
                 QuizScope.Unmemorized -> allWords.filter { it.isTarget && !it.isMemorized }
                 is QuizScope.Jlpt -> allWords.filter { it.jlptLevel == scope.level.code }
                 is QuizScope.Wordbook -> {
@@ -168,11 +199,12 @@ class QuizViewModel @Inject constructor(
                 return@launch
             }
 
+            val quizType = prefs.quizType
             val questions = QuizGenerator.generate(
                 targetPool = targetPool,
                 distractorPool = allWords,
-                quizType = s.selectedType,
-                count = if (overrideWords != null) overrideWords.size else s.questionCount
+                quizType = quizType,
+                count = if (overrideWords != null) overrideWords.size else prefs.quizQuestionCount
             )
             if (questions.isEmpty()) {
                 internalState.update { it.copy(snackbarEvent = QuizSnackbar("퀴즈 보기를 구성할 수 없습니다.")) }
@@ -182,6 +214,9 @@ class QuizViewModel @Inject constructor(
             internalState.update {
                 it.copy(
                     phase = QuizPhase.PLAYING,
+                    selectedType = quizType,
+                    questionCount = prefs.quizQuestionCount,
+                    autoAdvanceOnCorrect = prefs.quizAutoAdvanceOnCorrect,
                     questions = questions,
                     currentIndex = 0,
                     selectedOptionIndex = null,
@@ -189,7 +224,7 @@ class QuizViewModel @Inject constructor(
                     wrongWords = emptyList()
                 )
             }
-            if (s.selectedType == QuizType.LISTENING_TO_MEANING) {
+            if (quizType == QuizType.LISTENING_TO_MEANING) {
                 speakCurrentPrompt()
             }
         }

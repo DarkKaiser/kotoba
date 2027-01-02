@@ -98,6 +98,7 @@ class StudyViewModel @Inject constructor(
     private var lastOrderApplied: MemorizeOrder? = null
     private var restoredInitialPosition = false
     private var pendingRandomStartScope: StudyScope? = null
+    private var isSubmittingCardAction = false
 
     private val wordbookFilterIds = selectedScope.flatMapLatest { scope ->
         if (scope is StudyScope.Wordbook) {
@@ -120,7 +121,7 @@ class StudyViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val allWords = arr[0] as List<WordWithState>
         val prefs = arr[1] as UserPreferences
-        val scope = arr[2] as StudyScope
+        val rawScope = arr[2] as StudyScope
         @Suppress("UNCHECKED_CAST")
         val wbWordIds = (arr[3] as List<Long>).toSet()
         @Suppress("UNCHECKED_CAST")
@@ -128,6 +129,25 @@ class StudyViewModel @Inject constructor(
         val rawIndex = arr[5] as Int
         val revealed = arr[6] as Boolean
         val snack = arr[7] as StudySnackbar?
+
+        val scope = if (rawScope is StudyScope.Wordbook) {
+            val matched = wordbooks.firstOrNull { it.id == rawScope.id }
+            when {
+                matched == null -> StudyScope.AllTargets
+                matched.name != rawScope.name -> StudyScope.Wordbook(matched.id, matched.name)
+                else -> rawScope
+            }
+        } else {
+            rawScope
+        }
+        if (scope != rawScope) {
+            selectedScope.value = scope
+            if (scope == StudyScope.AllTargets) {
+                currentIndex.value = 0
+                isRevealed.value = false
+                historyStack.clear()
+            }
+        }
 
         val now = System.currentTimeMillis()
         val dueCount = allWords.count { it.isTarget && it.nextReviewAt in 1L..now }
@@ -366,33 +386,39 @@ class StudyViewModel @Inject constructor(
     }
 
     fun rateSrs(rating: SrsRating) {
+        if (isSubmittingCardAction) return
         val state = uiState.value
         val word = state.currentWord ?: return
         val prevIndex = state.currentIndex
         val isSrsDueScope = state.scope is StudyScope.SrsDue
+        isSubmittingCardAction = true
         viewModelScope.launch {
-            val prevState = repository.getStudyState(word.id) ?: UserStudyStateEntity(wordId = word.id)
-            lastSrsUndo = prevIndex to prevState
-            repository.applySrsRating(word.id, rating)
-            if (isSrsDueScope) {
-                // 오늘 복습 덱에서는 평가 즉시 해당 단어가 제거되어 뒤 단어가 현재 인덱스로 당겨짐
-                val remainingDeck = state.deck.filter { it.id != word.id }
-                if (remainingDeck.isEmpty()) {
-                    currentIndex.value = 0
-                } else if (state.prefs.memorizeOrder == MemorizeOrder.RANDOM) {
-                    currentIndex.value = Random.nextInt(remainingDeck.size)
+            try {
+                val prevState = repository.getStudyState(word.id) ?: UserStudyStateEntity(wordId = word.id)
+                lastSrsUndo = prevIndex to prevState
+                repository.applySrsRating(word.id, rating)
+                if (isSrsDueScope) {
+                    // 오늘 복습 덱에서는 평가 즉시 해당 단어가 제거되어 뒤 단어가 현재 인덱스로 당겨짐
+                    val remainingDeck = state.deck.filter { it.id != word.id }
+                    if (remainingDeck.isEmpty()) {
+                        currentIndex.value = 0
+                    } else if (state.prefs.memorizeOrder == MemorizeOrder.RANDOM) {
+                        currentIndex.value = Random.nextInt(remainingDeck.size)
+                    } else {
+                        currentIndex.value = prevIndex.coerceIn(0, remainingDeck.lastIndex)
+                    }
+                    isRevealed.value = false
+                    autoSpeakIfEnabled(remainingDeck.getOrNull(currentIndex.value), state.prefs)
                 } else {
-                    currentIndex.value = prevIndex.coerceIn(0, remainingDeck.lastIndex)
+                    nextWord()
                 }
-                isRevealed.value = false
-                autoSpeakIfEnabled(remainingDeck.getOrNull(currentIndex.value), state.prefs)
-            } else {
-                nextWord()
+                snackbarEvent.value = StudySnackbar(
+                    message = "'${word.expression}' · ${rating.label} 처리됨",
+                    canUndoSrs = true
+                )
+            } finally {
+                isSubmittingCardAction = false
             }
-            snackbarEvent.value = StudySnackbar(
-                message = "'${word.expression}' · ${rating.label} 처리됨",
-                canUndoSrs = true
-            )
         }
     }
 
@@ -428,11 +454,17 @@ class StudyViewModel @Inject constructor(
     }
 
     fun toggleMemorizedCurrent(markCompleted: Boolean) {
+        if (isSubmittingCardAction) return
         val word = uiState.value.currentWord ?: return
+        isSubmittingCardAction = true
         viewModelScope.launch {
-            repository.setMemorized(word.id, markCompleted, mode = "FLASHCARD")
-            if (markCompleted) {
-                nextWord()
+            try {
+                repository.setMemorized(word.id, markCompleted, mode = "FLASHCARD")
+                if (markCompleted) {
+                    nextWord()
+                }
+            } finally {
+                isSubmittingCardAction = false
             }
         }
     }

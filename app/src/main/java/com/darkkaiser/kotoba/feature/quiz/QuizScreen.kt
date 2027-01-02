@@ -198,6 +198,11 @@ fun QuizScreen(
                                 label = { Text("전체 암기대상") }
                             )
                             FilterChip(
+                                selected = state.selectedScope == QuizScope.SrsDue,
+                                onClick = { viewModel.selectScope(QuizScope.SrsDue) },
+                                label = { Text("오늘 복습 (${state.dueReviewCount})") }
+                            )
+                            FilterChip(
                                 selected = state.selectedScope == QuizScope.Unmemorized,
                                 onClick = { viewModel.selectScope(QuizScope.Unmemorized) },
                                 label = { Text("미암기 단어") }
@@ -211,7 +216,7 @@ fun QuizScreen(
                             }
                             state.wordbooks.forEach { wb ->
                                 FilterChip(
-                                    selected = state.selectedScope == QuizScope.Wordbook(wb.id, wb.name),
+                                    selected = (state.selectedScope as? QuizScope.Wordbook)?.id == wb.id,
                                     onClick = { viewModel.selectScope(QuizScope.Wordbook(wb.id, wb.name)) },
                                     label = { Text("${wb.name} (${wb.wordCount})") }
                                 )
