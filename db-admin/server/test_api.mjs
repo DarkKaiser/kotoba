@@ -35,7 +35,7 @@ try {
   // 2. Meta
   const meta = await req('/api/meta');
   assert.equal(meta.status, 200);
-  assert.equal(meta.json.counts.activeWords, 3585);
+  assert.equal(meta.json.counts.activeWords, 4284);
   assert.equal(meta.json.counts.hanja, 2450);
   assert.equal(typeof meta.json.counts.activeExamples, 'number');
   assert.equal(typeof meta.json.lastUpdatedAt, 'number');
