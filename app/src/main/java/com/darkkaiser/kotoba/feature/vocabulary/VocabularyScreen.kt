@@ -31,7 +31,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowUpward
@@ -116,6 +115,7 @@ import com.darkkaiser.kotoba.data.local.dao.WordbookSummary
 import com.darkkaiser.kotoba.ui.components.DiscardChangesDialog
 import com.darkkaiser.kotoba.ui.components.EmptyStateView
 import com.darkkaiser.kotoba.ui.components.JlptBadge
+import com.darkkaiser.kotoba.ui.components.SlowableTtsButton
 import com.darkkaiser.kotoba.ui.components.SourceBadge
 import com.darkkaiser.kotoba.ui.components.WordEditorDialog
 import com.darkkaiser.kotoba.ui.components.WordbookPickerDialog
@@ -846,6 +846,7 @@ fun VocabularyScreen(
                                     onOpenDetail(viewModel.prepareDetailNavigation(word.id))
                                 },
                                 onSpeak = { viewModel.speak(word) },
+                                onSpeakSlow = { viewModel.speak(word, slow = true) },
                                 onWordbookAction = {
                                     if (inWordbookFilter) {
                                         viewModel.removeWordFromActiveWordbook(word)
@@ -1301,6 +1302,7 @@ private fun WordListRow(
     onToggleReveal: () -> Unit,
     onClick: () -> Unit,
     onSpeak: () -> Unit,
+    onSpeakSlow: () -> Unit,
     onWordbookAction: () -> Unit,
     onToggleTarget: () -> Unit,
     onToggleMemorized: () -> Unit
@@ -1482,9 +1484,14 @@ private fun WordListRow(
                         modifier = Modifier.size(20.dp)
                     )
                 }
-                IconButton(onClick = onSpeak) {
-                    Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "발음 듣기", tint = MaterialTheme.colorScheme.primary)
-                }
+                SlowableTtsButton(
+                    onSpeak = onSpeak,
+                    onSpeakSlow = onSpeakSlow,
+                    contentDescription = "발음 듣기",
+                    tonal = false,
+                    iconSize = 24.dp,
+                    tint = MaterialTheme.colorScheme.primary
+                )
             }
         }
     }

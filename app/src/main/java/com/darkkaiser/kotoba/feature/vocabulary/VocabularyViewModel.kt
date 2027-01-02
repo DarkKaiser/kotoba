@@ -269,9 +269,10 @@ class VocabularyViewModel @Inject constructor(
         }
     }
 
-    fun speak(word: WordWithState) {
+    fun speak(word: WordWithState, slow: Boolean = false) {
         viewModelScope.launch {
-            val speed = prefsRepo.getSnapshot().ttsSpeed
+            val baseSpeed = prefsRepo.getSnapshot().ttsSpeed
+            val speed = if (slow) JapaneseTtsManager.slowSpeechRate(baseSpeed) else baseSpeed
             handleTtsResult(
                 ttsManager.speak(
                     word.reading.ifBlank { word.expression },
